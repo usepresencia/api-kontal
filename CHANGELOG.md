@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.7](https://github.com/usepresencia/api-kontal/compare/v0.0.6...v0.0.7) (2026-11-08)
+
+### Features
+
+- **perfil:** integra dados pessoais, convites e notificações ([af0d17f](https://github.com/usepresencia/api-kontal/commit/af0d17fbb0e8255d913fe20a370ff08f865b5b02))
+
+### Bug Fixes
+
+- **deps:** sincroniza peer TypeScript no lockfile do CI ([d0b7228](https://github.com/usepresencia/api-kontal/commit/d0b72284e95393f6f217d9ddb70e0554538a186f))
+
 ### [0.0.6](https://github.com/usepresencia/api-kontal/compare/v0.0.5...v0.0.6) (2026-10-24)
 
 ### Bug Fixes
