@@ -30,9 +30,33 @@ export const envSchema = z
                 .optional(),
         ),
 
+        KONTAL_WEB_URL: z.preprocess(
+            value => (value === '' ? undefined : value),
+            z.url().optional(),
+        ),
+        MAILTRAP_API_KEY: optionalText,
+        EMAIL_FROM: z.preprocess(value => (value === '' ? undefined : value), z.email().optional()),
+        EMAIL_NAME_FROM: optionalText,
+        EMAIL_REPLY_TO: z.preprocess(
+            value => (value === '' ? undefined : value),
+            z.email().optional(),
+        ),
+        MAILTRAP_INVITATION_TEMPLATE_UUID: z.preprocess(
+            value => (value === '' ? undefined : value),
+            z.uuid().optional(),
+        ),
+        MAILTRAP_USE_SANDBOX: z
+            .enum(['true', 'false'])
+            .default('false')
+            .transform(value => value === 'true'),
+        MAILTRAP_INBOX_ID: z.preprocess(
+            value => (value === '' ? undefined : value),
+            z.coerce.number().int().positive().optional(),
+        ),
         CLOUDINARY_CLOUD_NAME: optionalText,
         CLOUDINARY_API_KEY: optionalText,
         CLOUDINARY_API_SECRET: optionalText,
+        CLOUDINARY_UPLOAD_PRESET: optionalText,
     })
     .refine(
         env => {

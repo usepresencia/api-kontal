@@ -2,9 +2,9 @@ import { bearer, useTestApp } from '@test/e2e/support/app.js';
 import { createCompanyFixture } from '@test/e2e/support/fixtures.js';
 
 vi.hoisted(() => {
-    delete process.env.CLOUDINARY_CLOUD_NAME;
-    delete process.env.CLOUDINARY_API_KEY;
-    delete process.env.CLOUDINARY_API_SECRET;
+    process.env.CLOUDINARY_CLOUD_NAME = '';
+    process.env.CLOUDINARY_API_KEY = '';
+    process.env.CLOUDINARY_API_SECRET = '';
 });
 
 const { api, db } = useTestApp();
@@ -15,23 +15,12 @@ beforeEach(async () => {
 });
 
 describe('logo sem Cloudinary configurado', () => {
-    it('a assinatura responde 503 MEDIA_NOT_CONFIGURED', async () => {
+    it('o upload responde 503 MEDIA_NOT_CONFIGURED', async () => {
         const res = await api()
-            .post('/api/v1/company/logo/signature')
+            .post('/api/v1/company/logo/upload')
             .set(await bearer('admin'))
             .set('X-Tenant-Id', COMPANY_ID)
-            .expect(503);
-        expect(res.body).toMatchObject({ code: 'MEDIA_NOT_CONFIGURED' });
-    });
-
-    it('salvar a URL responde 503 MEDIA_NOT_CONFIGURED', async () => {
-        const res = await api()
-            .put('/api/v1/company/logo')
-            .set(await bearer('admin'))
-            .set('X-Tenant-Id', COMPANY_ID)
-            .send({
-                url: `https://res.cloudinary.com/demo-cloud/image/upload/v1/kontal/companies/${COMPANY_ID}/logo.png`,
-            })
+            .send({ data: Buffer.from('89504e470d0a1a0a', 'hex').toString('base64') })
             .expect(503);
         expect(res.body).toMatchObject({ code: 'MEDIA_NOT_CONFIGURED' });
     });

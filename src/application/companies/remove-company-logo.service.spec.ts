@@ -9,11 +9,13 @@ const companies = {
     update: vi.fn(),
     list: vi.fn(),
 } satisfies ICompanyProfileRepository;
-const service = new RemoveCompanyLogoService(companies);
+const storage = { upload: vi.fn(), isOwnLogoUrl: vi.fn(), remove: vi.fn() };
+const service = new RemoveCompanyLogoService(companies, storage);
 
 beforeEach(() => {
     companies.findById.mockReset();
     companies.update.mockReset().mockResolvedValue(undefined);
+    storage.remove.mockReset().mockResolvedValue(undefined);
 });
 
 describe('RemoveCompanyLogoService', () => {
@@ -24,7 +26,28 @@ describe('RemoveCompanyLogoService', () => {
             ),
         );
         await service.execute('c1');
+        expect(storage.remove).toHaveBeenCalledWith('c1');
         expect(companies.update).toHaveBeenCalledWith(expect.objectContaining({ logoUrl: null }));
+    });
+
+    it('preserva a URL no banco se a exclusão no storage falhar', async () => {
+        companies.findById.mockResolvedValue(
+            CompanyProfileEntity.create({ id: 'c1', ...companyDataFixture }).withLogo(
+                'https://x/l.png',
+            ),
+        );
+        storage.remove.mockRejectedValue(new Error('Storage unavailable'));
+        await expect(service.execute('c1')).rejects.toThrow('Storage unavailable');
+        expect(companies.update).not.toHaveBeenCalled();
+    });
+
+    it('sem logo não acessa o storage nem grava novamente', async () => {
+        companies.findById.mockResolvedValue(
+            CompanyProfileEntity.create({ id: 'c1', ...companyDataFixture }),
+        );
+        await service.execute('c1');
+        expect(storage.remove).not.toHaveBeenCalled();
+        expect(companies.update).not.toHaveBeenCalled();
     });
 
     it('empresa inexistente lança COMPANY_NOT_FOUND', async () => {

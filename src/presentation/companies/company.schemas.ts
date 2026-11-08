@@ -30,6 +30,14 @@ export const companyBodySchema = z.object({
 
 export type CompanyBody = z.infer<typeof companyBodySchema>;
 
-export const saveLogoSchema = z.object({ url: z.url().max(2048) });
-
-export type SaveLogoBody = z.infer<typeof saveLogoSchema>;
+export const uploadLogoSchema = z.object({
+    data: z
+        .string()
+        .min(1)
+        .max(4 * Math.ceil((2 * 1024 * 1024) / 3))
+        .refine(
+            value => Buffer.from(value, 'base64').toString('base64') === value,
+            'Imagem inválida',
+        ),
+});
+export type UploadLogoBody = z.infer<typeof uploadLogoSchema>;

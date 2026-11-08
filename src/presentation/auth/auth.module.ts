@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { PassportModule } from '@nestjs/passport';
 import { AccessibleCompaniesService } from '@/application/auth/accessible-companies.service.js';
 import { SessionService } from '@/application/auth/session.service.js';
+import { UpdateProfileService } from '@/application/auth/update-profile.service.js';
 import { FirebaseAuthStrategy } from '@/infrastructure/auth/firebase-auth.strategy.js';
 import { FirebaseInitService } from '@/infrastructure/auth/firebase-init.service.js';
 import { FirebaseTokenVerifier } from '@/infrastructure/auth/firebase-token.verifier.js';
@@ -14,8 +15,10 @@ import { AuthController } from '@/presentation/auth/auth.controller.js';
 @Module({
     imports: [PassportModule.register({ defaultStrategy: 'firebase' })],
     controllers: [AuthController],
+    exports: [SessionUserAssembler],
     providers: [
         SessionService,
+        UpdateProfileService,
         AccessibleCompaniesService,
         FirebaseInitService,
         FirebaseTokenVerifier,

@@ -28,6 +28,10 @@ export class FirebaseAuthStrategy extends PassportStrategy(Strategy, 'firebase')
         const user = await this.provisioner.provision(decoded);
         const platformRole = await this.platformRoles.resolve(user.id, decoded['platformRole']);
         await this.reconciler.reconcile(user.id, decoded['kontalMemberships']);
-        return this.assembler.assemble(user, platformRole);
+        return {
+            ...(await this.assembler.assemble(user, platformRole)),
+            emailVerified: decoded.email_verified === true,
+            authenticatedEmail: decoded.email,
+        };
     }
 }

@@ -1,3 +1,5 @@
+import { NotificationsModule } from '@/presentation/notifications/notifications.module.js';
+import { InvitationsModule } from '@/presentation/invitations/invitations.module.js';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
@@ -26,6 +28,8 @@ import { ReportsModule } from '@/presentation/reports/reports.module.js';
         ErrorLogModule,
         TenantAccessModule,
         AuthModule,
+        InvitationsModule,
+        NotificationsModule,
         CompaniesModule,
         BillingModule,
         LedgerModule,

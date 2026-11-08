@@ -16,7 +16,7 @@ describe('FirebaseTokenVerifier', () => {
     it('devolve o token decodificado', async () => {
         verifyIdToken.mockResolvedValue({ uid: 'fb1' });
         await expect(verifier.verify('tok')).resolves.toEqual({ uid: 'fb1' });
-        expect(verifyIdToken).toHaveBeenCalledWith('tok');
+        expect(verifyIdToken).toHaveBeenCalledWith('tok', true);
     });
 
     it('401 quando o Firebase rejeita o token (auth/*)', async () => {
@@ -24,6 +24,21 @@ describe('FirebaseTokenVerifier', () => {
             Object.assign(new Error('expired'), { code: 'auth/id-token-expired' }),
         );
         await expect(verifier.verify('tok')).rejects.toBeInstanceOf(UnauthorizedException);
+    });
+
+    it.each(['auth/id-token-revoked', 'auth/user-disabled', 'auth/user-not-found'])(
+        '401 para %s',
+        async code => {
+            verifyIdToken.mockRejectedValue(Object.assign(new Error('Rejected'), { code }));
+            await expect(verifier.verify('tok')).rejects.toBeInstanceOf(UnauthorizedException);
+        },
+    );
+
+    it('indisponibilidade Firebase responde 503, sem encerrar sessão como token inválido', async () => {
+        verifyIdToken.mockRejectedValue(
+            Object.assign(new Error('Provider down'), { code: 'auth/internal-error' }),
+        );
+        await expect(verifier.verify('tok')).rejects.toMatchObject({ status: 503 });
     });
 
     it('propaga erro de infraestrutura sem convertê-lo em 401', async () => {

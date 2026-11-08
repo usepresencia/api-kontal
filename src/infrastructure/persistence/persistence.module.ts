@@ -1,3 +1,9 @@
+import { INVITATION_UNIT_OF_WORK } from '@/domain/invitations/invitation-unit-of-work.interface.js';
+import { InvitationPrismaUnitOfWork } from '@/infrastructure/persistence/invitation.prisma.unit-of-work.js';
+import { INVITATION_REPOSITORY } from '@/domain/invitations/invitation.repository.interface.js';
+import { NOTIFICATION_REPOSITORY } from '@/domain/notifications/notification.repository.interface.js';
+import { InvitationPrismaRepository } from '@/infrastructure/persistence/invitation.prisma.repository.js';
+import { NotificationPrismaRepository } from '@/infrastructure/persistence/notification.prisma.repository.js';
 import { Global, Module } from '@nestjs/common';
 import { PeriodClosingReadPrismaRepository } from '@/infrastructure/persistence/period-closing-read.prisma.repository.js';
 import { CashFlowPrismaRepository } from '@/infrastructure/persistence/cash-flow.prisma.repository.js';
@@ -47,6 +53,9 @@ import { UserPrismaRepository } from '@/infrastructure/persistence/user.prisma.r
 @Global()
 @Module({
     providers: [
+        { provide: INVITATION_UNIT_OF_WORK, useClass: InvitationPrismaUnitOfWork },
+        { provide: INVITATION_REPOSITORY, useClass: InvitationPrismaRepository },
+        { provide: NOTIFICATION_REPOSITORY, useClass: NotificationPrismaRepository },
         { provide: USER_REPOSITORY, useClass: UserPrismaRepository },
         { provide: COMPANY_REPOSITORY, useClass: CompanyPrismaRepository },
         { provide: COMPANY_PROFILE_REPOSITORY, useClass: CompanyProfilePrismaRepository },
@@ -70,6 +79,9 @@ import { UserPrismaRepository } from '@/infrastructure/persistence/user.prisma.r
         { provide: PERIOD_CLOSING_READ_REPOSITORY, useClass: PeriodClosingReadPrismaRepository },
     ],
     exports: [
+        INVITATION_UNIT_OF_WORK,
+        INVITATION_REPOSITORY,
+        NOTIFICATION_REPOSITORY,
         USER_REPOSITORY,
         COMPANY_REPOSITORY,
         COMPANY_PROFILE_REPOSITORY,

@@ -1,4 +1,4 @@
-import { companyBodySchema, saveLogoSchema } from '@/presentation/companies/company.schemas.js';
+import { companyBodySchema, uploadLogoSchema } from '@/presentation/companies/company.schemas.js';
 
 const valid = {
     name: ' Padaria ',
@@ -63,14 +63,12 @@ describe('companyBodySchema', () => {
     });
 });
 
-describe('saveLogoSchema', () => {
-    it('aceita uma URL', () => {
-        expect(
-            saveLogoSchema.safeParse({ url: 'https://res.cloudinary.com/x/y.png' }).success,
-        ).toBe(true);
+describe('uploadLogoSchema', () => {
+    it('aceita o envelope base64', () => {
+        expect(uploadLogoSchema.safeParse({ data: 'aW1hZ2U=' }).success).toBe(true);
     });
 
     it.each([[{}], [{ url: 'não é url' }], [{ url: '' }], [{ url: 123 }]])('rejeita %j', body => {
-        expect(saveLogoSchema.safeParse(body).success).toBe(false);
+        expect(uploadLogoSchema.safeParse(body).success).toBe(false);
     });
 });

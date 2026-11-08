@@ -29,6 +29,7 @@ export class UserProvisioner {
                 avatarUrl: decoded.picture ?? null,
                 phone: decoded.phone_number ?? null,
             }),
+            decoded.email_verified === true,
         );
     }
 }
