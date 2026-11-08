@@ -1,21 +1,10 @@
-export interface SignedLogoUpload {
-    cloudName: string;
-    apiKey: string;
-    timestamp: number;
-    publicId: string;
-    allowedFormats: string;
-    overwrite: boolean;
-    invalidate: boolean;
-    signature: string;
-    uploadUrl: string;
-}
-
 export interface ICompanyLogoStorage {
+    remove(companyId: string): Promise<void>;
     /**
-     * Assina os parâmetros do upload do logo da empresa.
+     * Envia os bytes validados do logo para o armazenamento.
      * @throws DomainError MEDIA_NOT_CONFIGURED se o Cloudinary não estiver configurado
      */
-    signUpload(companyId: string): SignedLogoUpload;
+    upload(companyId: string, bytes: Uint8Array): Promise<string>;
     /**
      * Indica se a URL é o logo desta empresa no nosso Cloudinary.
      * @throws DomainError MEDIA_NOT_CONFIGURED se o Cloudinary não estiver configurado

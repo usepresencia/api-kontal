@@ -4,7 +4,7 @@ import type { IUserRepository } from '@/domain/repositories/user.repository.inte
 import { UserProvisioner } from '@/infrastructure/auth/user-provisioner.js';
 import { CodedHttpException } from '@/presentation/errors/coded-http.exception.js';
 
-const users = { findOrCreate: vi.fn() } satisfies IUserRepository;
+const users = { findOrCreate: vi.fn(), updateProfile: vi.fn() } satisfies IUserRepository;
 const provisioner = new UserProvisioner(users);
 const token = (claims: Record<string, unknown>) =>
     ({ uid: 'fb1', ...claims }) as unknown as DecodedIdToken;

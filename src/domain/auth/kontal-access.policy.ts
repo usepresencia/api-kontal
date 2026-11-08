@@ -13,7 +13,7 @@ export function canAccessKontal(role: PlatformRole): boolean {
 
 /**
  * Acesso ao Kontal: o platform user precisa de um papel liberado; os demais, de ao menos
- * uma empresa ativa (vinda da claim do Firebase).
+ * uma empresa ativa.
  */
 export function hasKontalAccess(user: SessionUser): boolean {
     if (user.isPlatformUser) return canAccessKontal(user.platformRole);

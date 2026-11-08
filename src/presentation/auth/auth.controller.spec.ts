@@ -1,7 +1,8 @@
 import { AuthController } from '@/presentation/auth/auth.controller.js';
 import type { SessionUser } from '@/domain/auth/session-user.js';
 
-const controller = new AuthController({} as never, {} as never);
+const profiles = { execute: vi.fn() };
+const controller = new AuthController({} as never, {} as never, profiles as never);
 
 const base = {
     userId: 'u1',
@@ -29,5 +30,24 @@ describe('AuthController.getMe', () => {
     it('devolve papel nulo para quem não é da plataforma', () => {
         const user = { ...base, isPlatformUser: false } as SessionUser;
         expect(controller.getMe(user)).toMatchObject({ isPlatformUser: false, platformRole: null });
+    });
+});
+
+describe('AuthController.updateMe', () => {
+    it('atualiza somente o usuário da sessão e preserva sua identidade e papel', async () => {
+        profiles.execute.mockResolvedValue({ name: 'Ana Silva', phone: '11999999999' });
+        const user = { ...base, isPlatformUser: false } as SessionUser;
+        const result = await controller.updateMe(user, { name: 'Ana Silva', phone: '11999999999' });
+        expect(profiles.execute).toHaveBeenCalledWith('u1', {
+            name: 'Ana Silva',
+            phone: '11999999999',
+        });
+        expect(result).toMatchObject({
+            id: 'u1',
+            email: 'a@b.com',
+            name: 'Ana Silva',
+            phone: '11999999999',
+            platformRole: null,
+        });
     });
 });

@@ -7,6 +7,29 @@ datasource db {
   provider = "postgresql"
 }
 
+enum MembershipSource {
+  CLAIM
+  INVITATION
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+enum NotificationType {
+  INFO
+  INVITATION_RECEIVED
+  INVITATION_ACCEPTED
+}
+
 enum MembershipRole {
   OWNER
   OPERATIONAL
@@ -120,41 +143,47 @@ enum JournalRefType {
 }
 
 model User {
-  id             String          @id @default(uuid())
-  firebaseUid    String          @unique
-  email          String          @unique
-  name           String
-  avatarUrl      String?
-  phone          String?
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  memberships    Membership[]
-  platformAccess PlatformAccess?
+  invitationSendAttempts InvitationSendAttempt[] @relation("InvitationSendActor")
+  id                     String                  @id @default(uuid())
+  firebaseUid            String                  @unique
+  email                  String                  @unique
+  name                   String
+  avatarUrl              String?
+  phone                  String?
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+  memberships            Membership[]
+  invitationsSent        CompanyInvitation[]     @relation("InvitationSender")
+  notifications          Notification[]
+  platformAccess         PlatformAccess?
 }
 
 model Company {
-  id             String          @id @default(uuid())
-  name           String
-  socialReason   String
-  cnpj           String          @unique
-  openingDate    DateTime        @db.Date
-  cnae           String
-  taxRegime      String
-  email          String
-  phone          String
-  logoUrl        String?
-  isActive       Boolean         @default(true)
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  closedThrough  DateTime?       @db.Date
-  memberships    Membership[]
-  address        CompanyAddress?
-  billingPlans   BillingPlan[]
-  titles         Title[]
-  titleSeries    TitleSeries[]
-  journalEntries JournalEntry[]
-  periodClosings PeriodClosing[]
-  parties        Party[]
+  invitationSendAttempts InvitationSendAttempt[]
+  id                     String                  @id @default(uuid())
+  name                   String
+  socialReason           String
+  cnpj                   String                  @unique
+  openingDate            DateTime                @db.Date
+  cnae                   String
+  taxRegime              String
+  email                  String
+  phone                  String
+  logoUrl                String?
+  isActive               Boolean                 @default(true)
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+  closedThrough          DateTime?               @db.Date
+  memberships            Membership[]
+  invitations            CompanyInvitation[]
+  notifications          Notification[]
+  address                CompanyAddress?
+  billingPlans           BillingPlan[]
+  titles                 Title[]
+  titleSeries            TitleSeries[]
+  journalEntries         JournalEntry[]
+  periodClosings         PeriodClosing[]
+  parties                Party[]
 
   @@index([isActive, name])
 }
@@ -184,14 +213,15 @@ model CompanyAddress {
 }
 
 model Membership {
-  id        String         @id @default(uuid())
+  id        String           @id @default(uuid())
   companyId String
   userId    String
   role      MembershipRole
-  isActive  Boolean        @default(true)
-  joinedAt  DateTime       @default(now())
-  company   Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  source    MembershipSource @default(CLAIM)
+  isActive  Boolean          @default(true)
+  joinedAt  DateTime         @default(now())
+  company   Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([companyId, userId])
   @@index([userId])
@@ -449,4 +479,55 @@ model Provisioning {
 
   @@index([email])
   @@index([companyId])
+}
+
+model CompanyInvitation {
+  sendAttempts   InvitationSendAttempt[]
+  id             String                  @id @default(uuid())
+  companyId      String
+  email          String
+  name           String?
+  role           MembershipRole
+  status         InvitationStatus        @default(PENDING)
+  deliveryStatus DeliveryStatus          @default(PENDING)
+  invitedById    String
+  expiresAt      DateTime
+  lastSentAt     DateTime
+  acceptedAt     DateTime?
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+  company        Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  invitedBy      User                    @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, email])
+  @@index([email, status, expiresAt])
+}
+
+model Notification {
+  id          String           @id @default(uuid())
+  userId      String
+  companyId   String
+  title       String
+  description String
+  type        NotificationType @default(INFO)
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company     Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([userId, companyId, createdAt])
+}
+
+model InvitationSendAttempt {
+  id           String            @id @default(uuid())
+  invitationId String
+  companyId    String
+  actorId      String
+  createdAt    DateTime          @default(now())
+  invitation   CompanyInvitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  company      Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  actor        User              @relation("InvitationSendActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, createdAt])
+  @@index([actorId, createdAt])
 }

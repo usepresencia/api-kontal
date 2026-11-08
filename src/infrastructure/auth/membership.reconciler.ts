@@ -9,7 +9,7 @@ export class MembershipReconciler {
         @Inject(MEMBERSHIP_REPOSITORY) private readonly memberships: IMembershipRepository,
     ) {}
 
-    /** Alinha as memberships do usuário à claim `kontalMemberships` do Firebase (a fonte da verdade). */
+    /** Alinha os vínculos de origem CLAIM à claim `kontalMemberships`, preservando os convites aceitos. */
     reconcile(userId: string, claim: unknown): Promise<void> {
         return this.memberships.reconcile(userId, parseKontalMembershipsClaim(claim));
     }

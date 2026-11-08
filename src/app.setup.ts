@@ -1,3 +1,4 @@
+import { json, type Request, type Response, type NextFunction } from 'express';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { buildCorsOptions, parseCorsOrigins } from '@/config/cors.config.js';
@@ -11,6 +12,12 @@ export function configureApp(app: NestExpressApplication): void {
     const config = app.get<ConfigService<Env, true>>(ConfigService);
 
     app.use(correlationIdMiddleware);
+    // Somente o upload admite o envelope base64 de uma imagem de 2 MB.
+    // O wrapper evita que o Nest confunda o parser desta rota com o parser JSON global.
+    const parseLogo = json({ limit: '3mb' });
+    app.use('/api/v1/company/logo/upload', (req: Request, res: Response, next: NextFunction) =>
+        parseLogo(req, res, next),
+    );
     app.setGlobalPrefix('api/v1');
     app.enableCors(
         buildCorsOptions(parseCorsOrigins(config.get('CORS_ALLOWED_ORIGINS', { infer: true }))),

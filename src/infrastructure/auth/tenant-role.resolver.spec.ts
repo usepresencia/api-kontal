@@ -73,6 +73,16 @@ describe('TenantRoleResolver: usuários com membership', () => {
         await expect(resolver.resolve(regularUser, 'c1')).resolves.toBe(MembershipRole.ACCOUNTANT);
     });
 
+    it('nega empresa inativa mesmo com membership ativa', async () => {
+        memberships.findByUserAndCompany.mockResolvedValue(member(MembershipRole.OWNER));
+        companies.findById.mockResolvedValue(
+            CompanyEntity.create({ id: 'c1', name: 'Empresa', isActive: false }),
+        );
+        await expect(resolver.resolve(regularUser, 'c1')).rejects.toMatchObject({
+            code: 'FORBIDDEN',
+        });
+    });
+
     it('403 FORBIDDEN sem membership', async () => {
         await expect(resolver.resolve(regularUser, 'c1')).rejects.toMatchObject({
             code: 'FORBIDDEN',

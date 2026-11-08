@@ -1,0 +1,39 @@
+import type { Page, PageRequest } from '@/domain/pagination.js';
+export const NotificationType = {
+    INFO: 'INFO',
+    INVITATION_RECEIVED: 'INVITATION_RECEIVED',
+    INVITATION_ACCEPTED: 'INVITATION_ACCEPTED',
+} as const;
+export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
+export interface UserNotification {
+    id: string;
+    title: string;
+    description: string;
+    type: NotificationType;
+    createdAt: Date;
+    readAt: Date | null;
+}
+export interface NotificationInput {
+    userId: string;
+    companyId: string;
+    title: string;
+    description: string;
+    type: NotificationType;
+}
+export interface NotificationPage extends Page<UserNotification> {
+    unreadCount: number;
+}
+export interface NotificationFilter {
+    unreadOnly?: boolean;
+}
+export interface INotificationRepository {
+    list(
+        userId: string,
+        companyId: string,
+        page: PageRequest,
+        filter: NotificationFilter,
+    ): Promise<NotificationPage>;
+    markAllRead(userId: string, companyId: string): Promise<void>;
+    markRead(userId: string, companyId: string, notificationId: string): Promise<void>;
+}
+export const NOTIFICATION_REPOSITORY = Symbol('INotificationRepository');
