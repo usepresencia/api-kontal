@@ -11,6 +11,7 @@ import {
     COMPANY_REPOSITORY,
     PROVISIONING_REPOSITORY,
 } from '@/infrastructure/persistence/persistence.tokens.js';
+import { runRecorded, wasProcessed } from './provisioning-event.js';
 
 export interface GrantKontalAccessInput {
     /** Chave de idempotência: o mesmo evento não é processado duas vezes. */
@@ -37,8 +38,7 @@ export class GrantKontalAccessService {
      */
     async execute(input: GrantKontalAccessInput): Promise<{ alreadyProcessed: boolean }> {
         const email = input.email.trim().toLowerCase();
-        const done = await this.provisioning.findById(input.eventId);
-        if (done?.status === 'DONE') return { alreadyProcessed: true };
+        if (await wasProcessed(this.provisioning, input.eventId)) return { alreadyProcessed: true };
 
         const company = await this.companies.findById(input.companyId);
         if (!company?.isActive) {
@@ -52,24 +52,14 @@ export class GrantKontalAccessService {
             companyId: input.companyId,
             role: input.role,
         };
-        try {
+        await runRecorded(this.provisioning, record, async () => {
             const account = await this.findOrCreate(email, input.name);
             const memberships = grantMembership(account.memberships, {
                 companyId: input.companyId,
                 role: input.role,
             });
             await this.accounts.setMemberships(account.uid, memberships);
-            await this.provisioning.save({ ...record, status: 'DONE', error: null });
-        } catch (error) {
-            await this.provisioning
-                .save({
-                    ...record,
-                    status: 'FAILED',
-                    error: error instanceof Error ? error.message : 'Erro desconhecido',
-                })
-                .catch(() => undefined);
-            throw error;
-        }
+        });
         return { alreadyProcessed: false };
     }
 
