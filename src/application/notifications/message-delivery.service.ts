@@ -1,0 +1,112 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '@/config/env.schema.js';
+import { EMAIL_TRANSPORT, type IEmailTransport } from '@/domain/email/email-transport.interface.js';
+import {
+    INVITATION_UNIT_OF_WORK,
+    type IInvitationUnitOfWork,
+} from '@/domain/invitations/invitation-unit-of-work.interface.js';
+import {
+    MESSAGE_DELIVERY_REPOSITORY,
+    type IMessageDeliveryRepository,
+    type MessageDeliveryStatus,
+} from '@/domain/notifications/message-delivery.repository.interface.js';
+import { DomainError } from '@/domain/errors/domain-error.js';
+import { ErrorCode } from '@/domain/errors/error-codes.js';
+import { InvitationDeliveryService } from '@/application/invitations/invitation-delivery.service.js';
+import { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
+
+@Injectable()
+export class MessageDeliveryService {
+    constructor(
+        @Inject(MESSAGE_DELIVERY_REPOSITORY)
+        private readonly repository: IMessageDeliveryRepository,
+        @Inject(EMAIL_TRANSPORT) private readonly mail: IEmailTransport,
+        private readonly whatsapp: WhatsAppSenderService,
+        private readonly invitations: InvitationDeliveryService,
+        @Inject(INVITATION_UNIT_OF_WORK) private readonly work: IInvitationUnitOfWork,
+        private readonly config: ConfigService<Env, true>,
+    ) {}
+    async deliver(id: string): Promise<void> {
+        const row = await this.repository.claim(id);
+        if (!row) return;
+        let status: MessageDeliveryStatus = 'CANCELLED';
+        let failure: unknown;
+        try {
+            if (row.company.isActive && row.invitation) {
+                const invite = row.invitation;
+                const valid =
+                    invite.status === 'PENDING' &&
+                    invite.expiresAt > new Date() &&
+                    invite.lastSentAt.getTime() === row.invitationSentAt?.getTime() &&
+                    (invite.invitedBy.platformAccess?.role === 'INTERNAL_ADMIN' ||
+                        invite.invitedBy.memberships.some(m => m.companyId === row.companyId));
+                if (valid) {
+                    if (row.attempts > 1)
+                        await this.work.transaction(async tx => {
+                            const now = new Date();
+                            const counts = await tx.sendCounts(
+                                row.companyId,
+                                invite.invitedById,
+                                new Date(now.getTime() - 600_000),
+                            );
+                            if (counts.company >= 20 || counts.actor >= 20)
+                                throw new DomainError(
+                                    ErrorCode.INVITATION_COOLDOWN,
+                                    'Limite de tentativas atingido.',
+                                );
+                            await tx.recordSend(invite.id, row.companyId, invite.invitedById, now, {
+                                queueDelivery: false,
+                            });
+                        });
+                    await this.invitations.send(invite, row.channel);
+                    status = 'SENT';
+                }
+            } else if (row.company.isActive && row.user) {
+                const preference = await this.repository.preference(row.userId!, row.type);
+                const permitted =
+                    (row.channel === 'EMAIL' ? preference.email : preference.whatsapp) &&
+                    (row.user.memberships.some(m => m.companyId === row.companyId) ||
+                        ['INTERNAL_ADMIN', 'INTERNAL_BILLING'].includes(
+                            row.user.platformAccess?.role ?? '',
+                        ));
+                if (permitted) {
+                    const base = this.config.get('KONTAL_WEB_URL', { infer: true });
+                    if (!base) throw new Error('Configuration missing');
+                    const link = new URL('/meu-perfil?secao=notificacoes', base).toString();
+                    const text = `${row.title}\n\n${row.description}\n\n${link}`;
+                    if (row.channel === 'EMAIL') {
+                        this.mail.assertReady();
+                        await this.mail.send({
+                            to: row.user.email,
+                            subject: row.title,
+                            text,
+                            category: 'notification',
+                            variables: {
+                                title: row.title,
+                                description: row.description,
+                                action_url: link,
+                            },
+                        });
+                    } else {
+                        if (!row.user.phone) throw new Error('Phone missing');
+                        await this.whatsapp.send(
+                            row.companyId,
+                            row.user.phone,
+                            'notification',
+                            text,
+                            [row.title, row.description, link],
+                        );
+                    }
+                    status = 'SENT';
+                }
+            }
+        } catch (error) {
+            failure = error;
+            status = row.attempts >= 3 ? 'FAILED' : 'RETRYING';
+        }
+        await this.repository.finish(row, status);
+        // Propaga só o erro seguro para o Redis.
+        if (failure) throw new Error('Falha temporária no envio da mensagem.');
+    }
+}

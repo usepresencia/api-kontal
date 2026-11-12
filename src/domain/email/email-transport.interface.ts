@@ -2,7 +2,8 @@ export interface TransactionalEmail {
     to: string;
     subject: string;
     text: string;
-    variables: { name: string; company_name: string; action_url: string; expires_in: string };
+    variables: Record<string, string>;
+    category?: 'invitation' | 'notification';
 }
 export interface IEmailTransport {
     assertReady(): void;

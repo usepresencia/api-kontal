@@ -1,8 +1,11 @@
+import { NotificationPreferencesService } from '@/application/notifications/notification-preferences.service.js';
 import { z } from 'zod';
 import { pageQuerySchema } from '@/presentation/common/page-query.schema.js';
 import { ZodValidationPipe } from '@/presentation/pipes/zod-validation.pipe.js';
 import {
     Controller,
+    Put,
+    Body,
     Get,
     HttpCode,
     Param,
@@ -16,6 +19,19 @@ import type { ResolvedTenantCtx } from '@/domain/auth/tenant-context.js';
 import { TenantContext } from '@/infrastructure/auth/tenant-context.decorator.js';
 import { TenantIsolationGuard } from '@/infrastructure/auth/tenant-isolation.guard.js';
 
+const preferencesSchema = z.strictObject({
+    preferences: z
+        .array(
+            z.strictObject({
+                type: z.enum(['INFO', 'INVITATION_RECEIVED', 'INVITATION_ACCEPTED']),
+                inApp: z.boolean(),
+                email: z.boolean(),
+                whatsapp: z.boolean(),
+            }),
+        )
+        .length(3)
+        .refine(rows => new Set(rows.map(r => r.type)).size === 3, 'Tipos duplicados'),
+});
 const notificationsQuerySchema = pageQuerySchema.extend({
     unreadOnly: z
         .enum(['true', 'false'])
@@ -27,7 +43,19 @@ type NotificationsQuery = z.infer<typeof notificationsQuerySchema>;
 @Controller('notifications')
 @UseGuards(TenantIsolationGuard)
 export class NotificationsController {
-    constructor(private readonly notifications: NotificationsService) {}
+    constructor(
+        private readonly notifications: NotificationsService,
+        private readonly preferences: NotificationPreferencesService,
+    ) {}
+    @Get('preferences') listPreferences(@TenantContext() ctx: ResolvedTenantCtx) {
+        return this.preferences.list(ctx.userId);
+    }
+    @Put('preferences') @HttpCode(204) savePreferences(
+        @TenantContext() ctx: ResolvedTenantCtx,
+        @Body(new ZodValidationPipe(preferencesSchema)) body: z.infer<typeof preferencesSchema>,
+    ) {
+        return this.preferences.save(ctx.userId, body.preferences);
+    }
     @Get()
     list(
         @TenantContext() ctx: ResolvedTenantCtx,

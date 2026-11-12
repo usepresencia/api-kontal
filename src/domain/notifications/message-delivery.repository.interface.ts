@@ -1,0 +1,29 @@
+import type { InvitationRecord } from '@/domain/invitations/invitation.repository.interface.js';
+import type { NotificationPreference } from './notification-preference.interface.js';
+import type { NotificationType } from './notification.repository.interface.js';
+export type MessageDeliveryStatus = 'SENT' | 'CANCELLED' | 'FAILED' | 'RETRYING';
+interface DeliveryIdentity {
+    platformAccess: { role: string } | null;
+    memberships: { companyId: string }[];
+}
+export interface MessageDelivery {
+    id: string;
+    userId: string | null;
+    companyId: string;
+    type: NotificationType;
+    channel: 'EMAIL' | 'WHATSAPP';
+    title: string;
+    description: string;
+    attempts: number;
+    invitationId: string | null;
+    invitationSentAt: Date | null;
+    company: { isActive: boolean };
+    user: (DeliveryIdentity & { email: string; phone: string | null }) | null;
+    invitation: (InvitationRecord & { invitedBy: DeliveryIdentity }) | null;
+}
+export interface IMessageDeliveryRepository {
+    claim(id: string): Promise<MessageDelivery | null>;
+    preference(userId: string, type: NotificationType): Promise<NotificationPreference>;
+    finish(row: MessageDelivery, status: MessageDeliveryStatus): Promise<void>;
+}
+export const MESSAGE_DELIVERY_REPOSITORY = Symbol('IMessageDeliveryRepository');
