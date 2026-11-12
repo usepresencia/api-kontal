@@ -53,6 +53,66 @@ export const envSchema = z
             value => (value === '' ? undefined : value),
             z.coerce.number().int().positive().optional(),
         ),
+        MESSAGING_QUEUE_PREFIX: z
+            .string()
+            .regex(/^kontal(?:-[a-zA-Z0-9-]+)?$/)
+            .default('kontal'),
+        REDIS_URL: z.preprocess(
+            value => (value === '' ? undefined : value),
+            z
+                .url()
+                .refine(
+                    value => ['redis:', 'rediss:'].includes(new URL(value).protocol),
+                    'Use redis ou rediss',
+                )
+                .optional(),
+        ),
+        API_PUBLIC_URL: z.preprocess(
+            value => (value === '' ? undefined : value),
+            z.url().optional(),
+        ),
+        EVOLUTION_API_URL: z.preprocess(
+            value => (value === '' ? undefined : value),
+            z.url().optional(),
+        ),
+        EVOLUTION_API_KEY: optionalText,
+        EVOLUTION_WEBHOOK_ENABLED: z
+            .enum(['true', 'false'])
+            .default('true')
+            .transform(value => value === 'true'),
+        EVOLUTION_WEBHOOK_SECRET: z.preprocess(
+            value => (value === '' ? undefined : value),
+            z.string().min(32).optional(),
+        ),
+        ENCRYPTION_KEY: z.preprocess(
+            value => (value === '' ? undefined : value),
+            z
+                .string()
+                .regex(/^[a-fA-F0-9]{64}$/)
+                .optional(),
+        ),
+        META_APP_ID: optionalText,
+        META_APP_SECRET: optionalText,
+        META_CONFIG_ID: optionalText,
+        META_REDIRECT_URI: optionalText,
+        META_GRAPH_VERSION: z
+            .string()
+            .regex(/^v\d+\.0$/)
+            .default('v25.0'),
+        WHATSAPP_ROUTER_URL: z.preprocess(
+            value => (value === '' ? undefined : value),
+            z.url().optional(),
+        ),
+        WHATSAPP_ROUTING_SECRET: z.preprocess(
+            value => (value === '' ? undefined : value),
+            z.string().min(32).optional(),
+        ),
+        WHATSAPP_INVITATION_TEMPLATE_NAME: optionalText,
+        WHATSAPP_NOTIFICATION_TEMPLATE_NAME: optionalText,
+        WHATSAPP_TEMPLATE_LANGUAGE: z
+            .string()
+            .regex(/^[a-z]{2}(?:_[A-Z]{2})?$/)
+            .default('pt_BR'),
         CLOUDINARY_CLOUD_NAME: optionalText,
         CLOUDINARY_API_KEY: optionalText,
         CLOUDINARY_API_SECRET: optionalText,
