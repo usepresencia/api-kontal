@@ -143,22 +143,27 @@ enum JournalRefType {
 }
 
 model User {
-  invitationSendAttempts InvitationSendAttempt[] @relation("InvitationSendActor")
-  id                     String                  @id @default(uuid())
-  firebaseUid            String                  @unique
-  email                  String                  @unique
-  name                   String
-  avatarUrl              String?
-  phone                  String?
-  createdAt              DateTime                @default(now())
-  updatedAt              DateTime                @updatedAt
-  memberships            Membership[]
-  invitationsSent        CompanyInvitation[]     @relation("InvitationSender")
-  notifications          Notification[]
-  platformAccess         PlatformAccess?
+  notificationPreferences NotificationPreference[]
+  notificationDeliveries  NotificationDelivery[]
+  invitationSendAttempts  InvitationSendAttempt[]  @relation("InvitationSendActor")
+  id                      String                   @id @default(uuid())
+  firebaseUid             String                   @unique
+  email                   String                   @unique
+  name                    String
+  avatarUrl               String?
+  phone                   String?
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+  memberships             Membership[]
+  invitationsSent         CompanyInvitation[]      @relation("InvitationSender")
+  notifications           Notification[]
+  platformAccess          PlatformAccess?
 }
 
 model Company {
+  whatsappConnection     WhatsAppConnection?
+  whatsappLocalTemplates WhatsAppLocalTemplate[]
+  notificationDeliveries NotificationDelivery[]
   invitationSendAttempts InvitationSendAttempt[]
   id                     String                  @id @default(uuid())
   name                   String
@@ -186,6 +191,7 @@ model Company {
   parties                Party[]
 
   @@index([isActive, name])
+  whatsappTemplateVariables WhatsAppTemplateVariable[]
 }
 
 model PeriodClosing {
@@ -482,22 +488,25 @@ model Provisioning {
 }
 
 model CompanyInvitation {
-  sendAttempts   InvitationSendAttempt[]
-  id             String                  @id @default(uuid())
-  companyId      String
-  email          String
-  name           String?
-  role           MembershipRole
-  status         InvitationStatus        @default(PENDING)
-  deliveryStatus DeliveryStatus          @default(PENDING)
-  invitedById    String
-  expiresAt      DateTime
-  lastSentAt     DateTime
-  acceptedAt     DateTime?
-  createdAt      DateTime                @default(now())
-  updatedAt      DateTime                @updatedAt
-  company        Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  invitedBy      User                    @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: Restrict)
+  deliveries      NotificationDelivery[]
+  deliveryChannels MessageChannel[]       @default([EMAIL])
+  phone           String?
+  sendAttempts    InvitationSendAttempt[]
+  id              String                  @id @default(uuid())
+  companyId       String
+  email           String
+  name            String?
+  role            MembershipRole
+  status          InvitationStatus        @default(PENDING)
+  deliveryStatus  DeliveryStatus          @default(PENDING)
+  invitedById     String
+  expiresAt       DateTime
+  lastSentAt      DateTime
+  acceptedAt      DateTime?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+  company         Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  invitedBy       User                    @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: Restrict)
 
   @@unique([companyId, email])
   @@index([email, status, expiresAt])
@@ -530,4 +539,191 @@ model InvitationSendAttempt {
 
   @@index([companyId, createdAt])
   @@index([actorId, createdAt])
+}
+
+enum MessageChannel {
+  EMAIL
+  WHATSAPP
+}
+
+enum WhatsAppProvider {
+  EVOLUTION
+  META
+}
+
+enum WhatsAppStatus {
+  PENDING
+  CONNECTED
+  DISCONNECTED
+  ERROR
+}
+
+model WhatsAppConnection {
+  id              String           @id @default(uuid())
+  companyId       String           @unique
+  provider        WhatsAppProvider
+  status          WhatsAppStatus   @default(PENDING)
+  instanceName    String?          @unique
+  phoneNumberId   String?          @unique
+  wabaId          String?
+  phoneNumber     String?
+  displayName     String?
+  tokenCiphertext String?
+  pinCiphertext   String?
+  canSend         Boolean          @default(false)
+  blockers        Json             @default("[]")
+  qualityRating   String?
+  checkedAt       DateTime?
+  operationUntil  DateTime?
+  lastOperationAt DateTime?
+  oauthStateHash  String?
+  oauthUserId     String?
+  oauthExpiresAt  DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  company         Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  customerWindows  WhatsAppCustomerWindow[]
+  messages         WhatsAppMessage[]
+  templateBindings WhatsAppTemplateBinding[]
+  templateMedia    WhatsAppTemplateMedia[]
+
+  @@index([wabaId])
+}
+
+model NotificationPreference {
+  userId            String
+  type              NotificationType
+  inApp             Boolean          @default(true)
+  email             Boolean          @default(false)
+  whatsapp          Boolean          @default(false)
+  whatsappConsentAt DateTime?
+  updatedAt         DateTime         @updatedAt
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, type])
+}
+
+model NotificationDelivery {
+  invitationId     String?
+  invitationSentAt DateTime?
+  invitation       CompanyInvitation? @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  id               String             @id @default(uuid())
+  eventId          String
+  userId           String?
+  companyId        String
+  type             NotificationType
+  title            String
+  description      String
+  channel          MessageChannel
+  status           String             @default("PENDING")
+  attempts         Int                @default(0)
+  availableAt      DateTime           @default(now())
+  lockedUntil      DateTime?
+  createdAt        DateTime           @default(now())
+  user             User?              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company          Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, channel])
+  @@index([status, availableAt])
+}
+
+model WhatsAppCustomerWindow {
+  connectionId   String
+  recipientPhone String
+  lastInboundAt  DateTime
+  connection     WhatsAppConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, recipientPhone])
+}
+
+enum WhatsAppTemplatePurpose {
+  invitation
+  notification
+}
+
+model WhatsAppTemplateBinding {
+  connectionId String
+  purpose      WhatsAppTemplatePurpose
+  templateId   String
+  name         String
+  language     String
+  connection   WhatsAppConnection      @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, purpose])
+}
+
+model WhatsAppTemplateMedia {
+  id           String             @id @default(uuid())
+  connectionId String
+  handle       String
+  format       String
+  createdAt    DateTime           @default(now())
+  connection   WhatsAppConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([connectionId, createdAt])
+}
+
+// Evolution templates belong to the company and survive reconnection.
+model WhatsAppLocalTemplate {
+  id          String   @id @default(uuid())
+  companyId   String
+  name        String
+  language    String
+  content     Json
+  headerMedia String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, name, language])
+}
+
+enum WhatsAppMessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum WhatsAppMessageKind {
+  TEXT
+  TEMPLATE
+  OTHER
+}
+
+model WhatsAppMessage {
+  id                String                   @id @default(uuid())
+  connectionId      String
+  companyId         String
+  contactPhone      String
+  direction         WhatsAppMessageDirection
+  kind              WhatsAppMessageKind
+  body              String
+  providerMessageId String?
+  sentAt            DateTime
+  createdAt         DateTime                 @default(now())
+  connection        WhatsAppConnection       @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, providerMessageId])
+  @@index([companyId, connectionId, contactPhone, sentAt])
+}
+
+enum WhatsAppVariableSource {
+  MANUAL
+  RECIPIENT_NAME
+  RECIPIENT_PHONE
+  REQUEST_TITLE
+  REQUEST_DETAIL
+  FIXED
+}
+
+model WhatsAppTemplateVariable {
+  companyId  String
+  templateId String
+  position   Int
+  source     WhatsAppVariableSource
+  value      String?
+  fallback   String?
+  company    Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, templateId, position])
 }
