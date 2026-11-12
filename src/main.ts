@@ -7,6 +7,7 @@ import type { Env } from '@/config/env.schema.js';
 
 async function bootstrap() {
     const app = await NestFactory.create<NestExpressApplication>(AppModule);
+    app.enableShutdownHooks();
     configureApp(app);
     const port = app.get<ConfigService<Env, true>>(ConfigService).get('PORT', { infer: true });
     await app.listen(port);

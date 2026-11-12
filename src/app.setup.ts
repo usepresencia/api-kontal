@@ -12,11 +12,19 @@ export function configureApp(app: NestExpressApplication): void {
     const config = app.get<ConfigService<Env, true>>(ConfigService);
 
     app.use(correlationIdMiddleware);
-    // Somente o upload admite o envelope base64 de uma imagem de 2 MB.
-    // O wrapper evita que o Nest confunda o parser desta rota com o parser JSON global.
+    // Aceita o envelope base64 do logo (2 MB) só no upload, com parser próprio.
     const parseLogo = json({ limit: '3mb' });
     app.use('/api/v1/company/logo/upload', (req: Request, res: Response, next: NextFunction) =>
         parseLogo(req, res, next),
+    );
+    const parseWebhook = json({
+        limit: '256kb',
+        verify: (req: Request & { rawBody?: Buffer }, _res, bytes: Buffer) => {
+            req.rawBody = Buffer.from(bytes);
+        },
+    });
+    app.use('/api/v1/webhooks/whatsapp/meta', (req: Request, res: Response, next: NextFunction) =>
+        parseWebhook(req, res, next),
     );
     app.setGlobalPrefix('api/v1');
     app.enableCors(
