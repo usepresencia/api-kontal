@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { assertDateRange } from '@/application/reports/assert-date-range.js';
-import { resolveReportPlan } from '@/application/reports/resolve-report-plan.js';
+import { loadMonthlyReportData } from '@/application/reports/load-monthly-report-data.js';
 import type { IBillingPlanRepository } from '@/domain/repositories/billing-plan.repository.interface.js';
 import type { ILedgerTotalsRepository } from '@/domain/repositories/ledger-totals.repository.interface.js';
 import type { IReportAccountRepository } from '@/domain/repositories/report-account.repository.interface.js';
@@ -38,12 +37,11 @@ export class GetDreService {
      * @throws DomainError DATE_RANGE_INVALID, BILLING_PLAN_REQUIRED, BILLING_PLAN_NOT_FOUND
      */
     async execute(companyId: string, input: GetDreInput): Promise<DreResult> {
-        assertDateRange(input.start, input.end);
-        const planId = await resolveReportPlan(this.plans, companyId, input.billingPlanId);
-        const [accounts, movements] = await Promise.all([
-            this.accounts.list(companyId, planId),
-            this.totals.monthlyMovements(companyId, planId, input.start, input.end),
-        ]);
+        const { planId, accounts, movements } = await loadMonthlyReportData(
+            { plans: this.plans, accounts: this.accounts, totals: this.totals },
+            companyId,
+            input,
+        );
         return {
             billingPlanId: planId,
             start: input.start,

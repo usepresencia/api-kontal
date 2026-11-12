@@ -19,7 +19,6 @@ export function toManagementDreResponse({
                 money(value),
             ]),
         ),
-        // Pontos-base têm a mesma escala de 2 casas dos centavos, então o formatador serve.
         contributionMarginPercent:
             report.contributionMarginBps === null ? null : money(report.contributionMarginBps),
         unclassified: report.unclassified.map(item => ({ ...item, amount: money(item.amount) })),
