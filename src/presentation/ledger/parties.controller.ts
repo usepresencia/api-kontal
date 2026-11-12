@@ -29,7 +29,6 @@ import {
     type ListPartiesQuery,
     listPartiesQuerySchema,
     type UpdatePartyBody,
-    updatePartySchema,
 } from '@/presentation/ledger/party.schemas.js';
 import { ZodValidationPipe } from '@/presentation/pipes/zod-validation.pipe.js';
 
@@ -77,7 +76,7 @@ export class PartiesController {
     async update(
         @TenantId() companyId: string,
         @Param('id', new ParseUUIDPipe()) id: string,
-        @Body(new ZodValidationPipe(updatePartySchema)) body: UpdatePartyBody,
+        @Body(new ZodValidationPipe(createPartySchema)) body: UpdatePartyBody,
     ) {
         return toPartyResponse(await this.updateParty.execute(companyId, id, body));
     }

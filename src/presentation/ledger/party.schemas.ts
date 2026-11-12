@@ -37,8 +37,6 @@ export const createPartySchema = z.object({
 
 export type CreatePartyBody = z.infer<typeof createPartySchema>;
 
-export const updatePartySchema = createPartySchema;
-
 export type UpdatePartyBody = CreatePartyBody;
 
 export const listPartiesQuerySchema = pageQuerySchema.extend({
