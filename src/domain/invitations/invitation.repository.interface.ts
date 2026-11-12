@@ -1,12 +1,20 @@
 import type { MembershipRole } from '@/domain/auth/membership-role.js';
 import type { Page, PageRequest } from '@/domain/pagination.js';
 
+/** Canais pelos quais o convite é enviado. */
+export type InvitationChannel = 'EMAIL' | 'WHATSAPP';
+
 export interface InvitationInput {
+    deliveryChannels?: InvitationChannel[];
+    /** WhatsApp do convidado, usado no envio pelo WhatsApp. */
+    phone?: string;
     email: string;
     name?: string;
     role: MembershipRole;
 }
 export interface InvitationRecord {
+    deliveryChannels?: InvitationChannel[];
+    phone?: string | null;
     id: string;
     companyId: string;
     email: string;
@@ -21,6 +29,7 @@ export interface InvitationRecord {
     company: { name: string };
 }
 export interface CompanyUserRow {
+    deliveryChannels?: InvitationChannel[] | null;
     id: string;
     userId: string | null;
     name: string;
@@ -30,6 +39,7 @@ export interface CompanyUserRow {
     deliveryStatus: 'PENDING' | 'SENT' | 'FAILED' | null;
 }
 export interface IInvitationRepository {
+    findById(companyId: string, id: string): Promise<InvitationRecord | null>;
     hasPending(email: string): Promise<boolean>;
     listForEmail(email: string): Promise<InvitationRecord[]>;
     listCompanyUsers(
@@ -37,6 +47,5 @@ export interface IInvitationRepository {
         page: PageRequest,
         search?: string,
     ): Promise<Page<CompanyUserRow>>;
-    markDelivery(id: string, lastSentAt: Date, status: 'SENT' | 'FAILED'): Promise<void>;
 }
 export const INVITATION_REPOSITORY = Symbol('IInvitationRepository');
