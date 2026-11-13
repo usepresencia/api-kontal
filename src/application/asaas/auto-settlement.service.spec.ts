@@ -81,6 +81,8 @@ function setup(
         })),
         resolveByCharge: vi.fn(),
         markNotified: vi.fn(),
+        findById: vi.fn(),
+        listOpen: vi.fn(),
     } as unknown as IPendingSettlementRepository;
     const integrations = {
         find: vi.fn(

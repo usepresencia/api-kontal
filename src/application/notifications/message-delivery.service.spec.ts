@@ -369,6 +369,28 @@ describe('lembrete com o template escolhido na regra', () => {
     });
 });
 
+describe('pendência de baixa do Asaas', () => {
+    it('o aviso ao dono leva ao título, onde está a correção', async () => {
+        const due = new Date('2026-11-15T00:00:00.000Z');
+        Object.assign(row, {
+            type: 'SETTLEMENT_PENDING',
+            channel: 'EMAIL',
+            title: 'Recebimento do Asaas aguardando correção',
+            titleId: 'title-9',
+            expirationSnapshot: due,
+            titleRecord: { status: 'SETTLED', expirationDate: due },
+            rule: null,
+        });
+        await service.deliver(row.id);
+        expect(mail.send).toHaveBeenCalledWith(
+            expect.objectContaining({
+                text: expect.stringContaining('https://app.kontal.test/operacoes/titulos/title-9'),
+            }),
+        );
+        expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
+    });
+});
+
 describe('avisos de movimentação', () => {
     const paid = new Date('2026-11-13T00:00:00.000Z');
     const settledTitle = {

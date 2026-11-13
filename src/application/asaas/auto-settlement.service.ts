@@ -57,7 +57,11 @@ export class AutoSettlementService {
     ) {}
 
     /** Baixa a cobrança paga, no máximo uma vez; devolve `ALREADY` se já foi baixada. */
-    async settle(chargeId: string, payment: AsaasPayment): Promise<SettleResult> {
+    async settle(
+        chargeId: string,
+        payment: AsaasPayment,
+        resolvedById: string | null = null,
+    ): Promise<SettleResult> {
         const charge = await this.charges.findById(chargeId);
         if (!charge) return { result: 'ALREADY' };
         if (charge.settledEntryId && (await this.entryExists(charge, charge.settledEntryId)))
@@ -92,7 +96,7 @@ export class AutoSettlementService {
             paidMethod: settlement.method,
             lastError: null,
         });
-        await this.pending.resolveByCharge(charge.id, null);
+        await this.pending.resolveByCharge(charge.id, resolvedById);
         return { result: 'SETTLED', entryId };
     }
 

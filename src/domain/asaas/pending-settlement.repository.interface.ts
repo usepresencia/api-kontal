@@ -45,6 +45,8 @@ export interface IPendingSettlementRepository {
     openOrUpdate(
         input: NewPendingSettlement,
     ): Promise<{ record: PendingSettlementRecord; created: boolean }>;
+    findById(companyId: string, id: string): Promise<PendingSettlementRecord | null>;
+    listOpen(companyId: string): Promise<PendingSettlementRecord[]>;
     markNotified(id: string, at: Date): Promise<void>;
     /** Fecha as pendências abertas da cobrança depois que ela foi baixada. */
     resolveByCharge(chargeId: string, resolvedById: string | null): Promise<void>;

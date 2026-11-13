@@ -13,6 +13,7 @@ import {
     type ChargeStatus,
     type ITitleChargeRepository,
 } from '@/domain/asaas/title-charge.repository.interface.js';
+import { isPaid } from '@/domain/asaas/asaas-payment-state.js';
 import { AsaasIntegrationService } from './asaas-integration.service.js';
 import { AutoSettlementService } from './auto-settlement.service.js';
 
@@ -59,10 +60,7 @@ export class AsaasEventProcessor {
             await this.integrations.credentials(integration.companyId),
             row.asaasPaymentId,
         );
-        const paid =
-            payment.status === 'RECEIVED' ||
-            (payment.status === 'CONFIRMED' && payment.billingType === 'CREDIT_CARD');
-        if (paid) await this.settlement.settle(charge.id, payment);
+        if (isPaid(payment)) await this.settlement.settle(charge.id, payment);
         else {
             const status = STATUS[payment.status];
             if (status && status !== charge.status)

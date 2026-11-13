@@ -170,7 +170,11 @@ export class MessageDeliveryService {
                 if (permitted) {
                     const base = this.config.get('KONTAL_WEB_URL', { infer: true });
                     if (!base) throw new Error('Configuration missing');
-                    const link = new URL('/meu-perfil?secao=notificacoes', base).toString();
+                    const path =
+                        row.type === 'SETTLEMENT_PENDING' && row.titleId
+                            ? `/operacoes/titulos/${row.titleId}`
+                            : '/meu-perfil?secao=notificacoes';
+                    const link = new URL(path, base).toString();
                     const text = `${row.title}\n\n${row.description}\n\n${link}`;
                     if (row.channel === 'EMAIL') {
                         this.mail.assertReady();

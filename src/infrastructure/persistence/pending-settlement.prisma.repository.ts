@@ -49,6 +49,19 @@ export class PendingSettlementPrismaRepository implements IPendingSettlementRepo
         return { record: toRecord(created), created: true };
     }
 
+    async findById(companyId: string, id: string) {
+        const row = await this.db.pendingSettlement.findFirst({ where: { id, companyId } });
+        return row ? toRecord(row) : null;
+    }
+
+    async listOpen(companyId: string) {
+        const rows = await this.db.pendingSettlement.findMany({
+            where: { companyId, status: 'OPEN' },
+            orderBy: { createdAt: 'asc' },
+        });
+        return rows.map(toRecord);
+    }
+
     async markNotified(id: string, at: Date) {
         await this.db.pendingSettlement.update({ where: { id }, data: { lastNotifiedAt: at } });
     }
