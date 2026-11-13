@@ -278,3 +278,48 @@ lembrete de vencimento e aviso de atraso) e as respostas automáticas, sem
 sobrescrever o que a empresa já editou. Na API oficial os templates seguem para
 aprovação da Meta e só são vinculados depois de aprovados; a Meta pode reclassificar
 um template como marketing, o que o torna incompatível até o dono ajustá-lo.
+
+## Cobranças pelo Asaas
+
+Cada empresa recebe na **própria conta Asaas**: o dono cola a chave em Meu perfil →
+Integrações. O Kontal gera a cobrança dos títulos a receber, envia o link de pagamento
+ao cliente e dá a baixa sozinho quando o Asaas avisa o pagamento.
+
+- **Conexão** (`/company/integrations/asaas`, só `OWNER`): valida a chave, guarda-a
+  cifrada com `ENCRYPTION_KEY` (contexto `<companyId>:asaas`) e **nunca a devolve** (a
+  API mostra só os 4 últimos caracteres). O webhook é registrado no Asaas com um token
+  por empresa; só o hash do token é guardado. Se o registro falhar, a resposta traz a
+  URL e o token para colar no painel do Asaas. O dono escolhe a conta de caixa do plano
+  que representa o saldo no Asaas e os meios aceitos (PIX, boleto, cartão de crédito).
+- **Cobrança:** título a receber gera uma cobrança por título (`/titles/:id/charge`),
+  ao criar o título (padrão da integração ou pedido do formulário) ou depois. Com um
+  só meio, a cobrança já nasce nele; com vários, o cliente escolhe na página
+  `/pagar/<token>` do web. Baixa manual cancela a cobrança (parcial: reemite com o
+  saldo e o mesmo link); excluir o título também a cancela.
+- **Webhook** (`POST /public/integrations/asaas/webhook/:integrationId`): autentica
+  pelo cabeçalho `asaas-access-token`, grava o evento (dedupe por id) e responde 200.
+  A fila processa: o Kontal consulta o pagamento no Asaas e dá a baixa pelo valor
+  principal e pelos juros/multa (conta `interestIncome` do histórico padrão), no meio
+  realmente usado e na conta de caixa da integração. A baixa acontece **uma única
+  vez** por cobrança. Uma conferência horária recupera pagamentos cujo webhook se
+  perdeu.
+- **Pendências:** o que não pode ser lançado (falta a conta de juros no histórico
+  padrão, período fechado, título já baixado, valor diferente do cobrado) vira uma
+  pendência, avisa o dono (sino, e-mail e WhatsApp, repetindo a cada 24 horas) e abre
+  no título, com a correção em um clique: copiar o vínculo de outro histórico padrão
+  do plano, escolher uma conta compatível ou criar a conta padrão. Nada é vinculado
+  sem a confirmação do dono; ao corrigir, as baixas pendentes são reprocessadas.
+- **Mensagens:** lembretes e avisos de título criado levam o link como 5ª variável do
+  template `kontal_cobranca` (conexões antigas sem esse template seguem com o aviso
+  comum). O e-mail traz o link no texto e como ação, mantendo o descadastro.
+- **Desenvolvimento:** `ASAAS_SIMULATED=true` troca o Asaas por um simulador em
+  memória (recusado com `NODE_ENV=production`). Com ele a chave pode ser qualquer
+  texto e o botão "Simular pagamento" do título dispara o mesmo fluxo do webhook real
+  (`POST /company/integrations/asaas/dev/titles/:id/simulate-payment`).
+
+Pendências conhecidas: botão de URL dinâmico no template (hoje o link vai no corpo da
+mensagem), taxas do Asaas e antecipação de cartão como despesa, parcelamento no cartão
+e cobrança de séries parceladas. Os nomes dos campos do Asaas (juros e multa chegam
+somados em `interestValue`; não há campo de desconto pago) foram conferidos na
+documentação, mas ainda **não** foram validados contra a conta Asaas real: valide em
+sandbox antes de ligar em produção.
