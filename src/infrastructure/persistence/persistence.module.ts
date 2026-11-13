@@ -1,3 +1,5 @@
+import { ASAAS_INTEGRATION_REPOSITORY } from '@/domain/asaas/asaas-integration.repository.interface.js';
+import { AsaasIntegrationPrismaRepository } from '@/infrastructure/persistence/asaas-integration.prisma.repository.js';
 import { PARTY_CONSENT_REPOSITORY } from '@/domain/consent/party-consent.repository.interface.js';
 import { PartyConsentPrismaRepository } from './party-consent.prisma.repository.js';
 import { EVENT_RULE_REPOSITORY } from '@/domain/reminders/event-rule.repository.interface.js';
@@ -67,6 +69,7 @@ import { UserPrismaRepository } from '@/infrastructure/persistence/user.prisma.r
 @Global()
 @Module({
     providers: [
+        { provide: ASAAS_INTEGRATION_REPOSITORY, useClass: AsaasIntegrationPrismaRepository },
         { provide: MESSAGE_DELIVERY_REPOSITORY, useClass: MessageDeliveryPrismaRepository },
         { provide: PARTY_CONSENT_REPOSITORY, useClass: PartyConsentPrismaRepository },
         { provide: EVENT_RULE_REPOSITORY, useClass: EventRulePrismaRepository },
@@ -103,6 +106,7 @@ import { UserPrismaRepository } from '@/infrastructure/persistence/user.prisma.r
         { provide: PERIOD_CLOSING_READ_REPOSITORY, useClass: PeriodClosingReadPrismaRepository },
     ],
     exports: [
+        ASAAS_INTEGRATION_REPOSITORY,
         MESSAGE_DELIVERY_REPOSITORY,
         PARTY_CONSENT_REPOSITORY,
         EVENT_RULE_REPOSITORY,

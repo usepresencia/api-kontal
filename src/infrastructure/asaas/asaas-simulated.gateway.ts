@@ -29,11 +29,14 @@ export class AsaasSimulatedGateway implements IAsaasGateway {
         return Promise.resolve({ accountName: 'Conta de simulação' });
     }
 
-    registerWebhook() {
+    registerWebhook(
+        _credentials: AsaasCredentials,
+        _input: { url: string; token: string; email: string },
+    ) {
         return Promise.resolve({ id: `simulated-${randomUUID()}` });
     }
 
-    removeWebhook() {
+    removeWebhook(_credentials: AsaasCredentials, _id: string) {
         return Promise.resolve();
     }
 

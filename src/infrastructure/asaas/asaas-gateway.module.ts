@@ -17,4 +17,4 @@ import { AsaasSimulatedGateway } from './asaas-simulated.gateway.js';
     ],
     exports: [ASAAS_GATEWAY, AsaasSimulatedGateway],
 })
-export class AsaasModule {}
+export class AsaasGatewayModule {}

@@ -1,3 +1,4 @@
+import { AsaasModule } from '@/presentation/asaas/asaas.module.js';
 import { ConsentModule } from '@/presentation/consent/consent.module.js';
 import { RemindersModule } from '@/presentation/reminders/reminders.module.js';
 import { NotificationsModule } from '@/presentation/notifications/notifications.module.js';
@@ -37,6 +38,7 @@ import { ReportsModule } from '@/presentation/reports/reports.module.js';
         NotificationsModule,
         RemindersModule,
         ConsentModule,
+        AsaasModule,
         MessagingModule,
         CompaniesModule,
         BillingModule,
