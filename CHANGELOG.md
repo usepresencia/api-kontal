@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.8](https://github.com/usepresencia/api-kontal/compare/v0.0.7...v0.0.8) (2026-11-13)
+
+### Features
+
+- **convites:** envia convites por vários canais com telefone do convidado ([e92e5b8](https://github.com/usepresencia/api-kontal/commit/e92e5b8d6f827b6c4e04b93d6753f5505ea455db))
+- **notificacoes:** entrega por canal via fila com preferências ([e7301c2](https://github.com/usepresencia/api-kontal/commit/e7301c2c661b0eae2dc67e37ac10af47a8a65a2a))
+- **prisma:** adiciona modelos e migrations de WhatsApp, mensagens e convites ([b6182f8](https://github.com/usepresencia/api-kontal/commit/b6182f891e04367b5cdb9d89bf18ab9f7125e0dc))
+- **whatsapp:** adiciona domínio, clientes Evolution e Meta e serviços ([bfa15e5](https://github.com/usepresencia/api-kontal/commit/bfa15e583148f3dad1398344a80c2941ccdf7d32))
+- **whatsapp:** expõe conexões, templates, conversa e webhooks ([c03e4d8](https://github.com/usepresencia/api-kontal/commit/c03e4d8c08979b5d502aa567273730028ed5c581))
+
+### Bug Fixes
+
+- **deps:** sincroniza peer TypeScript no lockfile do CI ([7970167](https://github.com/usepresencia/api-kontal/commit/7970167ed14b7145dd5505238387340db1961e9f))
+- **whatsapp:** alinha o e2e ao serviço de envio e ao telefone do convite ([28856a0](https://github.com/usepresencia/api-kontal/commit/28856a03b4088590553f316734052c6aaf267fa0))
+- **whatsapp:** informa o telefone no convite que aguarda a janela ([90d1838](https://github.com/usepresencia/api-kontal/commit/90d1838e21bd2bfc14da350394a58a2c3badbf7f))
+
 ### [0.0.7](https://github.com/usepresencia/api-kontal/compare/v0.0.6...v0.0.7) (2026-11-08)
 
 ### Features
