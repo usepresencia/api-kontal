@@ -1,3 +1,5 @@
+import { WhatsAppAutoRepliesService } from '@/application/whatsapp/whatsapp-auto-replies.service.js';
+import { WhatsAppAutoRepliesController } from './whatsapp-auto-replies.controller.js';
 import { ConsentModule } from '@/presentation/consent/consent.module.js';
 import { WhatsAppDefaultTemplatesService } from '@/application/whatsapp/whatsapp-default-templates.service.js';
 import { WHATSAPP_AUTO_REPLY_REPOSITORY } from '@/domain/whatsapp/whatsapp-auto-reply.repository.interface.js';
@@ -32,6 +34,7 @@ import { WhatsAppWebhooksController } from './whatsapp-webhooks.controller.js';
 @Module({
     imports: [forwardRef(() => ConsentModule)],
     controllers: [
+        WhatsAppAutoRepliesController,
         WhatsAppTemplatesController,
         WhatsAppController,
         WhatsAppConversationController,
@@ -41,6 +44,7 @@ import { WhatsAppWebhooksController } from './whatsapp-webhooks.controller.js';
         WhatsAppTemplateCatalogService,
         WhatsAppTemplatesService,
         WhatsAppDefaultTemplatesService,
+        WhatsAppAutoRepliesService,
         { provide: WHATSAPP_AUTO_REPLY_REPOSITORY, useClass: WhatsAppAutoReplyPrismaRepository },
         WhatsAppTemplateDeliveryService,
         { provide: WHATSAPP_TEMPLATE_REPOSITORY, useClass: WhatsAppTemplatePrismaRepository },

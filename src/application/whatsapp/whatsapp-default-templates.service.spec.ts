@@ -63,6 +63,7 @@ function setup(options: {
     const replies: IWhatsAppAutoReplyRepository = {
         find: vi.fn(),
         seedMissing: vi.fn(async () => undefined),
+        save: vi.fn(async () => undefined),
     };
     const service = new WhatsAppDefaultTemplatesService(
         catalogs as never,

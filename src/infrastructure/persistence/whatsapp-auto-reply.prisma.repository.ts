@@ -28,4 +28,12 @@ export class WhatsAppAutoReplyPrismaRepository implements IWhatsAppAutoReplyRepo
             skipDuplicates: true,
         });
     }
+
+    async save(companyId: string, kind: AutoReplyKind, reply: AutoReply): Promise<void> {
+        await this.db.whatsAppAutoReply.upsert({
+            where: { companyId_kind: { companyId, kind } },
+            create: { companyId, kind, text: reply.text, button: reply.button },
+            update: { text: reply.text, button: reply.button },
+        });
+    }
 }
