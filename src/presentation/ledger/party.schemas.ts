@@ -49,3 +49,10 @@ export const listPartiesQuerySchema = pageQuerySchema.extend({
 });
 
 export type ListPartiesQuery = z.infer<typeof listPartiesQuerySchema>;
+
+export const consentBodySchema = z.strictObject({
+    email: z.boolean(),
+    whatsapp: z.boolean(),
+    confirmOverride: z.boolean().optional(),
+});
+export type ConsentBody = z.infer<typeof consentBodySchema>;
