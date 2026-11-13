@@ -31,9 +31,9 @@ function setup(
         get: vi.fn(async () =>
             status
                 ? {
-                      channel: 'WHATSAPP',
+                      channel: 'WHATSAPP' as const,
                       status,
-                      source: 'SYSTEM',
+                      source: 'SYSTEM' as const,
                       changedAt: new Date(),
                       actorUserId: null,
                   }
