@@ -1,0 +1,43 @@
+import type { PaymentMethod } from '@/domain/entities/entry.entity.js';
+import type { AsaasMethod } from './asaas-gateway.port.js';
+
+export const TITLE_CHARGE_REPOSITORY = Symbol('ITitleChargeRepository');
+
+export type ChargeStatus = 'PENDING' | 'CONFIRMED' | 'RECEIVED' | 'OVERDUE' | 'CANCELLED';
+
+export interface TitleChargeRecord {
+    id: string;
+    companyId: string;
+    titleId: string;
+    integrationId: string;
+    asaasPaymentId: string;
+    asaasCustomerId: string;
+    publicToken: string;
+    methods: AsaasMethod[];
+    billingType: AsaasMethod | null;
+    status: ChargeStatus;
+    /** Valor cobrado, em reais. */
+    amount: number;
+    invoiceUrl: string;
+    outdated: boolean;
+    lastError: string | null;
+    settledEntryId: string | null;
+    paidMethod: PaymentMethod | null;
+}
+
+export type NewTitleCharge = Omit<
+    TitleChargeRecord,
+    'id' | 'outdated' | 'lastError' | 'settledEntryId' | 'paidMethod'
+>;
+
+export type TitleChargePatch = Partial<Omit<TitleChargeRecord, 'id' | 'companyId' | 'titleId'>>;
+
+export interface ITitleChargeRepository {
+    findByTitle(companyId: string, titleId: string): Promise<TitleChargeRecord | null>;
+    findByToken(publicToken: string): Promise<TitleChargeRecord | null>;
+    findByPayment(integrationId: string, asaasPaymentId: string): Promise<TitleChargeRecord | null>;
+    /** Cliente do Asaas já criado para a contraparte, para não duplicá-lo a cada cobrança. */
+    customerIdForParty(integrationId: string, partyId: string): Promise<string | null>;
+    create(charge: NewTitleCharge): Promise<TitleChargeRecord>;
+    update(id: string, patch: TitleChargePatch): Promise<TitleChargeRecord>;
+}

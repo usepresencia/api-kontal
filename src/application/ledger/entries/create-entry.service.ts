@@ -1,4 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { ChargeHooksService } from '@/application/asaas/charge-hooks.service.js';
 import { MovementNotifierService } from '@/application/reminders/movement-notifier.service.js';
 import { randomUUID } from 'node:crypto';
 import { chargeAccounts } from '@/application/ledger/charge-accounts.js';
@@ -32,6 +33,8 @@ export interface CreateEntryInput {
     paidAt: Date;
     paymentMethod: PaymentMethod;
     description?: string;
+    /** Origem da baixa; a do Asaas não cancela nem reemite a cobrança. */
+    source?: 'MANUAL' | 'ASAAS';
 }
 
 @Injectable()
@@ -41,6 +44,7 @@ export class CreateEntryService {
         @Inject(CLOCK) private readonly clock: IClock,
         @Inject(ENTRY_READ_REPOSITORY) private readonly entries: IEntryReadRepository,
         @Optional() private readonly movements?: MovementNotifierService,
+        @Optional() private readonly charges?: ChargeHooksService,
     ) {}
 
     /**
@@ -91,8 +95,15 @@ export class CreateEntryService {
             await tx.entries.insert(entry);
             await tx.titles.save(updated);
             await tx.journal.writeAll([journal]);
-            return { entryId: entry.id, amount: entry.totalAmount, paidAt: entry.paidAt };
+            return {
+                entryId: entry.id,
+                amount: entry.totalAmount,
+                paidAt: entry.paidAt,
+                remaining: updated.remainingAmount,
+            };
         });
+        if (input.source !== 'ASAAS')
+            await this.charges?.afterManualSettlement(companyId, titleId, paid.remaining);
         const view = await requireEntryView(this.entries, companyId, paid.entryId);
         await this.movements?.titleSettled(companyId, titleId, {
             entryId: paid.entryId,

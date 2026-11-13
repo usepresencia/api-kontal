@@ -1,4 +1,8 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import {
+    ChargeHooksService,
+    type ChargeRequest,
+} from '@/application/asaas/charge-hooks.service.js';
 import { MovementNotifierService } from '@/application/reminders/movement-notifier.service.js';
 import { randomUUID } from 'node:crypto';
 import { resolveDestination } from '@/application/ledger/destination-account.js';
@@ -32,6 +36,8 @@ export interface CreateTitleInput {
     isOpening?: boolean;
     openingDate?: Date;
     settledAmount?: Cents;
+    /** Pedido de cobrança no Asaas; sem ele vale o padrão da integração. */
+    charge?: ChargeRequest;
 }
 
 @Injectable()
@@ -40,6 +46,7 @@ export class CreateTitleService {
         @Inject(LEDGER_UNIT_OF_WORK) private readonly uow: ILedgerUnitOfWork,
         @Inject(CLOCK) private readonly clock: IClock,
         @Optional() private readonly movements?: MovementNotifierService,
+        @Optional() private readonly charges?: ChargeHooksService,
     ) {}
 
     /**
@@ -86,7 +93,15 @@ export class CreateTitleService {
             return { title, presetName: preset.name, partyName: party.name };
         });
         // Título de implantação é saldo inicial, não uma operação nova: não avisa.
-        if (!input.isOpening) await this.movements?.titleCreated(companyId, view.title.id);
+        if (!input.isOpening) {
+            await this.charges?.afterTitleCreated(
+                companyId,
+                view.title.id,
+                input.type,
+                input.charge,
+            );
+            await this.movements?.titleCreated(companyId, view.title.id);
+        }
         return view;
     }
 

@@ -108,6 +108,12 @@ export class AsaasIntegrationService {
         return row && row.status !== 'DISCONNECTED' ? this.view(row) : null;
     }
 
+    /** Registro interno da integração conectada (com a conta de caixa e os meios); nunca vai ao cliente. */
+    async find(companyId: string): Promise<AsaasIntegrationRecord | null> {
+        const row = await this.repository.find(companyId);
+        return row && row.status !== 'DISCONNECTED' ? row : null;
+    }
+
     /** @throws DomainError ASAAS_NOT_CONNECTED, ASAAS_ACCOUNT_INVALID */
     async update(
         companyId: string,

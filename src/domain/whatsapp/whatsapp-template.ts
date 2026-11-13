@@ -5,7 +5,8 @@ export type TemplatePurpose =
     | 'reminder_due'
     | 'reminder_overdue'
     | 'title_created'
-    | 'title_settled';
+    | 'title_settled'
+    | 'charge';
 
 /** Quantidade de variáveis do corpo que cada finalidade espera. */
 export const PURPOSE_VARIABLE_COUNT: Record<TemplatePurpose, number> = {
@@ -16,6 +17,7 @@ export const PURPOSE_VARIABLE_COUNT: Record<TemplatePurpose, number> = {
     reminder_overdue: 4,
     title_created: 4,
     title_settled: 4,
+    charge: 4,
 };
 export type TemplateCategory = 'UTILITY' | 'MARKETING' | 'AUTHENTICATION';
 export const VARIABLE_SOURCES = [

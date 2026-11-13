@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { ChargeHooksService } from '@/application/asaas/charge-hooks.service.js';
 import { reversalJournal } from '@/application/ledger/journal-builder.js';
 import { requireLockedTitle } from '@/application/ledger/require-title.js';
 import type { IClock } from '@/domain/clock.js';
@@ -14,14 +15,16 @@ export class DeleteTitleService {
     constructor(
         @Inject(LEDGER_UNIT_OF_WORK) private readonly uow: ILedgerUnitOfWork,
         @Inject(CLOCK) private readonly clock: IClock,
+        @Optional() private readonly charges?: ChargeHooksService,
     ) {}
 
     /**
      * Exclui o título sem baixas, postando o estorno do lançamento de criação.
      * @throws DomainError TITLE_HAS_ENTRIES
      */
-    execute(companyId: string, id: string): Promise<void> {
-        return this.uow.run(async tx => {
+    async execute(companyId: string, id: string): Promise<void> {
+        const charge = await this.charges?.beforeTitleDeleted(companyId, id);
+        await this.uow.run(async tx => {
             const title = await requireLockedTitle(tx, companyId, id);
             if ((await tx.titles.countEntries(id)) > 0) {
                 throw new DomainError(
@@ -47,5 +50,6 @@ export class DeleteTitleService {
             ]);
             await tx.titles.deleteAll([id]);
         });
+        await this.charges?.afterTitleDeleted(companyId, charge ?? null);
     }
 }
