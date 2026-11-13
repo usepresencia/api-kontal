@@ -12,7 +12,7 @@ const MS_PER_DAY = 86_400_000;
 const TIME_ZONE = 'America/Sao_Paulo';
 
 /** Dia civil de São Paulo do instante informado, como meia-noite UTC dessa data. */
-function civilDay(instant: Date): Date {
+export function civilDay(instant: Date): Date {
     const parts = new Intl.DateTimeFormat('en-CA', {
         timeZone: TIME_ZONE,
         year: 'numeric',
@@ -31,8 +31,13 @@ export function targetExpiration(rule: ReminderTimingRule, today: Date): Date {
 }
 
 /** Identidade do envio: o mesmo título e a mesma regra nunca geram dois eventos. */
-export function reminderEventId(titleId: string, rule: ReminderTimingRule): string {
-    return `${titleId}:${rule.timing}:${rule.days}`;
+export function reminderEventId(
+    titleId: string,
+    rule: ReminderTimingRule,
+    recipientId?: string,
+): string {
+    const base = `${titleId}:${rule.timing}:${rule.days}`;
+    return recipientId ? `${base}:${recipientId}` : base;
 }
 
 export function validateRule(rule: ReminderTimingRule): RuleValidation {

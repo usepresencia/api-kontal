@@ -1,0 +1,116 @@
+import { Injectable } from '@nestjs/common';
+import type {
+    ReminderKind,
+    ReminderRule,
+} from '@/domain/reminders/reminder-rule.repository.interface.js';
+import type {
+    DueTitle,
+    IReminderScheduleRepository,
+    ReminderEnqueueInput,
+} from '@/domain/reminders/reminder-schedule.repository.interface.js';
+import { deterministicUuid } from '@/utils/deterministic-uuid.js';
+import { PrismaService } from './prisma.service.js';
+
+const CHANNELS = ['EMAIL', 'WHATSAPP'] as const;
+/** Padrão dos avisos de vencimento: no app e por e-mail; o WhatsApp o usuário liga. */
+const DEFAULT_PREFERENCE = { inApp: true, email: true, whatsapp: false };
+
+@Injectable()
+export class ReminderSchedulePrismaRepository implements IReminderScheduleRepository {
+    constructor(private readonly db: PrismaService) {}
+
+    activeRules(): Promise<ReminderRule[]> {
+        return this.db.reminderRule.findMany({
+            where: { isActive: true, company: { isActive: true } },
+            select: {
+                id: true,
+                companyId: true,
+                kind: true,
+                timing: true,
+                days: true,
+                isActive: true,
+                templateId: true,
+            },
+        });
+    }
+
+    async dueTitles(
+        companyId: string,
+        kind: ReminderKind,
+        expirationDate: Date,
+        createdBefore?: Date,
+    ): Promise<DueTitle[]> {
+        const rows = await this.db.title.findMany({
+            where: {
+                companyId,
+                status: 'OPEN',
+                type: kind === 'PAYABLE' ? 'EXPENSE' : 'INCOME',
+                expirationDate,
+                ...(createdBefore ? { createdAt: { lt: createdBefore } } : {}),
+            },
+            select: {
+                id: true,
+                companyId: true,
+                description: true,
+                amount: true,
+                expirationDate: true,
+                partyId: true,
+            },
+        });
+        return rows.map(row => ({ ...row, amount: Number(row.amount) }));
+    }
+
+    async ownerIds(companyId: string): Promise<string[]> {
+        const rows = await this.db.membership.findMany({
+            where: { companyId, role: 'OWNER', isActive: true },
+            select: { userId: true },
+        });
+        return rows.map(row => row.userId);
+    }
+
+    enqueue(input: ReminderEnqueueInput): Promise<number> {
+        return this.db.$transaction(async tx => {
+            const stored = await tx.notificationPreference.findUnique({
+                where: { userId_type: { userId: input.userId, type: input.type } },
+            });
+            const preference = stored ?? DEFAULT_PREFERENCE;
+            if (preference.inApp)
+                await tx.notification.createMany({
+                    data: [
+                        {
+                            id: deterministicUuid(input.eventId),
+                            userId: input.userId,
+                            companyId: input.companyId,
+                            title: input.title,
+                            description: input.description,
+                            type: input.type,
+                        },
+                    ],
+                    skipDuplicates: true,
+                });
+            let created = 0;
+            for (const channel of CHANNELS) {
+                if (channel === 'EMAIL' ? !preference.email : !preference.whatsapp) continue;
+                const result = await tx.notificationDelivery.createMany({
+                    data: [
+                        {
+                            eventId: input.eventId,
+                            channel,
+                            userId: input.userId,
+                            companyId: input.companyId,
+                            type: input.type,
+                            title: input.title,
+                            description: input.description,
+                            titleId: input.titleId,
+                            ruleId: input.ruleId,
+                            expirationSnapshot: input.expirationSnapshot,
+                        },
+                    ],
+                    skipDuplicates: true,
+                });
+                created += result.count;
+            }
+            return created;
+        });
+    }
+}

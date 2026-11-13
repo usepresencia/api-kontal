@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reminderEventId, targetExpiration, validateRule } from './reminder-rule.js';
+import { civilDay, reminderEventId, targetExpiration, validateRule } from './reminder-rule.js';
 
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 const noon = new Date('2026-11-12T15:00:00.000Z');
@@ -31,6 +31,9 @@ describe('reminderEventId', () => {
         expect(reminderEventId('t1', { timing: 'BEFORE', days: 3 })).toBe('t1:BEFORE:3');
         expect(reminderEventId('t1', { timing: 'ON_DUE', days: 0 })).toBe('t1:ON_DUE:0');
     });
+    it('acrescenta o destinatário, para cada dono ter o seu envio', () => {
+        expect(reminderEventId('t1', { timing: 'BEFORE', days: 3 }, 'u9')).toBe('t1:BEFORE:3:u9');
+    });
 });
 
 describe('validateRule', () => {
@@ -48,5 +51,12 @@ describe('validateRule', () => {
         [{ timing: 'ON_DUE', days: 0 }],
     ] as const)('aceita %j', rule => {
         expect(validateRule(rule)).toEqual({ ok: true });
+    });
+});
+
+describe('civilDay', () => {
+    it('devolve a meia-noite UTC do dia civil de São Paulo', () => {
+        expect(civilDay(new Date('2026-11-13T01:30:00.000Z'))).toEqual(day('2026-11-12'));
+        expect(civilDay(new Date('2026-11-13T03:00:00.000Z'))).toEqual(day('2026-11-13'));
     });
 });

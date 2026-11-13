@@ -14,6 +14,7 @@ import {
     Query,
     UseGuards,
 } from '@nestjs/common';
+import { NotificationType } from '@/domain/notifications/notification.repository.interface.js';
 import { NotificationsService } from '@/application/notifications/notifications.service.js';
 import type { ResolvedTenantCtx } from '@/domain/auth/tenant-context.js';
 import { TenantContext } from '@/infrastructure/auth/tenant-context.decorator.js';
@@ -23,14 +24,14 @@ const preferencesSchema = z.strictObject({
     preferences: z
         .array(
             z.strictObject({
-                type: z.enum(['INFO', 'INVITATION_RECEIVED', 'INVITATION_ACCEPTED']),
+                type: z.enum(NotificationType),
                 inApp: z.boolean(),
                 email: z.boolean(),
                 whatsapp: z.boolean(),
             }),
         )
-        .length(3)
-        .refine(rows => new Set(rows.map(r => r.type)).size === 3, 'Tipos duplicados'),
+        .length(Object.values(NotificationType).length)
+        .refine(rows => new Set(rows.map(r => r.type)).size === rows.length, 'Tipos duplicados'),
 });
 const notificationsQuerySchema = pageQuerySchema.extend({
     unreadOnly: z

@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Queue, Worker } from 'bullmq';
+import type { ReminderSchedulerService } from '@/application/reminders/reminder-scheduler.service.js';
 import { z } from 'zod';
 import { Redis } from 'ioredis';
 import type { Env } from '@/config/env.schema.js';
@@ -9,6 +10,7 @@ import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { MessageDeliveryService } from '@/application/notifications/message-delivery.service.js';
 
 const QUEUE_NAME = 'outbound-messages';
+const REMINDERS_JOB = 'reminders-daily';
 
 @Injectable()
 export class BullMessageQueue implements OnApplicationBootstrap, OnModuleDestroy {
@@ -22,6 +24,7 @@ export class BullMessageQueue implements OnApplicationBootstrap, OnModuleDestroy
         private readonly config: ConfigService<Env, true>,
         private readonly db: PrismaService,
         private readonly delivery: MessageDeliveryService,
+        private readonly reminders: ReminderSchedulerService,
     ) {}
     onApplicationBootstrap() {
         const url = this.config.get('REDIS_URL', { infer: true });
@@ -35,9 +38,20 @@ export class BullMessageQueue implements OnApplicationBootstrap, OnModuleDestroy
         this.queue.on('error', () =>
             this.logger.warn('Fila de mensagens temporariamente indisponível.'),
         );
+        void this.queue
+            .upsertJobScheduler(
+                REMINDERS_JOB,
+                { pattern: '0 8 * * *', tz: 'America/Sao_Paulo' },
+                { name: REMINDERS_JOB, data: {} },
+            )
+            .catch(() => this.logger.warn('Não foi possível agendar os lembretes diários.'));
         this.worker = new Worker(
             QUEUE_NAME,
             async job => {
+                if (job.name === REMINDERS_JOB) {
+                    await this.reminders.run(new Date());
+                    return;
+                }
                 const parsed = z.object({ deliveryId: z.uuid() }).safeParse(job.data as unknown);
                 if (job.name !== 'deliver' || !parsed.success)
                     throw new Error('Mensagem inválida.');

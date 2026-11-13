@@ -1,0 +1,43 @@
+import type { ReminderKind, ReminderRule } from './reminder-rule.repository.interface.js';
+
+export interface DueTitle {
+    id: string;
+    companyId: string;
+    description: string;
+    amount: number;
+    expirationDate: Date;
+    partyId: string;
+}
+
+export interface ReminderEnqueueInput {
+    companyId: string;
+    userId: string;
+    type: 'PAYABLE_DUE' | 'PAYABLE_OVERDUE';
+    title: string;
+    description: string;
+    eventId: string;
+    titleId: string;
+    ruleId: string;
+    expirationSnapshot: Date;
+}
+
+export interface IReminderScheduleRepository {
+    /** Regras ativas de empresas ativas. */
+    activeRules(): Promise<ReminderRule[]>;
+    /**
+     * Títulos em aberto do tipo com o vencimento informado.
+     * Com `createdBefore`, só os que já existiam antes desse instante.
+     */
+    dueTitles(
+        companyId: string,
+        kind: ReminderKind,
+        expirationDate: Date,
+        createdBefore?: Date,
+    ): Promise<DueTitle[]>;
+    /** Usuários proprietários ativos da empresa. */
+    ownerIds(companyId: string): Promise<string[]>;
+    /** Cria a notificação no app e as entregas por canal; devolve quantas entregas são novas. */
+    enqueue(input: ReminderEnqueueInput): Promise<number>;
+}
+
+export const REMINDER_SCHEDULE_REPOSITORY = Symbol('IReminderScheduleRepository');

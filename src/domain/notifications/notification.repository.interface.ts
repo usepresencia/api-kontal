@@ -3,6 +3,10 @@ export const NotificationType = {
     INFO: 'INFO',
     INVITATION_RECEIVED: 'INVITATION_RECEIVED',
     INVITATION_ACCEPTED: 'INVITATION_ACCEPTED',
+    PAYABLE_DUE: 'PAYABLE_DUE',
+    PAYABLE_OVERDUE: 'PAYABLE_OVERDUE',
+    RECEIVABLE_DUE: 'RECEIVABLE_DUE',
+    RECEIVABLE_OVERDUE: 'RECEIVABLE_OVERDUE',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
 export interface UserNotification {

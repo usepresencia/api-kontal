@@ -6,7 +6,13 @@ export interface NotificationPreference {
     whatsapp: boolean;
 }
 export function defaultNotificationPreference(type: NotificationType): NotificationPreference {
-    return { type, inApp: true, email: type === 'INVITATION_RECEIVED', whatsapp: false };
+    const reminder = type.startsWith('PAYABLE_') || type.startsWith('RECEIVABLE_');
+    return {
+        type,
+        inApp: true,
+        email: type === 'INVITATION_RECEIVED' || reminder,
+        whatsapp: false,
+    };
 }
 export interface NotificationRecipient {
     id: string;
