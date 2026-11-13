@@ -99,6 +99,31 @@ export const DEFAULT_TEMPLATES: DefaultTemplate[] = [
             ],
         },
     },
+    {
+        purpose: 'charge',
+        draft: {
+            name: 'kontal_cobranca',
+            language: LANGUAGE,
+            category: 'UTILITY',
+            bodyText:
+                'Olá, {{1}}! Segue o link para pagar {{2}}, no valor de {{3}}, com vencimento em {{4}}: {{5}} . Qualquer dúvida, é só responder esta mensagem.',
+            bodyExamples: [
+                'Maria',
+                'Mensalidade de novembro',
+                'R$ 1.250,00',
+                '15/11/2026',
+                'https://app.kontal.com.br/pagar/exemplo',
+            ],
+            buttons: [],
+            variables: [
+                { source: 'RECIPIENT_NAME' },
+                { source: 'TITLE_DESCRIPTION' },
+                { source: 'TITLE_AMOUNT' },
+                { source: 'TITLE_DUE_DATE' },
+                { source: 'PAYMENT_LINK' },
+            ],
+        },
+    },
 ];
 
 export type AutoReplyKind = 'ACCEPTED' | 'REFUSED';

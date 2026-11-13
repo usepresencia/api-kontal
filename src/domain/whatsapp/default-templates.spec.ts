@@ -32,10 +32,11 @@ describe('templates padrão', () => {
             'reminder_overdue',
             'title_created',
             'title_settled',
+            'charge',
         ] satisfies TemplatePurpose[]);
     });
     it('usam o idioma pt_BR e nomes únicos', () => {
-        expect(new Set(DEFAULT_TEMPLATES.map(t => t.draft.name)).size).toBe(5);
+        expect(new Set(DEFAULT_TEMPLATES.map(t => t.draft.name)).size).toBe(6);
         expect(DEFAULT_TEMPLATES.every(t => t.draft.language === 'pt_BR')).toBe(true);
     });
     it('mapeiam cada variável do corpo a uma fonte conhecida e trazem um exemplo', () => {

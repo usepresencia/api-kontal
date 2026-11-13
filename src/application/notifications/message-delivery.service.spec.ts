@@ -8,6 +8,8 @@ import type {
 } from '@/domain/notifications/message-delivery.repository.interface.js';
 import type { InvitationDeliveryService } from '@/application/invitations/invitation-delivery.service.js';
 import type { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
+import { DomainError } from '@/domain/errors/domain-error.js';
+import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { MessageDeliveryService } from './message-delivery.service.js';
 const repository = { claim: vi.fn(), preference: vi.fn(), finish: vi.fn(), consent: vi.fn() };
 const mail = { assertReady: vi.fn(), send: vi.fn() },
@@ -61,6 +63,7 @@ beforeEach(() => {
         party: null,
         templateId: null,
         amount: null,
+        chargeToken: null,
     };
     repository.claim.mockImplementation(async () => row);
     repository.preference.mockResolvedValue({ inApp: true, email: true, whatsapp: true });
@@ -366,6 +369,108 @@ describe('lembrete com o template escolhido na regra', () => {
             ['Acme Comércio', 'Mensalidade de novembro', 'R$ 1.250,00', '15/11/2026'],
         );
         expect(whatsapp.sendPurpose).not.toHaveBeenCalled();
+    });
+});
+
+describe('link de pagamento nos avisos à contraparte', () => {
+    const link = 'https://app.kontal.test/pagar/token-publico';
+    const parameters = ['Acme Comércio', 'Mensalidade de novembro', 'R$ 1.250,00', '15/11/2026'];
+    const whatsappParty = (overrides: Partial<MessageDelivery>) => {
+        toParty(overrides);
+        repository.consent.mockResolvedValue('ACCEPTED');
+    };
+
+    it('WhatsApp com cobrança ativa usa o template de cobrança, com o link', async () => {
+        whatsappParty({ chargeToken: 'token-publico' });
+        await service.deliver(row.id);
+        expect(whatsapp.sendPurpose).toHaveBeenCalledWith('company', '(11) 98888-7777', 'charge', [
+            ...parameters,
+            link,
+        ]);
+        expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
+    });
+
+    it('vale também para o atraso e para o título criado', async () => {
+        for (const type of ['RECEIVABLE_OVERDUE', 'RECEIVABLE_CREATED'] as const) {
+            whatsapp.sendPurpose.mockClear();
+            whatsappParty({ type, chargeToken: 'token-publico' });
+            await service.deliver(row.id);
+            expect(whatsapp.sendPurpose).toHaveBeenCalledWith(
+                'company',
+                '(11) 98888-7777',
+                'charge',
+                [...parameters, link],
+            );
+        }
+    });
+
+    it('o template escolhido pelo dono continua valendo, sem o link', async () => {
+        whatsappParty({
+            chargeToken: 'token-publico',
+            rule: { isActive: true, templateId: 'tpl-1' },
+        });
+        await service.deliver(row.id);
+        expect(whatsapp.sendTemplateById).toHaveBeenCalledWith(
+            'company',
+            '(11) 98888-7777',
+            'tpl-1',
+            parameters,
+        );
+        expect(whatsapp.sendPurpose).not.toHaveBeenCalled();
+    });
+
+    it('recebimento confirmado nunca leva o link', async () => {
+        whatsappParty({ type: 'RECEIVABLE_RECEIVED', chargeToken: 'token-publico' });
+        await service.deliver(row.id);
+        expect(whatsapp.sendPurpose).toHaveBeenCalledWith(
+            'company',
+            '(11) 98888-7777',
+            'title_settled',
+            parameters,
+        );
+    });
+
+    it('sem o template de cobrança na conexão, cai no aviso comum e a entrega não falha', async () => {
+        whatsappParty({ chargeToken: 'token-publico' });
+        whatsapp.sendPurpose.mockRejectedValueOnce(
+            new DomainError(ErrorCode.WHATSAPP_NOT_CONFIGURED, 'sem template'),
+        );
+        await service.deliver(row.id);
+        expect(whatsapp.sendPurpose).toHaveBeenLastCalledWith(
+            'company',
+            '(11) 98888-7777',
+            'reminder_due',
+            parameters,
+        );
+        expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
+    });
+
+    it('e-mail traz o link de pagamento no texto e como ação, mantendo o descadastro', async () => {
+        toParty({ channel: 'EMAIL', chargeToken: 'token-publico' });
+        await service.deliver(row.id);
+        expect(mail.send).toHaveBeenCalledWith(
+            expect.objectContaining({
+                text: expect.stringContaining(link),
+                variables: expect.objectContaining({ action_url: link }),
+                headers: expect.objectContaining({
+                    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+                }),
+            }),
+        );
+        expect(mail.send.mock.calls[0][0].text).toContain(
+            'https://app.kontal.test/descadastro?token=abc.def',
+        );
+    });
+
+    it('sem cobrança, nada muda', async () => {
+        whatsappParty({ chargeToken: null });
+        await service.deliver(row.id);
+        expect(whatsapp.sendPurpose).toHaveBeenCalledWith(
+            'company',
+            '(11) 98888-7777',
+            'reminder_due',
+            parameters,
+        );
     });
 });
 

@@ -17,7 +17,7 @@ export const PURPOSE_VARIABLE_COUNT: Record<TemplatePurpose, number> = {
     reminder_overdue: 4,
     title_created: 4,
     title_settled: 4,
-    charge: 4,
+    charge: 5,
 };
 export type TemplateCategory = 'UTILITY' | 'MARKETING' | 'AUTHENTICATION';
 export const VARIABLE_SOURCES = [
@@ -32,6 +32,7 @@ export const VARIABLE_SOURCES = [
     'TITLE_DESCRIPTION',
     'TITLE_AMOUNT',
     'TITLE_DUE_DATE',
+    'PAYMENT_LINK',
 ] as const;
 /** De onde vem o valor de uma variável do template ao montar uma mensagem. */
 export type VariableSource = (typeof VARIABLE_SOURCES)[number];

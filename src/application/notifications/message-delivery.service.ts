@@ -29,6 +29,8 @@ const PARTY_PURPOSE: Record<
     RECEIVABLE_CREATED: 'title_created',
     RECEIVABLE_RECEIVED: 'title_settled',
 };
+/** Avisos que levam o link de pagamento quando o título tem cobrança ativa. */
+const PAYABLE_BY_LINK = new Set(['RECEIVABLE_DUE', 'RECEIVABLE_OVERDUE', 'RECEIVABLE_CREATED']);
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);
 const money = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 });
 const brDate = (date: Date) => {
@@ -78,20 +80,26 @@ export class MessageDeliveryService {
         ];
     }
     /** Envia o lembrete à contraparte: e-mail com link de descadastro ou WhatsApp por template. */
+    private paymentLink(row: MessageDelivery): string | null {
+        const base = this.config.get('KONTAL_WEB_URL', { infer: true });
+        if (!row.chargeToken || !base || !PAYABLE_BY_LINK.has(row.type)) return null;
+        return new URL(`/pagar/${row.chargeToken}`, base).toString();
+    }
     private async sendToParty(row: MessageDelivery) {
         const party = row.party!;
+        const payment = this.paymentLink(row);
         if (row.channel === 'EMAIL') {
             const links = this.partyConsent.unsubscribeLinks(row.partyId!, row.companyId);
             this.mail.assertReady();
             await this.mail.send({
                 to: party.email,
                 subject: row.title,
-                text: `${row.title}\n\n${row.description}\n\nPara deixar de receber estes avisos: ${links.page}`,
+                text: `${row.title}\n\n${row.description}\n\n${payment ? `Para pagar: ${payment}\n\n` : ''}Para deixar de receber estes avisos: ${links.page}`,
                 category: 'notification',
                 variables: {
                     title: row.title,
                     description: row.description,
-                    action_url: links.page,
+                    action_url: payment ?? links.page,
                 },
                 headers: {
                     'List-Unsubscribe': `<${links.oneClick}>`,
@@ -109,6 +117,7 @@ export class MessageDeliveryService {
                 templateId,
                 parameters,
             );
+        else if (payment) await this.sendWithLink(row, party.phone, parameters, payment);
         else
             await this.whatsapp.sendPurpose(
                 row.companyId,
@@ -116,6 +125,26 @@ export class MessageDeliveryService {
                 PARTY_PURPOSE[row.type] ?? 'reminder_due',
                 parameters,
             );
+    }
+    /** Usa o template de cobrança; se a conexão ainda não o tem, cai no aviso comum, sem o link. */
+    private async sendWithLink(
+        row: MessageDelivery,
+        phone: string,
+        parameters: string[],
+        link: string,
+    ) {
+        try {
+            await this.whatsapp.sendPurpose(row.companyId, phone, 'charge', [...parameters, link]);
+        } catch (error) {
+            if (!(error instanceof DomainError) || error.code !== ErrorCode.WHATSAPP_NOT_CONFIGURED)
+                throw error;
+            await this.whatsapp.sendPurpose(
+                row.companyId,
+                phone,
+                PARTY_PURPOSE[row.type] ?? 'reminder_due',
+                parameters,
+            );
+        }
     }
     async deliver(id: string): Promise<void> {
         const row = await this.repository.claim(id);

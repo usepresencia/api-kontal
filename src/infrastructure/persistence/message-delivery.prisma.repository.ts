@@ -48,6 +48,7 @@ export class MessageDeliveryPrismaRepository implements IMessageDeliveryReposito
                         expirationDate: true,
                         description: true,
                         amount: true,
+                        charge: { select: { publicToken: true, status: true } },
                     },
                 },
                 rule: { select: { isActive: true, templateId: true } },
@@ -67,11 +68,21 @@ export class MessageDeliveryPrismaRepository implements IMessageDeliveryReposito
                 },
             },
         });
+        const charge = row.titleRecord?.charge ?? null;
         return {
             ...row,
             amount: row.amount === null ? null : Number(row.amount),
+            chargeToken:
+                charge && (charge.status === 'PENDING' || charge.status === 'OVERDUE')
+                    ? charge.publicToken
+                    : null,
             titleRecord: row.titleRecord
-                ? { ...row.titleRecord, amount: Number(row.titleRecord.amount) }
+                ? {
+                      status: row.titleRecord.status,
+                      expirationDate: row.titleRecord.expirationDate,
+                      description: row.titleRecord.description,
+                      amount: Number(row.titleRecord.amount),
+                  }
                 : null,
         };
     }

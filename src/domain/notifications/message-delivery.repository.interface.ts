@@ -23,6 +23,8 @@ export interface MessageDelivery {
     partyId: string | null;
     templateId: string | null;
     amount: number | null;
+    /** Token público da cobrança ativa do título no Asaas, se houver. */
+    chargeToken: string | null;
     party: { name: string; email: string; phone: string } | null;
     titleRecord: {
         status: string;
