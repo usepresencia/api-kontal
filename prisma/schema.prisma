@@ -34,6 +34,21 @@ enum NotificationType {
   RECEIVABLE_OVERDUE
 }
 
+enum ConsentStatus {
+  UNKNOWN
+  PENDING
+  ACCEPTED
+  REFUSED
+  OPTED_OUT
+}
+
+enum ConsentSource {
+  BUTTON
+  LINK
+  OWNER
+  SYSTEM
+}
+
 enum ReminderKind {
   PAYABLE
   RECEIVABLE
@@ -333,6 +348,7 @@ model Party {
   defaultPreset          Preset?                @relation(fields: [defaultPresetId], references: [id], onDelete: Restrict)
   titles                 Title[]
   notificationDeliveries NotificationDelivery[]
+  consents               PartyConsent[]
 
   @@unique([companyId, document])
   @@index([companyId, kind, isActive])
@@ -652,6 +668,18 @@ model NotificationDelivery {
   @@unique([eventId, channel])
   @@index([status, availableAt])
   @@index([companyId, createdAt])
+}
+
+model PartyConsent {
+  partyId     String
+  channel     MessageChannel
+  status      ConsentStatus
+  source      ConsentSource
+  changedAt   DateTime       @default(now())
+  actorUserId String?
+  party       Party          @relation(fields: [partyId], references: [id], onDelete: Cascade)
+
+  @@id([partyId, channel])
 }
 
 model ReminderRule {
