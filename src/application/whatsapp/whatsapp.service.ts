@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { WhatsAppDefaultTemplatesService } from './whatsapp-default-templates.service.js';
 import { ConfigService } from '@nestjs/config';
 import { createHash, createHmac, randomBytes, randomInt } from 'node:crypto';
 import type { Env } from '@/config/env.schema.js';
@@ -52,7 +53,16 @@ export class WhatsAppService {
         @Inject(WHATSAPP_ROUTER) private readonly router: IWhatsAppRouter,
         @Inject(CREDENTIAL_CIPHER) private readonly cipher: ICredentialCipher,
         private readonly config: ConfigService<Env, true>,
+        private readonly defaults: WhatsAppDefaultTemplatesService,
     ) {}
+    private readonly logger = new Logger(WhatsAppService.name);
+    /** Ao conectar pela primeira vez, cria os templates e respostas padrão sem travar a conexão. */
+    private provisionDefaults(companyId: string, previous: string, current: string) {
+        if (current !== 'CONNECTED' || previous === 'CONNECTED') return;
+        void this.defaults
+            .provision(companyId)
+            .catch(() => this.logger.warn('Não foi possível preparar os templates padrão.'));
+    }
     options() {
         const metaAvailable = this.meta.configured() && this.cipher.configured();
         return {
@@ -135,6 +145,7 @@ export class WhatsAppService {
                     checkedAt: new Date(),
                     blockers: [],
                 });
+                this.provisionDefaults(companyId, row.status, connected.status);
                 return {
                     connectionId: id,
                     qrCodeBase64: null,
@@ -231,15 +242,15 @@ export class WhatsAppService {
             // Reserva o número no roteador compartilhado.
             await this.router.claim(row.id, companyId, identity.phoneId, identity.wabaId);
             const health = await this.meta.activate(identity, pin);
-            return toWhatsAppView(
-                await this.repo.update(companyId, row.id, {
-                    status: health.connected ? 'CONNECTED' : 'ERROR',
-                    canSend: health.canSend,
-                    blockers: health.blockers,
-                    qualityRating: health.qualityRating,
-                    checkedAt: new Date(),
-                }),
-            );
+            const activated = await this.repo.update(companyId, row.id, {
+                status: health.connected ? 'CONNECTED' : 'ERROR',
+                canSend: health.canSend,
+                blockers: health.blockers,
+                qualityRating: health.qualityRating,
+                checkedAt: new Date(),
+            });
+            this.provisionDefaults(companyId, row.status, activated.status);
+            return toWhatsAppView(activated);
         } catch (error) {
             if (authorized)
                 await this.repo.update(companyId, row.id, {
@@ -260,31 +271,31 @@ export class WhatsAppService {
         try {
             if (row.provider === 'EVOLUTION') {
                 const state = await this.evolution.state(row.instanceName!);
-                return toWhatsAppView(
-                    await this.repo.update(companyId, id, {
-                        status: state.connected ? 'CONNECTED' : 'DISCONNECTED',
-                        canSend: state.connected,
-                        phoneNumber: state.phone,
-                        displayName: state.name,
-                        checkedAt: new Date(),
-                        blockers: [],
-                    }),
-                );
+                const refreshed = await this.repo.update(companyId, id, {
+                    status: state.connected ? 'CONNECTED' : 'DISCONNECTED',
+                    canSend: state.connected,
+                    phoneNumber: state.phone,
+                    displayName: state.name,
+                    checkedAt: new Date(),
+                    blockers: [],
+                });
+                this.provisionDefaults(companyId, row.status, refreshed.status);
+                return toWhatsAppView(refreshed);
             }
             if (!row.tokenCiphertext || !row.phoneNumberId) return toWhatsAppView(row);
             const health = await this.meta.health(
                 row.phoneNumberId,
                 this.cipher.decrypt(row.tokenCiphertext, `${companyId}:${id}`),
             );
-            return toWhatsAppView(
-                await this.repo.update(companyId, id, {
-                    status: health.connected ? 'CONNECTED' : 'ERROR',
-                    canSend: health.canSend,
-                    blockers: health.blockers,
-                    qualityRating: health.qualityRating,
-                    checkedAt: new Date(),
-                }),
-            );
+            const checked = await this.repo.update(companyId, id, {
+                status: health.connected ? 'CONNECTED' : 'ERROR',
+                canSend: health.canSend,
+                blockers: health.blockers,
+                qualityRating: health.qualityRating,
+                checkedAt: new Date(),
+            });
+            this.provisionDefaults(companyId, row.status, checked.status);
+            return toWhatsAppView(checked);
         } finally {
             await this.repo.release(companyId, id);
         }

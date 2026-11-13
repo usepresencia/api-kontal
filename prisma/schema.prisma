@@ -195,6 +195,7 @@ model Company {
   whatsappLocalTemplates    WhatsAppLocalTemplate[]
   notificationDeliveries    NotificationDelivery[]
   reminderRules             ReminderRule[]
+  whatsappAutoReplies       WhatsAppAutoReply[]
   invitationSendAttempts    InvitationSendAttempt[]
   id                        String                     @id @default(uuid())
   name                      String
@@ -711,6 +712,26 @@ model WhatsAppCustomerWindow {
 enum WhatsAppTemplatePurpose {
   invitation
   notification
+  consent
+  reminder_due
+  reminder_overdue
+}
+
+enum WhatsAppAutoReplyKind {
+  ACCEPTED
+  REFUSED
+}
+
+/// Resposta enviada dentro da janela de 24 horas depois de o cliente aceitar ou recusar.
+model WhatsAppAutoReply {
+  companyId String
+  kind      WhatsAppAutoReplyKind
+  text      String
+  button    String
+  updatedAt DateTime              @updatedAt
+  company   Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, kind])
 }
 
 model WhatsAppTemplateBinding {
@@ -785,6 +806,11 @@ enum WhatsAppVariableSource {
   REQUEST_TITLE
   REQUEST_DETAIL
   FIXED
+  OWNER_FIRST_NAME
+  COMPANY_NAME
+  TITLE_DESCRIPTION
+  TITLE_AMOUNT
+  TITLE_DUE_DATE
 }
 
 model WhatsAppTemplateVariable {

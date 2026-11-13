@@ -1,4 +1,14 @@
-export type TemplatePurpose = 'invitation' | 'notification';
+export type TemplatePurpose =
+    'invitation' | 'notification' | 'consent' | 'reminder_due' | 'reminder_overdue';
+
+/** Quantidade de variáveis do corpo que cada finalidade espera. */
+export const PURPOSE_VARIABLE_COUNT: Record<TemplatePurpose, number> = {
+    invitation: 4,
+    notification: 3,
+    consent: 3,
+    reminder_due: 4,
+    reminder_overdue: 4,
+};
 export type TemplateCategory = 'UTILITY' | 'MARKETING' | 'AUTHENTICATION';
 export const VARIABLE_SOURCES = [
     'MANUAL',
@@ -7,6 +17,11 @@ export const VARIABLE_SOURCES = [
     'REQUEST_TITLE',
     'REQUEST_DETAIL',
     'FIXED',
+    'OWNER_FIRST_NAME',
+    'COMPANY_NAME',
+    'TITLE_DESCRIPTION',
+    'TITLE_AMOUNT',
+    'TITLE_DUE_DATE',
 ] as const;
 /** De onde vem o valor de uma variável do template ao montar uma mensagem. */
 export type VariableSource = (typeof VARIABLE_SOURCES)[number];
@@ -109,7 +124,7 @@ export function compatibleTemplate(
     purpose: TemplatePurpose,
     provider: 'META' | 'EVOLUTION' = 'META',
 ): boolean {
-    const expected = purpose === 'invitation' ? 4 : 3;
+    const expected = PURPOSE_VARIABLE_COUNT[purpose];
     return (
         !template.requiresExtraParameters &&
         template.status === (provider === 'EVOLUTION' ? 'READY' : 'APPROVED') &&

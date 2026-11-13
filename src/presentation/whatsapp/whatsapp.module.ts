@@ -1,3 +1,6 @@
+import { WhatsAppDefaultTemplatesService } from '@/application/whatsapp/whatsapp-default-templates.service.js';
+import { WHATSAPP_AUTO_REPLY_REPOSITORY } from '@/domain/whatsapp/whatsapp-auto-reply.repository.interface.js';
+import { WhatsAppAutoReplyPrismaRepository } from '@/infrastructure/persistence/whatsapp-auto-reply.prisma.repository.js';
 import { CREDENTIAL_CIPHER } from '@/domain/whatsapp/credential-cipher.port.js';
 import { WhatsAppConversationService } from '@/application/whatsapp/whatsapp-conversation.service.js';
 import { WHATSAPP_MESSAGE_REPOSITORY } from '@/domain/whatsapp/whatsapp-message.js';
@@ -35,6 +38,8 @@ import { WhatsAppWebhooksController } from './whatsapp-webhooks.controller.js';
     providers: [
         WhatsAppTemplateCatalogService,
         WhatsAppTemplatesService,
+        WhatsAppDefaultTemplatesService,
+        { provide: WHATSAPP_AUTO_REPLY_REPOSITORY, useClass: WhatsAppAutoReplyPrismaRepository },
         WhatsAppTemplateDeliveryService,
         { provide: WHATSAPP_TEMPLATE_REPOSITORY, useClass: WhatsAppTemplatePrismaRepository },
         WhatsAppService,
@@ -47,6 +52,6 @@ import { WhatsAppWebhooksController } from './whatsapp-webhooks.controller.js';
         { provide: META_CLIENT, useClass: MetaClient },
         { provide: WHATSAPP_ROUTER, useClass: ProductRouterClient },
     ],
-    exports: [WhatsAppSenderService],
+    exports: [WhatsAppSenderService, WhatsAppDefaultTemplatesService],
 })
 export class WhatsAppModule {}
