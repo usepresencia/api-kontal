@@ -1,3 +1,5 @@
+import { PARTY_CONSENT_REPOSITORY } from '@/domain/consent/party-consent.repository.interface.js';
+import { PartyConsentPrismaRepository } from './party-consent.prisma.repository.js';
 import { REMINDER_RULE_REPOSITORY } from '@/domain/reminders/reminder-rule.repository.interface.js';
 import { REMINDER_SCHEDULE_REPOSITORY } from '@/domain/reminders/reminder-schedule.repository.interface.js';
 import { ReminderSchedulePrismaRepository } from './reminder-schedule.prisma.repository.js';
@@ -64,6 +66,7 @@ import { UserPrismaRepository } from '@/infrastructure/persistence/user.prisma.r
 @Module({
     providers: [
         { provide: MESSAGE_DELIVERY_REPOSITORY, useClass: MessageDeliveryPrismaRepository },
+        { provide: PARTY_CONSENT_REPOSITORY, useClass: PartyConsentPrismaRepository },
         { provide: REMINDER_RULE_REPOSITORY, useClass: ReminderRulePrismaRepository },
         {
             provide: REMINDER_DELIVERY_READ_REPOSITORY,
@@ -98,6 +101,7 @@ import { UserPrismaRepository } from '@/infrastructure/persistence/user.prisma.r
     ],
     exports: [
         MESSAGE_DELIVERY_REPOSITORY,
+        PARTY_CONSENT_REPOSITORY,
         REMINDER_RULE_REPOSITORY,
         REMINDER_DELIVERY_READ_REPOSITORY,
         REMINDER_SCHEDULE_REPOSITORY,

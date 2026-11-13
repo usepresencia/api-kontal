@@ -50,6 +50,7 @@ export class MailtrapEmailTransport implements IEmailTransport {
             },
             to: [{ email: message.to }],
             ...(replyTo ? { reply_to: { email: replyTo } } : {}),
+            ...(message.headers ? { headers: message.headers } : {}),
             ...(template
                 ? { template_uuid: template, template_variables: message.variables }
                 : { subject: message.subject, text: message.text }),
