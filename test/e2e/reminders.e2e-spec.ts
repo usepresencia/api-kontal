@@ -138,7 +138,12 @@ describe('lembretes de conta a pagar ao dono', () => {
         });
         expect(
             await db().notification.count({
-                where: { companyId: seed.company.id, userId: owner.id, type: 'PAYABLE_DUE' },
+                where: {
+                    companyId: seed.company.id,
+                    userId: owner.id,
+                    type: 'PAYABLE_DUE',
+                    titleId: title.id,
+                },
             }),
         ).toBe(1);
     });

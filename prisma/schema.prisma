@@ -412,6 +412,7 @@ model TitleSeries {
 }
 
 model Title {
+  notifications          Notification[]
   id                     String                 @id @default(uuid())
   companyId              String
   presetId               String
@@ -565,12 +566,15 @@ model Notification {
   title       String
   description String
   type        NotificationType @default(INFO)
+  titleId     String?
   readAt      DateTime?
   createdAt   DateTime         @default(now())
   user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   company     Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  titleRecord Title?           @relation(fields: [titleId], references: [id], onDelete: SetNull)
 
   @@index([userId, companyId, createdAt])
+  @@index([titleId])
 }
 
 model InvitationSendAttempt {

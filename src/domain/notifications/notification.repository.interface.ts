@@ -18,6 +18,8 @@ export interface UserNotification {
     title: string;
     description: string;
     type: NotificationType;
+    /** Título que originou o aviso, quando houver; leva o usuário direto aos detalhes. */
+    titleId: string | null;
     createdAt: Date;
     readAt: Date | null;
 }
