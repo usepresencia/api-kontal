@@ -1,5 +1,8 @@
-import { WhatsAppService } from '@/application/whatsapp/whatsapp.service.js';
-import { CredentialCipher } from '@/infrastructure/whatsapp/credential-cipher.js';
+import { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
+import {
+    CREDENTIAL_CIPHER,
+    type ICredentialCipher,
+} from '@/domain/whatsapp/credential-cipher.port.js';
 import { createHmac } from 'node:crypto';
 import { bearer, bearerWithClaims, useTestApp } from '@test/e2e/support/app.js';
 import { createCompanyFixture } from '@test/e2e/support/fixtures.js';
@@ -275,7 +278,7 @@ it('webhook Meta exige assinatura, prazo e conexão exata mesmo com número vál
     expect(meta.health).not.toHaveBeenCalled();
     expect(row.id).not.toBe(D);
 });
-it('convite WhatsApp dispensa opt-in do destinatário e só envia ao telefone cadastrado após consumir a outbox', async () => {
+it('convite WhatsApp dispensa opt-in do destinatário e só envia ao telefone do convite após consumir a outbox', async () => {
     await start();
     const row = await db().whatsAppConnection.update({
         where: { companyId: C },
@@ -296,7 +299,12 @@ it('convite WhatsApp dispensa opt-in do destinatário e só envia ao telefone ca
         .post('/api/v1/company/invitations')
         .set(await bearer('admin'))
         .set('X-Tenant-Id', C)
-        .send({ email: target.email, role: 'OPERATIONAL', deliveryChannels: ['WHATSAPP'] })
+        .send({
+            email: target.email,
+            role: 'OPERATIONAL',
+            deliveryChannels: ['WHATSAPP'],
+            phone: '(11) 98888-7777',
+        })
         .expect(201);
     expect(response.body.deliveryStatus).toBe('PENDING');
     expect(evolution.send).not.toHaveBeenCalled();
@@ -386,7 +394,7 @@ it('preferências são da identidade autenticada e exigem telefone para consenti
 });
 
 async function metaConnection() {
-    const cipher = resolve(CredentialCipher);
+    const cipher = resolve<ICredentialCipher>(CREDENTIAL_CIPHER);
     const row = await db().whatsAppConnection.create({
         data: {
             companyId: C,
@@ -464,7 +472,7 @@ it('mensagem recebida assinada abre janela somente para seu destinatário e não
             })
         ).lastInboundAt.getTime(),
     ).toBe((now - 3600) * 1000);
-    const service = resolve(WhatsAppService);
+    const service = resolve(WhatsAppSenderService);
     await service.send(C, '11988887777', 'notification', 'Dentro da janela', []);
     expect(meta.sendText).toHaveBeenCalledWith('123456', 'secret-token', phone, 'Dentro da janela');
     expect(meta.send).not.toHaveBeenCalled();
@@ -499,7 +507,7 @@ it('janela de outro tenant não autoriza texto livre e desconectar remove seu hi
             lastInboundAt: new Date(),
         },
     });
-    await resolve(WhatsAppService).send(C, '11988887777', 'notification', 'Isolado', []);
+    await resolve(WhatsAppSenderService).send(C, '11988887777', 'notification', 'Isolado', []);
     expect(meta.sendText).not.toHaveBeenCalled();
     expect(meta.send).toHaveBeenCalledOnce();
     await db().whatsAppConnection.delete({ where: { id: other.id } });
@@ -662,7 +670,7 @@ it('usa seleção por empresa nos envios e bloqueia template pausado após a sel
         .set('X-Tenant-Id', C)
         .send({ templateId: '123456789' })
         .expect(204);
-    await resolve(WhatsAppService).send(C, '11988887777', 'invitation', 'Texto', [
+    await resolve(WhatsAppSenderService).send(C, '11988887777', 'invitation', 'Texto', [
         'Ana',
         'Empresa',
         'ana@example.test',
@@ -679,7 +687,7 @@ it('usa seleção por empresa nos envios e bloqueia template pausado após a sel
     meta.send.mockClear();
     meta.templates.mockResolvedValue([templateFixture({ status: 'PAUSED' })]);
     await expect(
-        resolve(WhatsAppService).send(C, '11988887777', 'invitation', 'Texto', []),
+        resolve(WhatsAppSenderService).send(C, '11988887777', 'invitation', 'Texto', []),
     ).rejects.toMatchObject({ code: 'WHATSAPP_UNAVAILABLE' });
     expect(meta.send).not.toHaveBeenCalled();
 });
@@ -821,7 +829,7 @@ it('Evolution preenche variáveis e envia botões do modelo salvo mesmo sem jane
         .set('X-Tenant-Id', C)
         .send({ templateId: created.body.id })
         .expect(204);
-    await resolve(WhatsAppService).send(C, '11988887777', 'invitation', 'Texto padrão', [
+    await resolve(WhatsAppSenderService).send(C, '11988887777', 'invitation', 'Texto padrão', [
         'Ana',
         'Empresa',
         'ana@example.test',
@@ -917,7 +925,7 @@ it('Evolution conserva mídia do modelo após expirar o upload e não retorna o 
         .set('X-Tenant-Id', C)
         .send({ templateId: created.body.id })
         .expect(204);
-    await resolve(WhatsAppService).send(C, '11988887777', 'invitation', 'Texto', [
+    await resolve(WhatsAppSenderService).send(C, '11988887777', 'invitation', 'Texto', [
         'Ana',
         'Empresa',
         'a@b.test',
