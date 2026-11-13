@@ -350,6 +350,7 @@ model Party {
   titles                 Title[]
   notificationDeliveries NotificationDelivery[]
   consents               PartyConsent[]
+  consentRequests        PartyConsentRequest[]
 
   @@unique([companyId, document])
   @@index([companyId, kind, isActive])
@@ -669,6 +670,16 @@ model NotificationDelivery {
   @@unique([eventId, channel])
   @@index([status, availableAt])
   @@index([companyId, createdAt])
+}
+
+/// Pedidos de consentimento por WhatsApp enviados, para limitar o reenvio.
+model PartyConsentRequest {
+  id        String   @id @default(uuid())
+  partyId   String
+  createdAt DateTime @default(now())
+  party     Party    @relation(fields: [partyId], references: [id], onDelete: Cascade)
+
+  @@index([partyId, createdAt])
 }
 
 model PartyConsent {

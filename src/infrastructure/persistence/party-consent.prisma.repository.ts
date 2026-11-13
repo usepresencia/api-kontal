@@ -3,6 +3,7 @@ import type {
     IPartyConsentRepository,
     PartyConsentChange,
     PartyConsentRecord,
+    PartyRequestContext,
     PartySummary,
 } from '@/domain/consent/party-consent.repository.interface.js';
 import type { ConsentChannel } from '@/domain/consent/party-consent.js';
@@ -44,5 +45,46 @@ export class PartyConsentPrismaRepository implements IPartyConsentRepository {
             where: { id: partyId },
             select: { id: true, companyId: true, name: true },
         });
+    }
+
+    async requestContext(companyId: string, partyId: string): Promise<PartyRequestContext | null> {
+        const party = await this.db.party.findFirst({
+            where: { id: partyId, companyId },
+            select: {
+                name: true,
+                phone: true,
+                kind: true,
+                company: {
+                    select: {
+                        name: true,
+                        memberships: {
+                            where: { role: 'OWNER', isActive: true },
+                            orderBy: { joinedAt: 'asc' },
+                            take: 1,
+                            select: { user: { select: { name: true } } },
+                        },
+                    },
+                },
+            },
+        });
+        if (!party) return null;
+        const owner = party.company.memberships[0]?.user.name ?? '';
+        return {
+            partyName: party.name,
+            phone: party.phone,
+            kind: party.kind,
+            ownerFirstName: owner.trim().split(/\s+/)[0] ?? '',
+            companyName: party.company.name,
+        };
+    }
+
+    requestsSince(partyId: string, since: Date): Promise<number> {
+        return this.db.partyConsentRequest.count({
+            where: { partyId, createdAt: { gte: since } },
+        });
+    }
+
+    async recordRequest(partyId: string): Promise<void> {
+        await this.db.partyConsentRequest.create({ data: { partyId } });
     }
 }

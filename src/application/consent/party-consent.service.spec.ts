@@ -19,6 +19,9 @@ function setup() {
         get: vi.fn().mockResolvedValue(null),
         set: vi.fn().mockResolvedValue(undefined),
         party: vi.fn().mockResolvedValue({ id: 'party-1', companyId: 'company-1', name: 'Acme' }),
+        requestContext: vi.fn(),
+        requestsSince: vi.fn(),
+        recordRequest: vi.fn(),
     };
     return { repository, service: new PartyConsentService(repository, config) };
 }

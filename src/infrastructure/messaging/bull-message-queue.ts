@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Queue, Worker } from 'bullmq';
-import type { ReminderSchedulerService } from '@/application/reminders/reminder-scheduler.service.js';
+import { ReminderSchedulerService } from '@/application/reminders/reminder-scheduler.service.js';
 import { z } from 'zod';
 import { Redis } from 'ioredis';
 import type { Env } from '@/config/env.schema.js';

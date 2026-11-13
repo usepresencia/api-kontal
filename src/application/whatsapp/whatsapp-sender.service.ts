@@ -19,6 +19,7 @@ import {
     type IWhatsAppRepository,
     type WhatsAppConnection,
 } from '@/domain/whatsapp/whatsapp.ports.js';
+import type { TemplatePurpose } from '@/domain/whatsapp/whatsapp-template.js';
 import { WhatsAppTemplateDeliveryService } from './whatsapp-template-delivery.service.js';
 
 /** Valida e executa o envio de convites e notificações pela conexão de WhatsApp da empresa. */
@@ -111,5 +112,43 @@ export class WhatsAppSenderService {
                 parameters,
             );
         }
+    }
+
+    /** Envia uma mensagem iniciada pela empresa, sempre por template, para a finalidade informada. */
+    async sendPurpose(
+        companyId: string,
+        phone: string,
+        purpose: TemplatePurpose,
+        parameters: string[],
+    ) {
+        const recipient = normalizeWhatsAppPhone(phone);
+        if (!recipient)
+            throw new DomainError(
+                ErrorCode.WHATSAPP_UNAVAILABLE,
+                'O destinatário precisa de um telefone válido cadastrado.',
+            );
+        const row = await this.repo.find(companyId);
+        if (!row || row.status !== 'CONNECTED' || !row.canSend) throw unavailable();
+        if (row.provider === 'EVOLUTION') {
+            const template = await this.templates.deliveryEvolutionTemplate(
+                companyId,
+                purpose,
+                parameters,
+            );
+            if (!template) throw notConfigured();
+            await this.evolution.sendTemplate(row.instanceName!, recipient, template);
+            return;
+        }
+        const template = await this.templates.deliveryTemplate(companyId, purpose);
+        if (!template) throw notConfigured();
+        const token = this.cipher.decrypt(row.tokenCiphertext!, `${companyId}:${row.id}`);
+        await this.meta.send(
+            row.phoneNumberId!,
+            token,
+            recipient,
+            template.name,
+            template.language,
+            parameters,
+        );
     }
 }

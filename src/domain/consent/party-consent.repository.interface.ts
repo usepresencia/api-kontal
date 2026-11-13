@@ -22,10 +22,22 @@ export interface PartySummary {
     name: string;
 }
 
+export interface PartyRequestContext {
+    partyName: string;
+    phone: string;
+    kind: 'CLIENT' | 'SUPPLIER' | 'BOTH';
+    ownerFirstName: string;
+    companyName: string;
+}
+
 export interface IPartyConsentRepository {
     get(partyId: string, channel: ConsentChannel): Promise<PartyConsentRecord | null>;
     set(change: PartyConsentChange): Promise<void>;
     party(partyId: string): Promise<PartySummary | null>;
+    /** Dados para montar o pedido de consentimento; `null` se a contraparte não é da empresa. */
+    requestContext(companyId: string, partyId: string): Promise<PartyRequestContext | null>;
+    requestsSince(partyId: string, since: Date): Promise<number>;
+    recordRequest(partyId: string): Promise<void>;
 }
 
 export const PARTY_CONSENT_REPOSITORY = Symbol('IPartyConsentRepository');
