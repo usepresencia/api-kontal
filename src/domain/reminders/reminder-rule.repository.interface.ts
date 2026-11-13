@@ -18,7 +18,9 @@ export interface ReminderRuleInput {
     days: number;
 }
 
-export type ReminderRulePatch = Partial<Pick<ReminderRule, 'timing' | 'days' | 'isActive'>>;
+export type ReminderRulePatch = Partial<
+    Pick<ReminderRule, 'timing' | 'days' | 'isActive' | 'templateId'>
+>;
 
 export interface IReminderRuleRepository {
     list(companyId: string): Promise<ReminderRule[]>;

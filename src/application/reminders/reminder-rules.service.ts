@@ -9,6 +9,13 @@ import {
     type ReminderRulePatch,
 } from '@/domain/reminders/reminder-rule.repository.interface.js';
 import { validateRule } from '@/domain/reminders/reminder-rule.js';
+import type { ReminderTiming } from '@/domain/reminders/reminder-rule.js';
+import {
+    REMINDER_TEMPLATE_COMPAT,
+    reminderPurpose,
+    type CompatibleTemplate,
+    type IReminderTemplateCompat,
+} from '@/domain/reminders/reminder-template-compat.port.js';
 
 const MAX_RULES_PER_KIND = 5;
 const TIMING_ORDER = { BEFORE: 0, ON_DUE: 1, AFTER: 2 } as const;
@@ -32,7 +39,17 @@ function byOrder(a: ReminderRule, b: ReminderRule): number {
 export class ReminderRulesService {
     constructor(
         @Inject(REMINDER_RULE_REPOSITORY) private readonly repository: IReminderRuleRepository,
+        @Inject(REMINDER_TEMPLATE_COMPAT) private readonly templates: IReminderTemplateCompat,
     ) {}
+
+    /** Templates que a regra pode usar no momento informado. */
+    compatibleTemplates(companyId: string, timing: ReminderTiming): Promise<CompatibleTemplate[]> {
+        return this.templates.compatibleTemplates(companyId, timing);
+    }
+
+    compatibleTemplateIds(companyId: string, timing: ReminderTiming): Promise<string[]> {
+        return this.templates.compatibleIds(companyId, timing);
+    }
 
     /** Lista as regras da empresa e cria o padrão na primeira consulta. */
     async list(companyId: string): Promise<ReminderRule[]> {
@@ -66,13 +83,36 @@ export class ReminderRulesService {
             rules.filter(rule => rule.id !== id),
             next,
         );
-        const updated = await this.repository.update(companyId, id, patch);
+        const templateId = await this.resolveTemplate(companyId, current, next, patch);
+        const updated = await this.repository.update(companyId, id, { ...patch, templateId });
         if (!updated) throw this.notFound();
         return updated;
     }
 
     async remove(companyId: string, id: string): Promise<void> {
         if (!(await this.repository.remove(companyId, id))) throw this.notFound();
+    }
+
+    /** Valida a escolha do template; mudar de finalidade sem escolher outro limpa o anterior. */
+    private async resolveTemplate(
+        companyId: string,
+        current: ReminderRule,
+        next: ReminderRule,
+        patch: ReminderRulePatch,
+    ): Promise<string | null> {
+        if (patch.templateId === null) return null;
+        if (patch.templateId !== undefined) {
+            const allowed = await this.templates.compatibleIds(companyId, next.timing);
+            if (!allowed.includes(patch.templateId))
+                throw new DomainError(
+                    ErrorCode.VALIDATION_ERROR,
+                    'Esse template não serve para este momento do lembrete.',
+                );
+            return patch.templateId;
+        }
+        return reminderPurpose(current.timing) === reminderPurpose(next.timing)
+            ? current.templateId
+            : null;
     }
 
     private assertValid(rule: { timing: ReminderRule['timing']; days: number }) {

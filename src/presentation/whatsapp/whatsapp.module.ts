@@ -1,3 +1,5 @@
+import { ReminderTemplateCatalogService } from '@/application/whatsapp/reminder-template-catalog.service.js';
+import { REMINDER_TEMPLATE_COMPAT } from '@/domain/reminders/reminder-template-compat.port.js';
 import { WhatsAppAutoRepliesService } from '@/application/whatsapp/whatsapp-auto-replies.service.js';
 import { WhatsAppAutoRepliesController } from './whatsapp-auto-replies.controller.js';
 import { ConsentModule } from '@/presentation/consent/consent.module.js';
@@ -45,6 +47,8 @@ import { WhatsAppWebhooksController } from './whatsapp-webhooks.controller.js';
         WhatsAppTemplatesService,
         WhatsAppDefaultTemplatesService,
         WhatsAppAutoRepliesService,
+        ReminderTemplateCatalogService,
+        { provide: REMINDER_TEMPLATE_COMPAT, useExisting: ReminderTemplateCatalogService },
         { provide: WHATSAPP_AUTO_REPLY_REPOSITORY, useClass: WhatsAppAutoReplyPrismaRepository },
         WhatsAppTemplateDeliveryService,
         { provide: WHATSAPP_TEMPLATE_REPOSITORY, useClass: WhatsAppTemplatePrismaRepository },
@@ -62,6 +66,7 @@ import { WhatsAppWebhooksController } from './whatsapp-webhooks.controller.js';
         WhatsAppSenderService,
         WhatsAppDefaultTemplatesService,
         WHATSAPP_AUTO_REPLY_REPOSITORY,
+        REMINDER_TEMPLATE_COMPAT,
     ],
 })
 export class WhatsAppModule {}

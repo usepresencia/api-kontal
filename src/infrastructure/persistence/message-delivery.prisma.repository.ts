@@ -50,7 +50,7 @@ export class MessageDeliveryPrismaRepository implements IMessageDeliveryReposito
                         amount: true,
                     },
                 },
-                rule: { select: { isActive: true } },
+                rule: { select: { isActive: true, templateId: true } },
                 invitation: {
                     include: {
                         company: { select: { name: true } },

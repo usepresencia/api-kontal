@@ -11,7 +11,7 @@ import type { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-send
 import { MessageDeliveryService } from './message-delivery.service.js';
 const repository = { claim: vi.fn(), preference: vi.fn(), finish: vi.fn(), consent: vi.fn() };
 const mail = { assertReady: vi.fn(), send: vi.fn() },
-    whatsapp = { send: vi.fn(), sendPurpose: vi.fn() },
+    whatsapp = { send: vi.fn(), sendPurpose: vi.fn(), sendTemplateById: vi.fn() },
     invitations = { send: vi.fn() };
 const tx = { sendCounts: vi.fn(), recordSend: vi.fn() };
 const work = { transaction: vi.fn() };
@@ -172,7 +172,7 @@ function reminder(overrides: Partial<MessageDelivery> = {}) {
         titleId: 'title-1',
         expirationSnapshot: due,
         titleRecord: { status: 'OPEN', expirationDate: due },
-        rule: { isActive: true },
+        rule: { isActive: true, templateId: null },
         ...overrides,
     });
 }
@@ -252,7 +252,7 @@ function toParty(overrides: Partial<MessageDelivery> = {}) {
             description: 'Mensalidade de novembro',
             amount: 1250,
         },
-        rule: { isActive: true },
+        rule: { isActive: true, templateId: null },
         ...overrides,
     });
     repository.consent.mockResolvedValue(null);
@@ -327,5 +327,20 @@ describe('lembretes para a contraparte', () => {
         await service.deliver(row.id);
         expect(mail.send).not.toHaveBeenCalled();
         expect(repository.finish).toHaveBeenCalledWith(row, 'CANCELLED');
+    });
+});
+
+describe('lembrete com o template escolhido na regra', () => {
+    it('envia pelo template da regra, com os mesmos quatro valores', async () => {
+        toParty({ channel: 'WHATSAPP', rule: { isActive: true, templateId: 'tpl-9' } });
+        repository.consent.mockResolvedValue('ACCEPTED');
+        await service.deliver(row.id);
+        expect(whatsapp.sendTemplateById).toHaveBeenCalledWith(
+            'company',
+            '(11) 98888-7777',
+            'tpl-9',
+            ['Acme Comércio', 'Mensalidade de novembro', 'R$ 1.250,00', '15/11/2026'],
+        );
+        expect(whatsapp.sendPurpose).not.toHaveBeenCalled();
     });
 });

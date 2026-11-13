@@ -13,5 +13,8 @@ export const updateReminderRuleSchema = z
         timing: timing.optional(),
         days: z.number().int().min(0).max(30).optional(),
         isActive: z.boolean().optional(),
+        templateId: z.string().min(1).max(100).nullable().optional(),
     })
     .refine(body => Object.keys(body).length > 0, 'Informe ao menos um campo.');
+
+export const templatesQuerySchema = z.object({ timing });

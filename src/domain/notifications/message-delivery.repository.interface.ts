@@ -28,7 +28,7 @@ export interface MessageDelivery {
         description: string;
         amount: number;
     } | null;
-    rule: { isActive: boolean } | null;
+    rule: { isActive: boolean; templateId: string | null } | null;
     company: { isActive: boolean };
     user: (DeliveryIdentity & { email: string; phone: string | null }) | null;
     invitation: (InvitationRecord & { invitedBy: DeliveryIdentity }) | null;

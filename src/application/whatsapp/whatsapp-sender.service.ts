@@ -184,4 +184,35 @@ export class WhatsAppSenderService {
         );
         if (!sent) throw unavailable();
     }
+
+    /** Envia um template escolhido pelo id, para lembretes cujo template não é o padrão. */
+    async sendTemplateById(
+        companyId: string,
+        phone: string,
+        templateId: string,
+        parameters: string[],
+    ) {
+        const recipient = normalizeWhatsAppPhone(phone);
+        if (!recipient)
+            throw new DomainError(
+                ErrorCode.WHATSAPP_UNAVAILABLE,
+                'O destinatário precisa de um telefone válido cadastrado.',
+            );
+        const row = await this.repo.find(companyId);
+        if (!row || row.status !== 'CONNECTED' || !row.canSend) throw unavailable();
+        const resolved = await this.templates.resolveForSend(companyId, templateId, parameters);
+        if (resolved.kind === 'EVOLUTION') {
+            await this.evolution.sendTemplate(row.instanceName!, recipient, resolved.message);
+            return;
+        }
+        const token = this.cipher.decrypt(row.tokenCiphertext!, `${companyId}:${row.id}`);
+        await this.meta.send(
+            row.phoneNumberId!,
+            token,
+            recipient,
+            resolved.name,
+            resolved.language,
+            parameters,
+        );
+    }
 }

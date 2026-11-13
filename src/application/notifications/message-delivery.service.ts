@@ -73,17 +73,26 @@ export class MessageDeliveryService {
             return;
         }
         const title = row.titleRecord!;
-        await this.whatsapp.sendPurpose(
-            row.companyId,
-            party.phone,
-            row.type === 'RECEIVABLE_OVERDUE' ? 'reminder_overdue' : 'reminder_due',
-            [
-                party.name,
-                title.description,
-                `R$ ${money.format(title.amount)}`,
-                brDate(title.expirationDate),
-            ],
-        );
+        const parameters = [
+            party.name,
+            title.description,
+            `R$ ${money.format(title.amount)}`,
+            brDate(title.expirationDate),
+        ];
+        if (row.rule?.templateId)
+            await this.whatsapp.sendTemplateById(
+                row.companyId,
+                party.phone,
+                row.rule.templateId,
+                parameters,
+            );
+        else
+            await this.whatsapp.sendPurpose(
+                row.companyId,
+                party.phone,
+                row.type === 'RECEIVABLE_OVERDUE' ? 'reminder_overdue' : 'reminder_due',
+                parameters,
+            );
     }
     async deliver(id: string): Promise<void> {
         const row = await this.repository.claim(id);

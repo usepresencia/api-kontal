@@ -8,6 +8,7 @@ import {
     ParseUUIDPipe,
     Patch,
     Post,
+    Query,
     UseGuards,
 } from '@nestjs/common';
 import type { z } from 'zod';
@@ -17,7 +18,11 @@ import { RolesGuard } from '@/infrastructure/auth/roles.guard.js';
 import { TenantId } from '@/infrastructure/auth/tenant-id.decorator.js';
 import { TenantIsolationGuard } from '@/infrastructure/auth/tenant-isolation.guard.js';
 import { ZodValidationPipe } from '@/presentation/pipes/zod-validation.pipe.js';
-import { createReminderRuleSchema, updateReminderRuleSchema } from './reminder-rule.schemas.js';
+import {
+    createReminderRuleSchema,
+    templatesQuerySchema,
+    updateReminderRuleSchema,
+} from './reminder-rule.schemas.js';
 
 @Controller('company/reminder-rules')
 @UseGuards(TenantIsolationGuard, RolesGuard)
@@ -27,6 +32,14 @@ export class ReminderRulesController {
 
     @Get() list(@TenantId() companyId: string) {
         return this.rules.list(companyId);
+    }
+
+    @Get('templates') templates(
+        @TenantId() companyId: string,
+        @Query(new ZodValidationPipe(templatesQuerySchema))
+        query: z.infer<typeof templatesQuerySchema>,
+    ) {
+        return this.rules.compatibleTemplates(companyId, query.timing);
     }
 
     @Post() create(
