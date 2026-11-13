@@ -17,6 +17,10 @@ export interface MessageDelivery {
     attempts: number;
     invitationId: string | null;
     invitationSentAt: Date | null;
+    titleId: string | null;
+    expirationSnapshot: Date | null;
+    titleRecord: { status: string; expirationDate: Date } | null;
+    rule: { isActive: boolean } | null;
     company: { isActive: boolean };
     user: (DeliveryIdentity & { email: string; phone: string | null }) | null;
     invitation: (InvitationRecord & { invitedBy: DeliveryIdentity }) | null;

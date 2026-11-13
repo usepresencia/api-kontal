@@ -9,12 +9,26 @@ import {
 import {
     MESSAGE_DELIVERY_REPOSITORY,
     type IMessageDeliveryRepository,
+    type MessageDelivery,
     type MessageDeliveryStatus,
 } from '@/domain/notifications/message-delivery.repository.interface.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { InvitationDeliveryService } from '@/application/invitations/invitation-delivery.service.js';
 import { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
+
+const dayOf = (date: Date) => date.toISOString().slice(0, 10);
+
+/** Um lembrete só vale se o título segue em aberto, com o mesmo vencimento, e a regra segue ativa. */
+function reminderStillValid(row: MessageDelivery): boolean {
+    if (!row.titleId) return true;
+    return (
+        row.titleRecord?.status === 'OPEN' &&
+        !!row.expirationSnapshot &&
+        dayOf(row.titleRecord.expirationDate) === dayOf(row.expirationSnapshot) &&
+        row.rule?.isActive === true
+    );
+}
 
 @Injectable()
 export class MessageDeliveryService {
@@ -65,6 +79,7 @@ export class MessageDeliveryService {
             } else if (row.company.isActive && row.user) {
                 const preference = await this.repository.preference(row.userId!, row.type);
                 const permitted =
+                    reminderStillValid(row) &&
                     (row.channel === 'EMAIL' ? preference.email : preference.whatsapp) &&
                     (row.user.memberships.some(m => m.companyId === row.companyId) ||
                         ['INTERNAL_ADMIN', 'INTERNAL_BILLING'].includes(

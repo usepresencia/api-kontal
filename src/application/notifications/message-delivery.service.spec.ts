@@ -45,6 +45,10 @@ beforeEach(() => {
             memberships: [{ companyId: 'company' }],
         },
         invitation: null,
+        titleId: null,
+        expirationSnapshot: null,
+        titleRecord: null,
+        rule: null,
     };
     repository.claim.mockImplementation(async () => row);
     repository.preference.mockResolvedValue({ inApp: true, email: true, whatsapp: true });
@@ -149,4 +153,70 @@ it('limite atingido impede a repetição sem reenfileirar um novo convite', asyn
     await expect(service.deliver(row.id)).rejects.toThrow();
     expect(invitations.send).not.toHaveBeenCalled();
     expect(tx.recordSend).not.toHaveBeenCalled();
+});
+
+function reminder(overrides: Partial<MessageDelivery> = {}) {
+    const due = new Date('2026-11-15T00:00:00.000Z');
+    Object.assign(row, {
+        type: 'PAYABLE_DUE',
+        title: 'Conta a pagar vence em 3 dias',
+        titleId: 'title-1',
+        expirationSnapshot: due,
+        titleRecord: { status: 'OPEN', expirationDate: due },
+        rule: { isActive: true },
+        ...overrides,
+    });
+}
+describe('lembretes de vencimento', () => {
+    it('envia por WhatsApp quando título, regra e preferência continuam válidos', async () => {
+        reminder();
+        await service.deliver(row.id);
+        expect(whatsapp.send).toHaveBeenCalledTimes(1);
+        expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
+    });
+    it.each([
+        [
+            'título pago',
+            {
+                titleRecord: {
+                    status: 'SETTLED',
+                    expirationDate: new Date('2026-11-15T00:00:00.000Z'),
+                },
+            },
+        ],
+        [
+            'título baixado',
+            {
+                titleRecord: {
+                    status: 'WRITTEN_OFF',
+                    expirationDate: new Date('2026-11-15T00:00:00.000Z'),
+                },
+            },
+        ],
+        [
+            'vencimento alterado',
+            {
+                titleRecord: {
+                    status: 'OPEN',
+                    expirationDate: new Date('2026-11-20T00:00:00.000Z'),
+                },
+            },
+        ],
+        ['título removido', { titleRecord: null }],
+        ['regra desligada', { rule: { isActive: false } }],
+        ['regra removida', { rule: null }],
+    ] as const)('cancela sem enviar: %s', async (_name, overrides) => {
+        reminder(overrides as Partial<MessageDelivery>);
+        await service.deliver(row.id);
+        expect(whatsapp.send).not.toHaveBeenCalled();
+        expect(mail.send).not.toHaveBeenCalled();
+        expect(repository.finish).toHaveBeenCalledWith(row, 'CANCELLED');
+    });
+    it('cancela quando o usuário desligou o canal', async () => {
+        reminder();
+        repository.preference.mockResolvedValue({ whatsapp: false });
+        await service.deliver(row.id);
+        expect(whatsapp.send).not.toHaveBeenCalled();
+        expect(repository.finish).toHaveBeenCalledWith(row, 'CANCELLED');
+    });
 });

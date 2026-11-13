@@ -14,6 +14,14 @@ export function defaultNotificationPreference(type: NotificationType): Notificat
         whatsapp: false,
     };
 }
+/** Tipos que o usuário configura; os avisos de recebimento vão à contraparte, não a ele. */
+export const USER_PREFERENCE_TYPES = [
+    'INFO',
+    'INVITATION_RECEIVED',
+    'INVITATION_ACCEPTED',
+    'PAYABLE_DUE',
+    'PAYABLE_OVERDUE',
+] as const satisfies readonly NotificationType[];
 export interface NotificationRecipient {
     id: string;
     email: string;

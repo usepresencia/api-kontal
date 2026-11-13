@@ -14,7 +14,7 @@ import {
     Query,
     UseGuards,
 } from '@nestjs/common';
-import { NotificationType } from '@/domain/notifications/notification.repository.interface.js';
+import { USER_PREFERENCE_TYPES } from '@/domain/notifications/notification-preference.interface.js';
 import { NotificationsService } from '@/application/notifications/notifications.service.js';
 import type { ResolvedTenantCtx } from '@/domain/auth/tenant-context.js';
 import { TenantContext } from '@/infrastructure/auth/tenant-context.decorator.js';
@@ -24,13 +24,13 @@ const preferencesSchema = z.strictObject({
     preferences: z
         .array(
             z.strictObject({
-                type: z.enum(NotificationType),
+                type: z.enum(USER_PREFERENCE_TYPES),
                 inApp: z.boolean(),
                 email: z.boolean(),
                 whatsapp: z.boolean(),
             }),
         )
-        .length(Object.values(NotificationType).length)
+        .length(USER_PREFERENCE_TYPES.length)
         .refine(rows => new Set(rows.map(r => r.type)).size === rows.length, 'Tipos duplicados'),
 });
 const notificationsQuerySchema = pageQuerySchema.extend({

@@ -3,7 +3,10 @@ import type {
     INotificationPreferences,
     NotificationPreference,
 } from '@/domain/notifications/notification-preference.interface.js';
-import { defaultNotificationPreference } from '@/domain/notifications/notification-preference.interface.js';
+import {
+    defaultNotificationPreference,
+    USER_PREFERENCE_TYPES,
+} from '@/domain/notifications/notification-preference.interface.js';
 import { NotificationType } from '@/domain/notifications/notification.repository.interface.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
@@ -14,7 +17,7 @@ export class NotificationPreferencesPrismaRepository implements INotificationPre
     constructor(private readonly db: PrismaService) {}
     async list(userId: string) {
         const rows = await this.db.notificationPreference.findMany({ where: { userId } });
-        return Object.values(NotificationType).map(type => {
+        return USER_PREFERENCE_TYPES.map(type => {
             const row = rows.find(r => r.type === type);
             return row
                 ? { type: row.type, inApp: row.inApp, email: row.email, whatsapp: row.whatsapp }

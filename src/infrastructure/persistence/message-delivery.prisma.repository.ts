@@ -41,6 +41,8 @@ export class MessageDeliveryPrismaRepository implements IMessageDeliveryReposito
                     },
                 },
                 company: { select: { isActive: true } },
+                titleRecord: { select: { status: true, expirationDate: true } },
+                rule: { select: { isActive: true } },
                 invitation: {
                     include: {
                         company: { select: { name: true } },
