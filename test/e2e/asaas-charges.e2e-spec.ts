@@ -1,5 +1,5 @@
 import { AsaasSimulatedGateway } from '@/infrastructure/asaas/asaas-simulated.gateway.js';
-import { bearer, useTestApp } from '@test/e2e/support/app.js';
+import { bearer, bearerWithClaims, useTestApp } from '@test/e2e/support/app.js';
 import { isoDay } from '@test/e2e/support/dates.js';
 import { seedLedger, titleBody } from '@test/e2e/support/ledger-fixtures.js';
 
@@ -152,5 +152,31 @@ describe('cobrança do título no Asaas', () => {
         await api().post(`/api/v1/titles/${title.id}/charge`).set(headers).send({}).expect(201);
         await api().delete(`/api/v1/titles/${title.id}/charge`).set(headers).expect(204);
         expect((await chargeOf(title.id))!.status).toBe('CANCELLED');
+    });
+});
+
+describe('opções de cobrança do formulário de título', () => {
+    it('quem escreve no financeiro vê os meios e o padrão, sem dados da conta', async () => {
+        const operational = async () => ({
+            ...(await bearerWithClaims('member', {
+                kontalMemberships: [{ companyId: seed.company.id, role: 'OPERATIONAL' }],
+            })),
+            'X-Tenant-Id': seed.company.id,
+        });
+        const before = await api()
+            .get('/api/v1/company/charge-options')
+            .set(await operational())
+            .expect(200);
+        expect(before.body).toEqual({ enabled: false, methods: [], chargeByDefault: false });
+        await connect({ methods: ['PIX', 'CREDIT_CARD'] });
+        const after = await api()
+            .get('/api/v1/company/charge-options')
+            .set(await operational())
+            .expect(200);
+        expect(after.body).toEqual({
+            enabled: true,
+            methods: ['PIX', 'CREDIT_CARD'],
+            chargeByDefault: true,
+        });
     });
 });
