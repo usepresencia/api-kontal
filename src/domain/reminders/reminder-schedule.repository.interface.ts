@@ -47,7 +47,12 @@ export interface PartyReminderEnqueueInput {
 export interface ReminderEnqueueInput {
     companyId: string;
     userId: string;
-    type: 'PAYABLE_DUE' | 'PAYABLE_OVERDUE' | 'PAYABLE_CREATED' | 'PAYABLE_PAID';
+    type:
+        | 'PAYABLE_DUE'
+        | 'PAYABLE_OVERDUE'
+        | 'PAYABLE_CREATED'
+        | 'PAYABLE_PAID'
+        | 'SETTLEMENT_PENDING';
     title: string;
     description: string;
     eventId: string;

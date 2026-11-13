@@ -1,0 +1,62 @@
+import { Injectable } from '@nestjs/common';
+import type {
+    IPendingSettlementRepository,
+    NewPendingSettlement,
+    PendingPayload,
+    PendingSettlementRecord,
+} from '@/domain/asaas/pending-settlement.repository.interface.js';
+import { PrismaService } from './prisma.service.js';
+
+const toRecord = (row: {
+    id: string;
+    companyId: string;
+    chargeId: string;
+    titleId: string;
+    reason: PendingSettlementRecord['reason'];
+    missingRole: string | null;
+    status: PendingSettlementRecord['status'];
+    payload: unknown;
+    lastNotifiedAt: Date | null;
+    createdAt: Date;
+}): PendingSettlementRecord => ({ ...row, payload: row.payload as PendingPayload });
+
+@Injectable()
+export class PendingSettlementPrismaRepository implements IPendingSettlementRepository {
+    constructor(private readonly db: PrismaService) {}
+
+    async openOrUpdate(input: NewPendingSettlement) {
+        const open = await this.db.pendingSettlement.findFirst({
+            where: { chargeId: input.chargeId, status: 'OPEN' },
+        });
+        if (open) {
+            const updated = await this.db.pendingSettlement.update({
+                where: { id: open.id },
+                data: {
+                    reason: input.reason,
+                    missingRole: input.missingRole as never,
+                    payload: input.payload as never,
+                },
+            });
+            return { record: toRecord(updated), created: false };
+        }
+        const created = await this.db.pendingSettlement.create({
+            data: {
+                ...input,
+                missingRole: input.missingRole as never,
+                payload: input.payload as never,
+            },
+        });
+        return { record: toRecord(created), created: true };
+    }
+
+    async markNotified(id: string, at: Date) {
+        await this.db.pendingSettlement.update({ where: { id }, data: { lastNotifiedAt: at } });
+    }
+
+    async resolveByCharge(chargeId: string, resolvedById: string | null) {
+        await this.db.pendingSettlement.updateMany({
+            where: { chargeId, status: 'OPEN' },
+            data: { status: 'RESOLVED', resolvedAt: new Date(), resolvedById },
+        });
+    }
+}

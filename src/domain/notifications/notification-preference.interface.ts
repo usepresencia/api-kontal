@@ -6,7 +6,10 @@ export interface NotificationPreference {
     whatsapp: boolean;
 }
 export function defaultNotificationPreference(type: NotificationType): NotificationPreference {
-    const reminder = type.startsWith('PAYABLE_') || type.startsWith('RECEIVABLE_');
+    const reminder =
+        type.startsWith('PAYABLE_') ||
+        type.startsWith('RECEIVABLE_') ||
+        type === 'SETTLEMENT_PENDING';
     return {
         type,
         inApp: true,

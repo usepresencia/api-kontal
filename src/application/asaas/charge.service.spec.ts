@@ -60,6 +60,8 @@ function setup(
     const rows = new Map<string, TitleChargeRecord>();
     let sequence = 0;
     const repository: ITitleChargeRepository = {
+        findById: vi.fn(),
+        claimSettlement: vi.fn(),
         findByTitle: vi.fn(async (_c: string, titleId: string) => rows.get(titleId) ?? null),
         findByToken: vi.fn(),
         findByPayment: vi.fn(),

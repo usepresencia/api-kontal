@@ -40,7 +40,7 @@ const brDate = (date: Date) => {
 function reminderStillValid(row: MessageDelivery): boolean {
     if (!row.titleId) return true;
     // Aviso de movimentação (título criado ou baixa): vale enquanto o título existir, em qualquer status.
-    if (isEventType(row.type)) return row.titleRecord !== null;
+    if (isEventType(row.type) || row.type === 'SETTLEMENT_PENDING') return row.titleRecord !== null;
     return (
         row.titleRecord?.status === 'OPEN' &&
         !!row.expirationSnapshot &&

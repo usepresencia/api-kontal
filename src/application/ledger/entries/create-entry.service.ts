@@ -35,6 +35,8 @@ export interface CreateEntryInput {
     description?: string;
     /** Origem da baixa; a do Asaas não cancela nem reemite a cobrança. */
     source?: 'MANUAL' | 'ASAAS';
+    /** Id escolhido por quem chama, para a baixa ser reconhecida se for tentada de novo. */
+    entryId?: string;
 }
 
 @Injectable()
@@ -61,7 +63,7 @@ export class CreateEntryService {
             const [account] = await tx.accounts.findRefs(companyId, [input.billingAccountId]);
             assertSettlementAccount(preset.billingPlanId, title.controlAccountId, account);
             const entry = EntryEntity.payment({
-                id: randomUUID(),
+                id: input.entryId ?? randomUUID(),
                 titleId: title.id,
                 billingAccountId: input.billingAccountId,
                 principal: input.principal,

@@ -33,6 +33,7 @@ export type NewTitleCharge = Omit<
 export type TitleChargePatch = Partial<Omit<TitleChargeRecord, 'id' | 'companyId' | 'titleId'>>;
 
 export interface ITitleChargeRepository {
+    findById(id: string): Promise<TitleChargeRecord | null>;
     findByTitle(companyId: string, titleId: string): Promise<TitleChargeRecord | null>;
     findByToken(publicToken: string): Promise<TitleChargeRecord | null>;
     findByPayment(integrationId: string, asaasPaymentId: string): Promise<TitleChargeRecord | null>;
@@ -40,4 +41,13 @@ export interface ITitleChargeRepository {
     customerIdForParty(integrationId: string, partyId: string): Promise<string | null>;
     create(charge: NewTitleCharge): Promise<TitleChargeRecord>;
     update(id: string, patch: TitleChargePatch): Promise<TitleChargeRecord>;
+    /**
+     * Troca `settledEntryId` só se ainda for o valor esperado (compare-and-swap).
+     * Devolve `false` quando outro processo chegou antes.
+     */
+    claimSettlement(
+        chargeId: string,
+        expected: string | null,
+        entryId: string | null,
+    ): Promise<boolean>;
 }

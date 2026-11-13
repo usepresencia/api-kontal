@@ -108,6 +108,11 @@ export class AsaasIntegrationService {
         return row && row.status !== 'DISCONNECTED' ? this.view(row) : null;
     }
 
+    /** Integração pelo id (usada pelo processamento de eventos); `null` se não existe. */
+    findIntegration(integrationId: string): Promise<AsaasIntegrationRecord | null> {
+        return this.repository.findById(integrationId);
+    }
+
     /** Registro interno da integração conectada (com a conta de caixa e os meios); nunca vai ao cliente. */
     async find(companyId: string): Promise<AsaasIntegrationRecord | null> {
         const row = await this.repository.find(companyId);

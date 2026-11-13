@@ -91,5 +91,6 @@ import { TitlesController } from '@/presentation/ledger/titles.controller.js';
         ListPeriodClosingsService,
         ReopenPeriodService,
     ],
+    exports: [CreateEntryService],
 })
 export class LedgerModule {}

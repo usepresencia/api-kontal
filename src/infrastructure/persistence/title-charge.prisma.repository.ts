@@ -33,6 +33,11 @@ const toRecord = (row: Row): TitleChargeRecord => ({
 export class TitleChargePrismaRepository implements ITitleChargeRepository {
     constructor(private readonly db: PrismaService) {}
 
+    async findById(id: string) {
+        const row = await this.db.titleCharge.findUnique({ where: { id } });
+        return row ? toRecord(row) : null;
+    }
+
     async findByTitle(companyId: string, titleId: string) {
         const row = await this.db.titleCharge.findFirst({ where: { companyId, titleId } });
         return row ? toRecord(row) : null;
@@ -61,6 +66,14 @@ export class TitleChargePrismaRepository implements ITitleChargeRepository {
 
     async create(charge: NewTitleCharge) {
         return toRecord(await this.db.titleCharge.create({ data: charge }));
+    }
+
+    async claimSettlement(chargeId: string, expected: string | null, entryId: string | null) {
+        const result = await this.db.titleCharge.updateMany({
+            where: { id: chargeId, settledEntryId: expected },
+            data: { settledEntryId: entryId },
+        });
+        return result.count === 1;
     }
 
     async update(id: string, patch: TitleChargePatch) {
