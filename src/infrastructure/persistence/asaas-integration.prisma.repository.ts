@@ -39,6 +39,13 @@ export class AsaasIntegrationPrismaRepository implements IAsaasIntegrationReposi
         return row ? toRecord(row) : null;
     }
 
+    async listConnected() {
+        const rows = await this.db.asaasIntegration.findMany({
+            where: { status: 'CONNECTED', company: { isActive: true } },
+        });
+        return rows.map(toRecord);
+    }
+
     async save(record: AsaasIntegrationRecord) {
         const { id, companyId, ...data } = record;
         return toRecord(

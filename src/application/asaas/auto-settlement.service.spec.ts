@@ -83,6 +83,7 @@ function setup(
         markNotified: vi.fn(),
         findById: vi.fn(),
         listOpen: vi.fn(),
+        listDueForReminder: vi.fn(),
     } as unknown as IPendingSettlementRepository;
     const integrations = {
         find: vi.fn(

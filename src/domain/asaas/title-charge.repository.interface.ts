@@ -37,6 +37,12 @@ export interface ITitleChargeRepository {
     findByTitle(companyId: string, titleId: string): Promise<TitleChargeRecord | null>;
     findByToken(publicToken: string): Promise<TitleChargeRecord | null>;
     findByPayment(integrationId: string, asaasPaymentId: string): Promise<TitleChargeRecord | null>;
+    /** Cobranças ainda sem baixa, criadas antes do limite, para conferir no Asaas. */
+    listOpen(
+        integrationId: string,
+        createdBefore: Date,
+        limit: number,
+    ): Promise<TitleChargeRecord[]>;
     /** Cliente do Asaas já criado para a contraparte, para não duplicá-lo a cada cobrança. */
     customerIdForParty(integrationId: string, partyId: string): Promise<string | null>;
     create(charge: NewTitleCharge): Promise<TitleChargeRecord>;

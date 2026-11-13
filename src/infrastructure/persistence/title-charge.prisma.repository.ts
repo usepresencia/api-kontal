@@ -55,6 +55,20 @@ export class TitleChargePrismaRepository implements ITitleChargeRepository {
         return row ? toRecord(row) : null;
     }
 
+    async listOpen(integrationId: string, createdBefore: Date, limit: number) {
+        const rows = await this.db.titleCharge.findMany({
+            where: {
+                integrationId,
+                settledEntryId: null,
+                status: { in: ['PENDING', 'CONFIRMED', 'OVERDUE'] },
+                createdAt: { lt: createdBefore },
+            },
+            orderBy: { createdAt: 'asc' },
+            take: limit,
+        });
+        return rows.map(toRecord);
+    }
+
     async customerIdForParty(integrationId: string, partyId: string) {
         const row = await this.db.titleCharge.findFirst({
             where: { integrationId, title: { partyId } },

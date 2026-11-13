@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AsaasIntegrationService } from '@/application/asaas/asaas-integration.service.js';
 import { ChargeHooksService } from '@/application/asaas/charge-hooks.service.js';
 import { AsaasWebhookService } from '@/application/asaas/asaas-webhook.service.js';
+import { PresetReadinessService } from '@/application/asaas/preset-readiness.service.js';
 import { PayLinkService } from '@/application/asaas/pay-link.service.js';
 import { ChargeService } from '@/application/asaas/charge.service.js';
 import { CREDENTIAL_CIPHER } from '@/domain/whatsapp/credential-cipher.port.js';
@@ -25,6 +26,7 @@ import { ChargesController } from './charges.controller.js';
         ChargeService,
         ChargeHooksService,
         PayLinkService,
+        PresetReadinessService,
         AsaasWebhookService,
         { provide: CREDENTIAL_CIPHER, useClass: CredentialCipher },
     ],

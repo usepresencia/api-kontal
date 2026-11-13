@@ -27,6 +27,7 @@ function setup(options: { ref?: Partial<AccountRef> | null; webhookFails?: boole
     const rows = new Map<string, AsaasIntegrationRecord>();
     const repository: IAsaasIntegrationRepository = {
         find: vi.fn(async (companyId: string) => rows.get(companyId) ?? null),
+        listConnected: vi.fn(),
         findById: vi.fn(
             async (id: string) => [...rows.values()].find(row => row.id === id) ?? null,
         ),

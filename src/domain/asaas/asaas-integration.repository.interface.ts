@@ -36,6 +36,8 @@ export type AsaasIntegrationPatch = Partial<
 export interface IAsaasIntegrationRepository {
     find(companyId: string): Promise<AsaasIntegrationRecord | null>;
     findById(id: string): Promise<AsaasIntegrationRecord | null>;
+    /** Integrações conectadas de empresas ativas, para a reconciliação periódica. */
+    listConnected(): Promise<AsaasIntegrationRecord[]>;
     /** Cria a integração da empresa ou substitui a existente, mantendo uma só por empresa. */
     save(record: AsaasIntegrationRecord): Promise<AsaasIntegrationRecord>;
     update(companyId: string, patch: AsaasIntegrationPatch): Promise<AsaasIntegrationRecord>;

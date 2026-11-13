@@ -62,6 +62,18 @@ export class PendingSettlementPrismaRepository implements IPendingSettlementRepo
         return rows.map(toRecord);
     }
 
+    async listDueForReminder(notifiedBefore: Date) {
+        const rows = await this.db.pendingSettlement.findMany({
+            where: {
+                status: 'OPEN',
+                OR: [{ lastNotifiedAt: null }, { lastNotifiedAt: { lt: notifiedBefore } }],
+            },
+            orderBy: { createdAt: 'asc' },
+            take: 200,
+        });
+        return rows.map(toRecord);
+    }
+
     async markNotified(id: string, at: Date) {
         await this.db.pendingSettlement.update({ where: { id }, data: { lastNotifiedAt: at } });
     }

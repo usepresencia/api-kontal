@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Patch, Post, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
+import { PresetReadinessService } from '@/application/asaas/preset-readiness.service.js';
 import { AsaasIntegrationService } from '@/application/asaas/asaas-integration.service.js';
 import type { SessionUser } from '@/domain/auth/session-user.js';
 import { CurrentUser } from '@/infrastructure/auth/current-user.decorator.js';
@@ -33,7 +34,14 @@ const updateSchema = z
 @UseGuards(TenantIsolationGuard, RolesGuard)
 @Roles('OWNER')
 export class AsaasIntegrationController {
-    constructor(private readonly integration: AsaasIntegrationService) {}
+    constructor(
+        private readonly integration: AsaasIntegrationService,
+        private readonly readiness: PresetReadinessService,
+    ) {}
+
+    @Get('readiness') checkReadiness(@TenantId() companyId: string) {
+        return this.readiness.check(companyId);
+    }
 
     @Get() get(@TenantId() companyId: string) {
         return this.integration.get(companyId);

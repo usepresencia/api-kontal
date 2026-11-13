@@ -1,5 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { PendingSettlementRecord } from '@/domain/asaas/pending-settlement.repository.interface.js';
+import {
+    PENDING_SETTLEMENT_REPOSITORY,
+    type IPendingSettlementRepository,
+    type PendingSettlementRecord,
+} from '@/domain/asaas/pending-settlement.repository.interface.js';
 import {
     REMINDER_SCHEDULE_REPOSITORY,
     type IReminderScheduleRepository,
@@ -16,7 +20,21 @@ export class SettlementPendingNotifierService {
         @Inject(REMINDER_SCHEDULE_REPOSITORY)
         private readonly schedule: IReminderScheduleRepository,
         @Inject(TITLE_READ_REPOSITORY) private readonly titles: ITitleReadRepository,
+        @Inject(PENDING_SETTLEMENT_REPOSITORY)
+        private readonly pendings: IPendingSettlementRepository,
     ) {}
+
+    /** Reavisa as pendências abertas que o dono ainda não viu nas últimas 24 horas. */
+    async remind(now: Date): Promise<number> {
+        const due = await this.pendings.listDueForReminder(
+            new Date(now.getTime() - 24 * 3_600_000),
+        );
+        for (const pending of due) {
+            await this.notify(pending, now);
+            await this.pendings.markNotified(pending.id, now);
+        }
+        return due.length;
+    }
 
     /** Um aviso por dono por dia: repetir no mesmo dia não duplica. */
     async notify(pending: PendingSettlementRecord, now = new Date()): Promise<void> {

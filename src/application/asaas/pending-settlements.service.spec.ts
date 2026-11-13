@@ -83,6 +83,7 @@ function setup(
     const pendings = {
         findById: vi.fn(async (companyId: string) => (companyId === COMPANY ? pending : null)),
         listOpen: vi.fn(async () => (pending ? [pending] : [])),
+        listDueForReminder: vi.fn(),
     } as unknown as IPendingSettlementRepository;
     const titles = {
         find: vi.fn(async () => ({
