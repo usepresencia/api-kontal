@@ -531,7 +531,12 @@ it('reavalia a janela ao consumir o convite que aguardou na fila', async () => {
         .post('/api/v1/company/invitations')
         .set(await bearer('admin'))
         .set('X-Tenant-Id', C)
-        .send({ email: target.email, role: 'OPERATIONAL', deliveryChannels: ['WHATSAPP'] })
+        .send({
+            email: target.email,
+            role: 'OPERATIONAL',
+            deliveryChannels: ['WHATSAPP'],
+            phone: '(11) 98888-7777',
+        })
         .expect(201);
     expect(meta.sendText).not.toHaveBeenCalled();
     expect(meta.send).not.toHaveBeenCalled();
