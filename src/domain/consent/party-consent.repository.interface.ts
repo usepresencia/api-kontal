@@ -36,11 +36,11 @@ export interface IPartyConsentRepository {
     party(partyId: string): Promise<PartySummary | null>;
     /** Dados para montar o pedido de consentimento; `null` se a contraparte não é da empresa. */
     requestContext(companyId: string, partyId: string): Promise<PartyRequestContext | null>;
-    /** Contraparte da empresa cujo telefone, normalizado, é o informado. */
-    partyByPhone(
+    /** Contrapartes da empresa cujo telefone, normalizado, é o informado (pode haver mais de uma). */
+    partiesByPhone(
         companyId: string,
         phone: string,
-    ): Promise<{ id: string; name: string; companyName: string } | null>;
+    ): Promise<{ id: string; name: string; companyName: string }[]>;
     requestsSince(partyId: string, since: Date): Promise<number>;
     recordRequest(partyId: string): Promise<void>;
 }

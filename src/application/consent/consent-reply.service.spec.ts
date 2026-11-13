@@ -7,7 +7,7 @@ import { PartyConsentService } from './party-consent.service.js';
 
 const connection = { id: 'conn', companyId: 'c1' } as WhatsAppConnection;
 
-function setup(options: { found?: boolean; replyError?: boolean } = {}) {
+function setup(options: { found?: boolean; replyError?: boolean; duplicate?: boolean } = {}) {
     const repository: IPartyConsentRepository = {
         get: vi.fn(),
         set: vi.fn(async () => undefined),
@@ -15,10 +15,15 @@ function setup(options: { found?: boolean; replyError?: boolean } = {}) {
         requestContext: vi.fn(),
         requestsSince: vi.fn(),
         recordRequest: vi.fn(),
-        partyByPhone: vi.fn(async (_company, phone) =>
+        partiesByPhone: vi.fn(async (_company, phone) =>
             options.found === false || phone !== '5511988887777'
-                ? null
-                : { id: 'p1', name: 'Maria Souza', companyName: 'Kontal Demo' },
+                ? []
+                : [
+                      { id: 'p1', name: 'Maria Souza', companyName: 'Kontal Demo' },
+                      ...(options.duplicate
+                          ? [{ id: 'p2', name: 'Maria S. Filial', companyName: 'Kontal Demo' }]
+                          : []),
+                  ],
         ),
     };
     const sender = {
@@ -108,5 +113,20 @@ describe('ConsentReplyService.handle', () => {
             service.handle(connection, '5511988887777', 'consent:accept'),
         ).resolves.toBeUndefined();
         expect(repository.set).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('contrapartes com o mesmo telefone', () => {
+    it('o clique vale para todas e a resposta sai uma vez só', async () => {
+        const { service, repository, sender } = setup({ duplicate: true });
+        await service.handle(connection, '5511988887777', 'consent:accept');
+        expect(repository.set).toHaveBeenCalledTimes(2);
+        expect(repository.set).toHaveBeenCalledWith(
+            expect.objectContaining({ partyId: 'p1', status: 'ACCEPTED' }),
+        );
+        expect(repository.set).toHaveBeenCalledWith(
+            expect.objectContaining({ partyId: 'p2', status: 'ACCEPTED' }),
+        );
+        expect(sender.replyWithButton).toHaveBeenCalledTimes(1);
     });
 });

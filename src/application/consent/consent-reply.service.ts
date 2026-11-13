@@ -54,15 +54,19 @@ export class ConsentReplyService {
         const reply = parseConsentReply(buttonId);
         const phone = normalizeWhatsAppPhone(fromPhone);
         if (!reply || !phone) return;
-        const party = await this.repository.partyByPhone(connection.companyId, phone);
+        const [party, ...others] = await this.repository.partiesByPhone(
+            connection.companyId,
+            phone,
+        );
         if (!party) return;
         const outcome = OUTCOME[reply];
-        await this.consent.setStatus({
-            partyId: party.id,
-            channel: 'WHATSAPP',
-            status: outcome.status,
-            source: 'BUTTON',
-        });
+        for (const { id } of [party, ...others])
+            await this.consent.setStatus({
+                partyId: id,
+                channel: 'WHATSAPP',
+                status: outcome.status,
+                source: 'BUTTON',
+            });
         const saved = await this.replies.find(connection.companyId, outcome.reply);
         const template = saved ?? DEFAULT_AUTO_REPLIES[outcome.reply];
         const text = template.text

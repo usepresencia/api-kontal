@@ -79,16 +79,17 @@ export class PartyConsentPrismaRepository implements IPartyConsentRepository {
         };
     }
 
-    async partyByPhone(
+    async partiesByPhone(
         companyId: string,
         phone: string,
-    ): Promise<{ id: string; name: string; companyName: string } | null> {
+    ): Promise<{ id: string; name: string; companyName: string }[]> {
         const rows = await this.db.party.findMany({
             where: { companyId, phone: { not: '' } },
             select: { id: true, name: true, phone: true, company: { select: { name: true } } },
         });
-        const match = rows.find(row => normalizeWhatsAppPhone(row.phone) === phone);
-        return match ? { id: match.id, name: match.name, companyName: match.company.name } : null;
+        return rows
+            .filter(row => normalizeWhatsAppPhone(row.phone) === phone)
+            .map(row => ({ id: row.id, name: row.name, companyName: row.company.name }));
     }
 
     requestsSince(partyId: string, since: Date): Promise<number> {
