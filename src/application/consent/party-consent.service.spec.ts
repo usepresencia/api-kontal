@@ -20,6 +20,7 @@ function setup() {
         set: vi.fn().mockResolvedValue(undefined),
         party: vi.fn().mockResolvedValue({ id: 'party-1', companyId: 'company-1', name: 'Acme' }),
         requestContext: vi.fn(),
+        partyByPhone: vi.fn(),
         requestsSince: vi.fn(),
         recordRequest: vi.fn(),
     };
@@ -94,6 +95,7 @@ function stateful(initial: Record<string, { status: string; source: string }> = 
         }),
         party: vi.fn().mockResolvedValue({ id: 'party-1', companyId: 'company-1', name: 'Acme' }),
         requestContext: vi.fn(),
+        partyByPhone: vi.fn(),
         requestsSince: vi.fn(),
         recordRequest: vi.fn(),
     };

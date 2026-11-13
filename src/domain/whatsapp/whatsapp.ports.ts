@@ -78,6 +78,12 @@ export interface IEvolutionClient {
     disconnect(instance: string): Promise<void>;
     send(instance: string, phone: string, text: string): Promise<void>;
     sendTemplate(instance: string, phone: string, message: EvolutionTemplateMessage): Promise<void>;
+    sendButtons(
+        instance: string,
+        phone: string,
+        text: string,
+        button: { id: string; title: string },
+    ): Promise<void>;
 }
 export const EVOLUTION_CLIENT = Symbol('IEvolutionClient');
 export interface MetaIdentity {
@@ -113,6 +119,14 @@ export interface IMetaClient {
     uploadTemplateMedia(token: string, bytes: Uint8Array, mime: string): Promise<string>;
 
     sendText(phoneId: string, token: string, phone: string, text: string): Promise<boolean>;
+    /** Mensagem com um botão de resposta, válida dentro da janela de 24 horas. */
+    sendInteractiveButtons(
+        phoneId: string,
+        token: string,
+        phone: string,
+        text: string,
+        button: { id: string; title: string },
+    ): Promise<boolean>;
     configured(): boolean;
     identify(code: string, phoneId: string, wabaId: string): Promise<MetaIdentity>;
     activate(identity: MetaIdentity, pin: string): Promise<MetaHealth>;
@@ -124,6 +138,7 @@ export interface IMetaClient {
         template: string,
         language: string,
         parameters: string[],
+        buttonPayloads?: string[],
     ): Promise<void>;
 }
 export const META_CLIENT = Symbol('IMetaClient');

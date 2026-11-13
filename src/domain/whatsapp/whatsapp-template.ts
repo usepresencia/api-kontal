@@ -108,6 +108,8 @@ export interface EvolutionTemplateMessage {
     header: string | null;
     footer: string | null;
     buttons: TemplateButton[];
+    /** Ids dos botões de resposta, na ordem; sem eles, o id é derivado do template. */
+    buttonIds?: string[];
     media?: { format: 'IMAGE' | 'VIDEO' | 'DOCUMENT'; base64: string; mimetype: string };
 }
 export const WHATSAPP_TEMPLATE_REPOSITORY = Symbol('IWhatsAppTemplateRepository');

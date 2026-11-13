@@ -46,6 +46,7 @@ function setup(
         requestContext: vi.fn(async () =>
             options.context === undefined ? context() : options.context,
         ),
+        partyByPhone: vi.fn(),
         requestsSince: vi.fn(async () => options.recentRequests ?? 0),
         recordRequest: vi.fn(async () => undefined),
     };

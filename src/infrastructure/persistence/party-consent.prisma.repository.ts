@@ -7,6 +7,7 @@ import type {
     PartySummary,
 } from '@/domain/consent/party-consent.repository.interface.js';
 import type { ConsentChannel } from '@/domain/consent/party-consent.js';
+import { normalizeWhatsAppPhone } from '@/domain/whatsapp/whatsapp.ports.js';
 import { PrismaService } from './prisma.service.js';
 
 @Injectable()
@@ -76,6 +77,18 @@ export class PartyConsentPrismaRepository implements IPartyConsentRepository {
             ownerFirstName: owner.trim().split(/\s+/)[0] ?? '',
             companyName: party.company.name,
         };
+    }
+
+    async partyByPhone(
+        companyId: string,
+        phone: string,
+    ): Promise<{ id: string; name: string; companyName: string } | null> {
+        const rows = await this.db.party.findMany({
+            where: { companyId, phone: { not: '' } },
+            select: { id: true, name: true, phone: true, company: { select: { name: true } } },
+        });
+        const match = rows.find(row => normalizeWhatsAppPhone(row.phone) === phone);
+        return match ? { id: match.id, name: match.name, companyName: match.company.name } : null;
     }
 
     requestsSince(partyId: string, since: Date): Promise<number> {

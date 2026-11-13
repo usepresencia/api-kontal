@@ -9,11 +9,13 @@ const row = { id: 'conn', companyId: 'company', provider: 'EVOLUTION', instanceN
 const repo = { findById: vi.fn() };
 const messages = { record: vi.fn() };
 const whatsapp = { evolutionSecret: () => 'secret', refresh: vi.fn() };
+const consentReplies = { handle: vi.fn() };
 const controller = new WhatsAppWebhooksController(
     whatsapp as unknown as WhatsAppService,
     repo as unknown as IWhatsAppRepository,
     messages as unknown as IWhatsAppMessageRepository,
     {} as ConfigService<Env, true>,
+    consentReplies as never,
 );
 const receive = (data: unknown, event = 'MESSAGES_UPSERT') =>
     controller.evolution('conn', 'secret', { event, instance: 'kontal-1', data });
@@ -70,5 +72,36 @@ describe('webhook da Evolution', () => {
             }),
         ).rejects.toThrow();
         expect(messages.record).not.toHaveBeenCalled();
+    });
+});
+
+describe('consentimento por botão', () => {
+    it('Evolution: o clique em um botão de resposta chega ao serviço de consentimento', async () => {
+        await receive(
+            incoming({
+                message: { buttonsResponseMessage: { selectedButtonId: 'consent:accept' } },
+            }),
+        );
+        expect(consentReplies.handle).toHaveBeenCalledWith(row, '5511900000000', 'consent:accept');
+    });
+    it('Evolution: a resposta de um template com botões também chega', async () => {
+        await receive(
+            incoming({ message: { templateButtonReplyMessage: { selectedId: 'consent:refuse' } } }),
+        );
+        expect(consentReplies.handle).toHaveBeenCalledWith(row, '5511900000000', 'consent:refuse');
+    });
+    it('texto digitado, como "PARAR", não chega ao serviço de consentimento', async () => {
+        await receive(incoming({ message: { conversation: 'PARAR' } }));
+        await receive(incoming({ message: { conversation: 'consent:accept' } }));
+        expect(consentReplies.handle).not.toHaveBeenCalled();
+    });
+    it('uma falha no consentimento não impede de gravar a mensagem', async () => {
+        consentReplies.handle.mockRejectedValue(new Error('falha'));
+        await receive(
+            incoming({
+                message: { buttonsResponseMessage: { selectedButtonId: 'consent:accept' } },
+            }),
+        );
+        expect(messages.record).toHaveBeenCalledTimes(1);
     });
 });

@@ -1,3 +1,4 @@
+import { ConsentModule } from '@/presentation/consent/consent.module.js';
 import { WhatsAppDefaultTemplatesService } from '@/application/whatsapp/whatsapp-default-templates.service.js';
 import { WHATSAPP_AUTO_REPLY_REPOSITORY } from '@/domain/whatsapp/whatsapp-auto-reply.repository.interface.js';
 import { WhatsAppAutoReplyPrismaRepository } from '@/infrastructure/persistence/whatsapp-auto-reply.prisma.repository.js';
@@ -12,7 +13,7 @@ import { WhatsAppTemplatesService } from '@/application/whatsapp/whatsapp-templa
 import { WHATSAPP_TEMPLATE_REPOSITORY } from '@/domain/whatsapp/whatsapp-template.js';
 import { WhatsAppTemplatePrismaRepository } from '@/infrastructure/persistence/whatsapp-template.prisma.repository.js';
 import { WhatsAppTemplatesController } from './whatsapp-templates.controller.js';
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
 import { WhatsAppService } from '@/application/whatsapp/whatsapp.service.js';
 import {
@@ -29,6 +30,7 @@ import { ProductRouterClient } from '@/infrastructure/whatsapp/product-router.cl
 import { WhatsAppController } from './whatsapp.controller.js';
 import { WhatsAppWebhooksController } from './whatsapp-webhooks.controller.js';
 @Module({
+    imports: [forwardRef(() => ConsentModule)],
     controllers: [
         WhatsAppTemplatesController,
         WhatsAppController,
@@ -52,6 +54,10 @@ import { WhatsAppWebhooksController } from './whatsapp-webhooks.controller.js';
         { provide: META_CLIENT, useClass: MetaClient },
         { provide: WHATSAPP_ROUTER, useClass: ProductRouterClient },
     ],
-    exports: [WhatsAppSenderService, WhatsAppDefaultTemplatesService],
+    exports: [
+        WhatsAppSenderService,
+        WhatsAppDefaultTemplatesService,
+        WHATSAPP_AUTO_REPLY_REPOSITORY,
+    ],
 })
 export class WhatsAppModule {}

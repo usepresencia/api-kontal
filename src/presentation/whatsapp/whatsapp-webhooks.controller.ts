@@ -1,3 +1,4 @@
+import { ConsentReplyService } from '@/application/consent/consent-reply.service.js';
 import {
     Body,
     Controller,
@@ -43,6 +44,14 @@ const evolutionMessageSchema = z.object({
         .object({
             conversation: z.string().max(4096).optional(),
             extendedTextMessage: z.object({ text: z.string().max(4096) }).optional(),
+            buttonsResponseMessage: z
+                .object({ selectedButtonId: z.string().max(250) })
+                .passthrough()
+                .optional(),
+            templateButtonReplyMessage: z
+                .object({ selectedId: z.string().max(250) })
+                .passthrough()
+                .optional(),
         })
         .passthrough()
         .optional(),
@@ -73,6 +82,21 @@ const metaSchema = z.object({
                                                     text: z
                                                         .object({ body: z.string().max(4096) })
                                                         .optional(),
+                                                    button: z
+                                                        .object({
+                                                            payload: z.string().max(250).optional(),
+                                                        })
+                                                        .passthrough()
+                                                        .optional(),
+                                                    interactive: z
+                                                        .object({
+                                                            button_reply: z
+                                                                .object({ id: z.string().max(250) })
+                                                                .passthrough()
+                                                                .optional(),
+                                                        })
+                                                        .passthrough()
+                                                        .optional(),
                                                 }),
                                             )
                                             .max(100)
@@ -98,6 +122,7 @@ export class WhatsAppWebhooksController {
         @Inject(WHATSAPP_REPOSITORY) private readonly repo: IWhatsAppRepository,
         @Inject(WHATSAPP_MESSAGE_REPOSITORY) private readonly messages: IWhatsAppMessageRepository,
         private readonly config: ConfigService<Env, true>,
+        private readonly consentReplies: ConsentReplyService,
     ) {}
     @Post('evolution/:id')
     @HttpCode(200)
@@ -162,6 +187,11 @@ export class WhatsAppWebhooksController {
                                 providerMessageId: message.id,
                                 sentAt: at,
                             });
+                            await this.applyConsentReply(
+                                row,
+                                message.from,
+                                message.button?.payload ?? message.interactive?.button_reply?.id,
+                            );
                         }
                     }
                 if (!seen.has(row.id)) {
@@ -189,6 +219,26 @@ export class WhatsAppWebhooksController {
                 providerMessageId: key.id,
                 sentAt: new Date(messageTimestamp * 1000),
             });
+            await this.applyConsentReply(
+                row,
+                jid[1],
+                message?.buttonsResponseMessage?.selectedButtonId ??
+                    message?.templateButtonReplyMessage?.selectedId,
+            );
+        }
+    }
+
+    /** Só o clique em um botão altera o consentimento; falhas aqui não afetam o registro da mensagem. */
+    private async applyConsentReply(
+        row: WhatsAppConnection,
+        from: string,
+        buttonId: string | undefined,
+    ) {
+        if (!buttonId) return;
+        try {
+            await this.consentReplies.handle(row, from, buttonId);
+        } catch {
+            // O consentimento não pode impedir o registro da mensagem.
         }
     }
 }
