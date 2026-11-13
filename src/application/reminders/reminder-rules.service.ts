@@ -4,7 +4,6 @@ import { ErrorCode } from '@/domain/errors/error-codes.js';
 import {
     REMINDER_RULE_REPOSITORY,
     type IReminderRuleRepository,
-    type ReminderKind,
     type ReminderRule,
     type ReminderRuleInput,
     type ReminderRulePatch,
