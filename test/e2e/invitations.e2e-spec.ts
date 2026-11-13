@@ -1,3 +1,4 @@
+import { MessageDeliveryService } from '@/application/notifications/message-delivery.service.js';
 import { bearer, bearerWithClaims, useTestApp } from '@test/e2e/support/app.js';
 import { createCompanyFixture } from '@test/e2e/support/fixtures.js';
 import { emulatorTokenForUid } from '@test/e2e/support/firebase-emulator.js';
@@ -15,7 +16,7 @@ vi.mock('@/infrastructure/notifications/mailtrap-email.transport.js', () => ({
         }
     },
 }));
-const { api, db } = useTestApp();
+const { api, db, resolve } = useTestApp();
 const C = '11111111-1111-4111-8111-111111111111';
 const D = '22222222-2222-4222-8222-222222222222';
 const email = 'cliente@presencia.test';
@@ -24,12 +25,23 @@ beforeEach(async () => {
     await createCompanyFixture(db(), { id: C });
     await createCompanyFixture(db(), { id: D });
 });
+async function deliverQueued() {
+    const rows = await db().notificationDelivery.findMany({
+        where: { status: { in: ['PENDING', 'RETRYING'] } },
+    });
+    for (const row of rows)
+        await resolve(MessageDeliveryService)
+            .deliver(row.id)
+            .catch(() => undefined);
+}
 async function invite(target = email, role = 'OPERATIONAL') {
-    return api()
+    const result = await api()
         .post('/api/v1/company/invitations')
         .set(await bearer('admin'))
         .set('X-Tenant-Id', C)
         .send({ email: target, name: 'Pessoa convidada', role });
+    await deliverQueued();
+    return result;
 }
 async function verifiedCustomer() {
     await bearer('customer');
@@ -50,7 +62,7 @@ describe('convites e notificações', () => {
     it('cria sem conceder acesso e normaliza o e-mail', async () => {
         const response = await invite('CLIENTE@presencia.test');
         expect(response.status).toBe(201);
-        expect(response.body.deliveryStatus).toBe('SENT');
+        expect(response.body.deliveryStatus).toBe('PENDING');
         expect(await db().membership.count({ where: { companyId: C } })).toBe(0);
         expect(
             (await db().companyInvitation.findUnique({ where: { id: response.body.id } }))?.email,
@@ -163,7 +175,7 @@ describe('convites e notificações', () => {
     it('registra falha de envio e permite reenvio após cooldown', async () => {
         sendMail.mockRejectedValueOnce(new Error('Mailtrap unavailable'));
         const { body } = await invite();
-        expect(body.deliveryStatus).toBe('FAILED');
+        expect(body.deliveryStatus).toBe('PENDING');
         await api()
             .post(`/api/v1/company/invitations/${body.id}/resend`)
             .set(await bearer('admin'))
@@ -175,7 +187,8 @@ describe('convites e notificações', () => {
             .set(await bearer('admin'))
             .set('X-Tenant-Id', C)
             .expect(200);
-        expect(resend.body.deliveryStatus).toBe('SENT');
+        expect(resend.body.deliveryStatus).toBe('PENDING');
+        await deliverQueued();
         expect(
             (await db().companyInvitation.findUnique({ where: { id: body.id } }))?.deliveryStatus,
         ).toBe('SENT');
@@ -440,5 +453,6 @@ it('reenvios concorrentes não ultrapassam o teto de tentativas', async () => {
     );
     expect(responses.map(res => res.status).sort()).toEqual([200, 429]);
     expect(await db().invitationSendAttempt.count()).toBe(20);
+    await deliverQueued();
     expect(sendMail).toHaveBeenCalledTimes(3);
 });

@@ -12,6 +12,7 @@ import {
     UseGuards,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { normalizeWhatsAppPhone } from '@/domain/whatsapp/whatsapp.ports.js';
 import { InvitationsService } from '@/application/invitations/invitations.service.js';
 import type { SessionUser } from '@/domain/auth/session-user.js';
 import type { ResolvedTenantCtx } from '@/domain/auth/tenant-context.js';
@@ -24,14 +25,34 @@ import { TenantId } from '@/infrastructure/auth/tenant-id.decorator.js';
 import { TenantIsolationGuard } from '@/infrastructure/auth/tenant-isolation.guard.js';
 import { ZodValidationPipe } from '@/presentation/pipes/zod-validation.pipe.js';
 
-export const inviteBodySchema = z.strictObject({
+const inviteFields = z.strictObject({
+    deliveryChannels: z
+        .array(z.enum(['EMAIL', 'WHATSAPP']))
+        .min(1)
+        .max(2)
+        .transform(channels => [...new Set(channels)])
+        .default(['EMAIL']),
     email: z
         .string()
         .trim()
         .pipe(z.email().max(255))
         .transform(value => value.trim().toLowerCase()),
     name: z.string().trim().max(100).optional(),
+    phone: z
+        .string()
+        .trim()
+        .max(30)
+        .regex(/^\+?[\d\s().-]*$/)
+        .optional(),
     role: z.enum(['OWNER', 'OPERATIONAL', 'ACCOUNTANT', 'SUPPORT']),
+});
+export const inviteBodySchema = inviteFields.superRefine((body, ctx) => {
+    if (body.deliveryChannels.includes('WHATSAPP') && !normalizeWhatsAppPhone(body.phone))
+        ctx.addIssue({
+            code: 'custom',
+            path: ['phone'],
+            message: 'Informe um WhatsApp válido para enviar o convite.',
+        });
 });
 
 const companyUsersQuerySchema = pageQuerySchema.extend({

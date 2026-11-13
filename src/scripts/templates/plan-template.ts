@@ -49,5 +49,3 @@ export const group = (
     children: PlanNode[],
     rest: Partial<Omit<PlanNode, 'name' | 'type' | 'children'>> = {},
 ): PlanNode => ({ name, type: S, ...rest, children });
-
-export { A as ANALYTIC, S as SYNTHETIC };

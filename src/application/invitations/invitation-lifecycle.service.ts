@@ -20,6 +20,7 @@ import {
     requirePendingInvitation,
 } from '@/domain/invitations/invitation.policy.js';
 import { NotificationType } from '@/domain/notifications/notification.repository.interface.js';
+import { normalizeWhatsAppPhone } from '@/domain/whatsapp/whatsapp.ports.js';
 
 const unavailable = () =>
     new DomainError(ErrorCode.INVITATION_UNAVAILABLE, 'Convite não encontrado ou indisponível.');
@@ -88,6 +89,8 @@ export class InvitationLifecycleService {
                 id: existing?.id ?? randomUUID(),
                 companyId,
                 email,
+                deliveryChannels: input.deliveryChannels ?? ['EMAIL'],
+                phone: normalizeWhatsAppPhone(input.phone),
                 name: input.name?.trim() || null,
                 role: input.role,
                 invitedById,

@@ -38,7 +38,10 @@ export class MailtrapEmailTransport implements IEmailTransport {
             sandbox: c.get('MAILTRAP_USE_SANDBOX', { infer: true }),
             testInboxId: c.get('MAILTRAP_INBOX_ID', { infer: true }),
         });
-        const template = c.get('MAILTRAP_INVITATION_TEMPLATE_UUID', { infer: true });
+        const template =
+            message.category === 'notification'
+                ? undefined
+                : c.get('MAILTRAP_INVITATION_TEMPLATE_UUID', { infer: true });
         const replyTo = c.get('EMAIL_REPLY_TO', { infer: true });
         const response = await client.send({
             from: {

@@ -1,3 +1,7 @@
+import { MESSAGE_DELIVERY_REPOSITORY } from '@/domain/notifications/message-delivery.repository.interface.js';
+import { MessageDeliveryPrismaRepository } from './message-delivery.prisma.repository.js';
+import { NOTIFICATION_PREFERENCES } from '@/domain/notifications/notification-preference.interface.js';
+import { NotificationPreferencesPrismaRepository } from './notification-preferences.prisma.repository.js';
 import { INVITATION_UNIT_OF_WORK } from '@/domain/invitations/invitation-unit-of-work.interface.js';
 import { InvitationPrismaUnitOfWork } from '@/infrastructure/persistence/invitation.prisma.unit-of-work.js';
 import { INVITATION_REPOSITORY } from '@/domain/invitations/invitation.repository.interface.js';
@@ -53,6 +57,8 @@ import { UserPrismaRepository } from '@/infrastructure/persistence/user.prisma.r
 @Global()
 @Module({
     providers: [
+        { provide: MESSAGE_DELIVERY_REPOSITORY, useClass: MessageDeliveryPrismaRepository },
+        { provide: NOTIFICATION_PREFERENCES, useClass: NotificationPreferencesPrismaRepository },
         { provide: INVITATION_UNIT_OF_WORK, useClass: InvitationPrismaUnitOfWork },
         { provide: INVITATION_REPOSITORY, useClass: InvitationPrismaRepository },
         { provide: NOTIFICATION_REPOSITORY, useClass: NotificationPrismaRepository },
@@ -79,6 +85,8 @@ import { UserPrismaRepository } from '@/infrastructure/persistence/user.prisma.r
         { provide: PERIOD_CLOSING_READ_REPOSITORY, useClass: PeriodClosingReadPrismaRepository },
     ],
     exports: [
+        MESSAGE_DELIVERY_REPOSITORY,
+        NOTIFICATION_PREFERENCES,
         INVITATION_UNIT_OF_WORK,
         INVITATION_REPOSITORY,
         NOTIFICATION_REPOSITORY,

@@ -1,0 +1,52 @@
+import { CREDENTIAL_CIPHER } from '@/domain/whatsapp/credential-cipher.port.js';
+import { WhatsAppConversationService } from '@/application/whatsapp/whatsapp-conversation.service.js';
+import { WHATSAPP_MESSAGE_REPOSITORY } from '@/domain/whatsapp/whatsapp-message.js';
+import { WhatsAppMessagePrismaRepository } from '@/infrastructure/persistence/whatsapp-message.prisma.repository.js';
+import { WhatsAppConversationController } from './whatsapp-conversation.controller.js';
+import { WhatsAppTemplateCatalogService } from '@/application/whatsapp/whatsapp-template-catalog.service.js';
+import { WhatsAppTemplateDeliveryService } from '@/application/whatsapp/whatsapp-template-delivery.service.js';
+import { WhatsAppTemplatesService } from '@/application/whatsapp/whatsapp-templates.service.js';
+import { WHATSAPP_TEMPLATE_REPOSITORY } from '@/domain/whatsapp/whatsapp-template.js';
+import { WhatsAppTemplatePrismaRepository } from '@/infrastructure/persistence/whatsapp-template.prisma.repository.js';
+import { WhatsAppTemplatesController } from './whatsapp-templates.controller.js';
+import { Module } from '@nestjs/common';
+import { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
+import { WhatsAppService } from '@/application/whatsapp/whatsapp.service.js';
+import {
+    WHATSAPP_REPOSITORY,
+    EVOLUTION_CLIENT,
+    META_CLIENT,
+    WHATSAPP_ROUTER,
+} from '@/domain/whatsapp/whatsapp.ports.js';
+import { WhatsAppPrismaRepository } from '@/infrastructure/persistence/whatsapp.prisma.repository.js';
+import { CredentialCipher } from '@/infrastructure/whatsapp/credential-cipher.js';
+import { EvolutionClient } from '@/infrastructure/whatsapp/evolution.client.js';
+import { MetaClient } from '@/infrastructure/whatsapp/meta.client.js';
+import { ProductRouterClient } from '@/infrastructure/whatsapp/product-router.client.js';
+import { WhatsAppController } from './whatsapp.controller.js';
+import { WhatsAppWebhooksController } from './whatsapp-webhooks.controller.js';
+@Module({
+    controllers: [
+        WhatsAppTemplatesController,
+        WhatsAppController,
+        WhatsAppConversationController,
+        WhatsAppWebhooksController,
+    ],
+    providers: [
+        WhatsAppTemplateCatalogService,
+        WhatsAppTemplatesService,
+        WhatsAppTemplateDeliveryService,
+        { provide: WHATSAPP_TEMPLATE_REPOSITORY, useClass: WhatsAppTemplatePrismaRepository },
+        WhatsAppService,
+        WhatsAppConversationService,
+        { provide: WHATSAPP_MESSAGE_REPOSITORY, useClass: WhatsAppMessagePrismaRepository },
+        WhatsAppSenderService,
+        { provide: CREDENTIAL_CIPHER, useClass: CredentialCipher },
+        { provide: WHATSAPP_REPOSITORY, useClass: WhatsAppPrismaRepository },
+        { provide: EVOLUTION_CLIENT, useClass: EvolutionClient },
+        { provide: META_CLIENT, useClass: MetaClient },
+        { provide: WHATSAPP_ROUTER, useClass: ProductRouterClient },
+    ],
+    exports: [WhatsAppSenderService],
+})
+export class WhatsAppModule {}

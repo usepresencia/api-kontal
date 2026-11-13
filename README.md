@@ -134,3 +134,108 @@ Emulators, que o `npm run test:e2e` sobe e desliga sozinho; requer Java 21+):
 ```bash
 docker compose up -d db && npm run prisma:deploy && npm run test:e2e
 ```
+
+## Mensageria e WhatsApp
+
+Os convites e as notificações externas usam uma outbox PostgreSQL gravada na mesma
+transação do evento. O dispatcher encaminha os registros ao BullMQ (`outbound-messages`,
+prefixo `kontal`) a cada dez segundos. O worker usa três tentativas com intervalo
+exponencial, revalida empresa, acesso e preferências e registra o resultado no banco.
+A resposta de criação/reenvio do convite informa `deliveryStatus: PENDING`; isso ainda
+não significa que o provedor aceitou a mensagem. Jobs contêm somente o ID da entrega.
+
+Configure `REDIS_URL` e inicie `docker compose up -d redis` no desenvolvimento.
+`KONTAL_REDIS_PORT` permite outra porta local quando já houver Redis de outro projeto.
+Use Redis persistente com política `noeviction` em produção. Sem Redis, a outbox
+permanece pendente e pode ser retomada. Workers podem escalar com novas instâncias
+da API; a identidade do job e a reserva atômica no banco evitam consumo concorrente.
+O transporte é pelo menos uma vez: se o provedor aceitar uma mensagem e a resposta
+se perder, uma repetição pode ocorrer. Não há garantia de envio externo exatamente uma vez.
+
+`GET/PUT /notifications/preferences` edita as preferências da identidade autenticada,
+compartilhadas entre suas empresas. Notificações automáticas por WhatsApp exigem
+preferência habilitada. Convites por WhatsApp dispensam esse opt-in e usam o telefone
+salvo na conta identificada pelo e-mail; o formulário não escolhe um número arbitrário.
+Novos eventos para clientes/fornecedores devem reutilizar a outbox e os transportes,
+com política própria de destinatário e autorização.
+
+Para conectar via Evolution, configure `API_PUBLIC_URL` (incluindo `/api/v1`),
+`EVOLUTION_API_URL`, `EVOLUTION_API_KEY` e `EVOLUTION_WEBHOOK_SECRET` (32+ caracteres).
+As instâncias usam `kontal-<UUID>` e callback autenticado por segredo derivado para cada
+conexão. Somente o proprietário gerencia a conexão da empresa.
+
+A conexão oficial usa Embedded Signup do mesmo app Meta do Presencia. Configure
+`META_APP_ID`, `META_APP_SECRET`, `META_CONFIG_ID`, `ENCRYPTION_KEY` (32 bytes em hexadecimal),
+`WHATSAPP_ROUTER_URL` (base da api-presencia com `/api/v1`) e `WHATSAPP_ROUTING_SECRET`.
+Autorize a origem da web Kontal no app Meta. O callback principal da Meta permanece no Presencia.
+Antes de habilitar o Kontal, publique a migration e o roteador da api-presencia, com
+o mesmo `WHATSAPP_ROUTING_SECRET` e `KONTAL_WHATSAPP_WEBHOOK_URL` apontando para
+`<API_PUBLIC_URL>/webhooks/whatsapp/meta`. O registro compartilhado impede o mesmo
+número de ser reservado pelos dois produtos. O roteador repassa somente sinais de
+saúde da conexão e metadados mínimos de mensagens recebidas (ID, remetente e horário),
+sem conteúdo ou contatos; o processamento contábil de mensagens recebidas será uma etapa separada.
+
+No envio pela Meta, a última mensagem recebida do destinatário abre uma janela de
+24 horas por conexão/empresa. Webhooks assinados atualizam esse horário de forma
+monotônica: reentregas antigas, status de entrega, ecos de saída e horários futuros
+não reabrem a janela. O worker consulta o horário no disparo, incluindo cada repetição.
+Com janela aberta, envia texto livre; sem histórico ou com janela encerrada, usa template.
+Uma recusa explícita de texto por janela fechada permite a tentativa com template;
+falhas de rede não disparam uma segunda mensagem no mesmo processamento.
+Mensagens enviadas pela empresa não renovam a janela.
+
+Os templates aprovados são configurados em
+`WHATSAPP_INVITATION_TEMPLATE_NAME` (parâmetros do corpo: nome, empresa, e-mail, link)
+e `WHATSAPP_NOTIFICATION_TEMPLATE_NAME` (título, descrição, link), com idioma
+`WHATSAPP_TEMPLATE_LANGUAGE`. Credenciais dos provedores e tokens cifrados nunca são
+retornados à web nem armazenados nos jobs.
+
+O teste real de fila é opcional e exige Redis local com namespace temporário próprio:
+`TEST_REDIS_URL=redis://127.0.0.1:6379 npm test -- src/infrastructure/messaging/bull-message-queue.spec.ts`.
+
+### Templates no perfil
+
+O proprietário gerencia templates em Meu perfil → WhatsApp → Templates para
+conexões Meta e Evolution: busca em tempo real, filtros, criação, edição,
+duplicação, exclusão com confirmação e seleção do uso no campo de cada modelo.
+As rotas `/company/whatsapp/templates` mantêm o isolamento por empresa e o
+acesso exclusivo do proprietário. IDs Meta são numéricos; modelos locais usam UUID.
+
+Na API oficial, catálogo, aprovação e status vêm da Meta. Os nomes têm namespace
+do produto/empresa para separar catálogos em um mesmo WABA. Os exemplos de todas
+as variáveis são obrigatórios antes da submissão. Templates de autenticação
+continuam usando o formato OTP da Meta. A seleção é revalidada no envio e a
+janela de 24 horas continua restrita ao fluxo Meta.
+
+Na Evolution, os modelos são persistidos no Kontal por empresa e ficam `READY`
+ao salvar, sem submissão ou aprovação na Meta. Permanecem salvos ao desconectar
+e reconectar o número; a seleção de uso pertence à conexão e precisa ser refeita
+após uma reconexão. Editar ou excluir limpa a seleção para evitar disparos com
+uma configuração que foi alterada. O envio consulta o modelo selecionado,
+preenche as variáveis com os dados do evento e usa a Evolution sem consultar a
+janela de 24 horas. Sem modelo selecionado, conserva o texto padrão do evento.
+
+Para convites, as quatro variáveis representam nome, empresa, e-mail e link.
+Para notificações, são título, descrição e link. O vínculo aceita modelos de
+utilidade compatíveis com essa quantidade de variáveis. As variáveis de ambiente
+de template permanecem como fallback apenas no transporte Meta.
+
+O editor aceita texto, cabeçalho, rodapé, mídia e botões estáticos. Imagens PNG/JPEG
+têm limite de 5 MB; vídeos MP4 e PDFs, 16 MB. Na Meta, o upload é resumível e o
+handle fica restrito ao servidor. Na Evolution, o upload temporário é validado
+pelo conteúdo, limitado à conexão e copiado para o armazenamento privado do
+modelo ao salvar; expirar o upload não invalida o modelo. A listagem nunca retorna
+os dados binários. A Evolution aceita até três respostas rápidas ou dois botões
+CTA (link/telefone), sem misturar respostas com CTA. Imagem pode acompanhar botões;
+vídeo e PDF são enviados sem botões. Templates sem botões usam texto ou mídia.
+Um resultado incerto no envio interativo não provoca um segundo envio em texto.
+
+A migration `20261110010000_evolution_local_templates` cria somente a tabela de
+modelos locais e sua relação com a empresa. Segue o fluxo normal de migrations
+no boot da API pelo CD; não exige alterar a stack Evolution nem o pipeline.
+
+No desenvolvimento, o Evolution pode ser acessado por túnel SSH local; neste
+ambiente `EVOLUTION_WEBHOOK_ENABLED=false` desativa callbacks para localhost,
+e a UI confirma o pareamento consultando o provedor. Em produção, a variável
+padrão é `true`. O QR expira visualmente, mas a consulta continua enquanto a tela
+estiver aberta, permitindo reconhecer um pareamento concluído no celular.

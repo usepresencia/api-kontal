@@ -1,5 +1,7 @@
 import { NotificationsModule } from '@/presentation/notifications/notifications.module.js';
 import { InvitationsModule } from '@/presentation/invitations/invitations.module.js';
+import { MessagingModule } from '@/infrastructure/messaging/messaging.module.js';
+import { WhatsAppModule } from '@/presentation/whatsapp/whatsapp.module.js';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
@@ -29,7 +31,9 @@ import { ReportsModule } from '@/presentation/reports/reports.module.js';
         TenantAccessModule,
         AuthModule,
         InvitationsModule,
+        WhatsAppModule,
         NotificationsModule,
+        MessagingModule,
         CompaniesModule,
         BillingModule,
         LedgerModule,

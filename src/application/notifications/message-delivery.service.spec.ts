@@ -1,0 +1,152 @@
+import type { ConfigService } from '@nestjs/config';
+import type { Env } from '@/config/env.schema.js';
+import type { IEmailTransport } from '@/domain/email/email-transport.interface.js';
+import type { IInvitationUnitOfWork } from '@/domain/invitations/invitation-unit-of-work.interface.js';
+import type {
+    IMessageDeliveryRepository,
+    MessageDelivery,
+} from '@/domain/notifications/message-delivery.repository.interface.js';
+import type { InvitationDeliveryService } from '@/application/invitations/invitation-delivery.service.js';
+import type { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
+import { MessageDeliveryService } from './message-delivery.service.js';
+const repository = { claim: vi.fn(), preference: vi.fn(), finish: vi.fn() };
+const mail = { assertReady: vi.fn(), send: vi.fn() },
+    whatsapp = { send: vi.fn() },
+    invitations = { send: vi.fn() };
+const tx = { sendCounts: vi.fn(), recordSend: vi.fn() };
+const work = { transaction: vi.fn() };
+const service = new MessageDeliveryService(
+    repository as IMessageDeliveryRepository,
+    mail as IEmailTransport,
+    whatsapp as unknown as WhatsAppSenderService,
+    invitations as unknown as InvitationDeliveryService,
+    work as IInvitationUnitOfWork,
+    { get: () => 'https://app.kontal.test' } as unknown as ConfigService<Env, true>,
+);
+let row: MessageDelivery;
+beforeEach(() => {
+    vi.resetAllMocks();
+    row = {
+        id: 'delivery',
+        userId: 'user',
+        companyId: 'company',
+        type: 'INFO',
+        channel: 'WHATSAPP',
+        title: 'Lançamento',
+        description: 'Descrição',
+        attempts: 1,
+        invitationId: null,
+        invitationSentAt: null,
+        company: { isActive: true },
+        user: {
+            email: 'user@example.test',
+            phone: '11999999999',
+            platformAccess: null,
+            memberships: [{ companyId: 'company' }],
+        },
+        invitation: null,
+    };
+    repository.claim.mockImplementation(async () => row);
+    repository.preference.mockResolvedValue({ inApp: true, email: true, whatsapp: true });
+    tx.sendCounts.mockResolvedValue({ company: 0, actor: 0 });
+    work.transaction.mockImplementation(run => run(tx));
+});
+function invitation() {
+    const sent = new Date();
+    row.invitationId = 'invite';
+    row.invitationSentAt = sent;
+    row.invitation = {
+        id: 'invite',
+        companyId: 'company',
+        email: 'user@example.test',
+        name: 'Pessoa',
+        role: 'OPERATIONAL',
+        status: 'PENDING',
+        deliveryStatus: 'PENDING',
+        expiresAt: new Date(Date.now() + 86400000),
+        lastSentAt: sent,
+        invitedById: 'owner',
+        acceptedAt: null,
+        company: { name: 'Empresa' },
+        invitedBy: { platformAccess: null, memberships: [{ companyId: 'company' }] },
+    };
+}
+it('não reprocessa uma entrega já consumida', async () => {
+    repository.claim.mockResolvedValue(null);
+    await service.deliver(row.id);
+    expect(whatsapp.send).not.toHaveBeenCalled();
+    expect(repository.finish).not.toHaveBeenCalled();
+});
+it('entrega somente depois de consultar a preferência atual', async () => {
+    await service.deliver(row.id);
+    expect(repository.preference).toHaveBeenCalledWith('user', 'INFO');
+    expect(whatsapp.send).toHaveBeenCalledWith(
+        'company',
+        '11999999999',
+        'notification',
+        expect.stringContaining('https://app.kontal.test/meu-perfil?secao=notificacoes'),
+        expect.any(Array),
+    );
+    expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
+});
+it.each(['opt-out', 'membership-removed', 'company-inactive'])(
+    'cancela sem enviar: %s',
+    async reason => {
+        if (reason === 'opt-out') repository.preference.mockResolvedValue({ whatsapp: false });
+        if (reason === 'membership-removed') row.user!.memberships = [];
+        if (reason === 'company-inactive') row.company.isActive = false;
+        await service.deliver(row.id);
+        expect(repository.finish).toHaveBeenCalledWith(row, 'CANCELLED');
+        expect(whatsapp.send).not.toHaveBeenCalled();
+    },
+);
+it('reutiliza o transporte de e-mail para eventos automáticos', async () => {
+    row.channel = 'EMAIL';
+    await service.deliver(row.id);
+    expect(mail.send).toHaveBeenCalledWith(
+        expect.objectContaining({ to: 'user@example.test', category: 'notification' }),
+    );
+    expect(whatsapp.send).not.toHaveBeenCalled();
+});
+it.each([1, 3])(
+    'registra falha segura na tentativa %s sem vazar dados no Redis',
+    async attempts => {
+        row.attempts = attempts;
+        whatsapp.send.mockRejectedValue(new Error('token-secreto-provider'));
+        await expect(service.deliver(row.id)).rejects.toThrow(
+            'Falha temporária no envio da mensagem.',
+        );
+        expect(repository.finish).toHaveBeenCalledWith(row, attempts === 3 ? 'FAILED' : 'RETRYING');
+    },
+);
+it.each(['revoked', 'expired', 'superseded', 'owner-removed'])(
+    'descarta convite inválido antes do envio: %s',
+    async reason => {
+        invitation();
+        const invite = row.invitation!;
+        if (reason === 'revoked') invite.status = 'REVOKED';
+        if (reason === 'expired') invite.expiresAt = new Date(0);
+        if (reason === 'superseded') invite.lastSentAt = new Date(0);
+        if (reason === 'owner-removed') invite.invitedBy.memberships = [];
+        await service.deliver(row.id);
+        expect(invitations.send).not.toHaveBeenCalled();
+        expect(repository.finish).toHaveBeenCalledWith(row, 'CANCELLED');
+    },
+);
+it('cada repetição do convite reserva uma tentativa dentro do mesmo limite de envio', async () => {
+    invitation();
+    row.attempts = 2;
+    await service.deliver(row.id);
+    expect(tx.recordSend).toHaveBeenCalledWith('invite', 'company', 'owner', expect.any(Date), {
+        queueDelivery: false,
+    });
+    expect(invitations.send).toHaveBeenCalledOnce();
+});
+it('limite atingido impede a repetição sem reenfileirar um novo convite', async () => {
+    invitation();
+    row.attempts = 2;
+    tx.sendCounts.mockResolvedValue({ company: 20, actor: 0 });
+    await expect(service.deliver(row.id)).rejects.toThrow();
+    expect(invitations.send).not.toHaveBeenCalled();
+    expect(tx.recordSend).not.toHaveBeenCalled();
+});

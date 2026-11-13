@@ -21,6 +21,7 @@ export interface InvitationTransaction {
         companyId: string,
         actorId: string,
         createdAt: Date,
+        options?: { queueDelivery: boolean },
     ): Promise<void>;
 }
 export interface IInvitationUnitOfWork {

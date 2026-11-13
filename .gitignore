@@ -7,6 +7,10 @@ tsconfig.build.tsbuildinfo
 
 # Docs (gerado localmente, não versionado)
 /docs
+/specs
+
+# Scripts pontuais (provisionamento e cargas), mantidos só no ambiente local
+/src/scripts
 
 # Logs
 logs

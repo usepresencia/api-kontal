@@ -1,3 +1,4 @@
+import { enqueueNotification } from './notification-enqueue.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { DomainError } from '@/domain/errors/domain-error.js';
@@ -53,6 +54,8 @@ function transactionAdapter(tx: Prisma.TransactionClient): InvitationTransaction
         save: invitation => {
             const { id, companyId, email } = invitation;
             const data = {
+                deliveryChannels: invitation.deliveryChannels ?? ['EMAIL'],
+                phone: invitation.phone ?? null,
                 name: invitation.name,
                 role: invitation.role,
                 invitedById: invitation.invitedById,
@@ -70,7 +73,7 @@ function transactionAdapter(tx: Prisma.TransactionClient): InvitationTransaction
             });
         },
         notify: async input => {
-            await tx.notification.create({ data: input });
+            await enqueueNotification(tx, input);
         },
         sendCounts: async (companyId, actorId, since) => {
             const [company, actor] = await Promise.all([
@@ -79,9 +82,30 @@ function transactionAdapter(tx: Prisma.TransactionClient): InvitationTransaction
             ]);
             return { company, actor };
         },
-        recordSend: async (invitationId, companyId, actorId, createdAt) => {
-            await tx.invitationSendAttempt.create({
+        recordSend: async (invitationId, companyId, actorId, createdAt, options) => {
+            const attempt = await tx.invitationSendAttempt.create({
                 data: { invitationId, companyId, actorId, createdAt },
+            });
+            if (options?.queueDelivery === false) return;
+            const invitation = await tx.companyInvitation.findUniqueOrThrow({
+                where: { id: invitationId },
+            });
+            const recipient = await tx.user.findFirst({
+                where: { email: { equals: invitation.email, mode: 'insensitive' } },
+                select: { id: true },
+            });
+            await tx.notificationDelivery.createMany({
+                data: invitation.deliveryChannels.map(channel => ({
+                    eventId: attempt.id,
+                    companyId,
+                    userId: recipient?.id ?? null,
+                    type: 'INVITATION_RECEIVED' as const,
+                    title: 'Convite Kontal',
+                    description: 'Convite para acessar uma empresa.',
+                    channel,
+                    invitationId,
+                    invitationSentAt: createdAt,
+                })),
             });
         },
     };

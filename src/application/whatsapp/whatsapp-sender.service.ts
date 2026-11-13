@@ -1,0 +1,115 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '@/config/env.schema.js';
+import { DomainError } from '@/domain/errors/domain-error.js';
+import { ErrorCode } from '@/domain/errors/error-codes.js';
+import {
+    CREDENTIAL_CIPHER,
+    type ICredentialCipher,
+} from '@/domain/whatsapp/credential-cipher.port.js';
+import { notConfigured, unavailable } from '@/domain/whatsapp/whatsapp-errors.js';
+import {
+    EVOLUTION_CLIENT,
+    META_CLIENT,
+    WHATSAPP_REPOSITORY,
+    normalizeWhatsAppPhone,
+    isCustomerServiceWindowOpen,
+    type IEvolutionClient,
+    type IMetaClient,
+    type IWhatsAppRepository,
+    type WhatsAppConnection,
+} from '@/domain/whatsapp/whatsapp.ports.js';
+import { WhatsAppTemplateDeliveryService } from './whatsapp-template-delivery.service.js';
+
+/** Valida e executa o envio de convites e notificações pela conexão de WhatsApp da empresa. */
+@Injectable()
+export class WhatsAppSenderService {
+    constructor(
+        @Inject(WHATSAPP_REPOSITORY) private readonly repo: IWhatsAppRepository,
+        @Inject(EVOLUTION_CLIENT) private readonly evolution: IEvolutionClient,
+        @Inject(META_CLIENT) private readonly meta: IMetaClient,
+        @Inject(CREDENTIAL_CIPHER) private readonly cipher: ICredentialCipher,
+        private readonly config: ConfigService<Env, true>,
+        private readonly templates: WhatsAppTemplateDeliveryService,
+    ) {}
+    private async windowOpen(row: WhatsAppConnection, phone: string | null): Promise<boolean> {
+        return (
+            !!phone &&
+            isCustomerServiceWindowOpen(await this.repo.lastInboundAt(row.companyId, row.id, phone))
+        );
+    }
+    private async selectedTemplate(companyId: string, kind: 'invitation' | 'notification') {
+        const selected = await this.templates.deliveryTemplate(companyId, kind);
+        if (selected) return selected;
+        const name = this.config.get(
+            kind === 'invitation'
+                ? 'WHATSAPP_INVITATION_TEMPLATE_NAME'
+                : 'WHATSAPP_NOTIFICATION_TEMPLATE_NAME',
+            { infer: true },
+        );
+        return name
+            ? { name, language: this.config.get('WHATSAPP_TEMPLATE_LANGUAGE', { infer: true }) }
+            : null;
+    }
+    async assertCanSend(
+        companyId: string,
+        kind: 'invitation' | 'notification',
+        phone?: string | null,
+    ) {
+        const row = await this.repo.find(companyId);
+        if (!row || row.status !== 'CONNECTED' || !row.canSend) throw unavailable();
+        if (
+            row.provider === 'META' &&
+            !(phone && (await this.windowOpen(row, normalizeWhatsAppPhone(phone)))) &&
+            !(await this.selectedTemplate(companyId, kind))
+        )
+            throw notConfigured();
+        return row;
+    }
+    async send(
+        companyId: string,
+        phone: string,
+        kind: 'invitation' | 'notification',
+        text: string,
+        parameters: string[],
+    ) {
+        const recipient = normalizeWhatsAppPhone(phone);
+        if (!recipient)
+            throw new DomainError(
+                ErrorCode.WHATSAPP_UNAVAILABLE,
+                'O destinatário precisa de um telefone válido cadastrado.',
+            );
+        const row = await this.assertCanSend(companyId, kind, recipient);
+        if (row.provider === 'EVOLUTION') {
+            const template = await this.templates.deliveryEvolutionTemplate(
+                companyId,
+                kind,
+                parameters,
+            );
+            if (template) await this.evolution.sendTemplate(row.instanceName!, recipient, template);
+            else await this.evolution.send(row.instanceName!, recipient, text);
+        } else {
+            const token = this.cipher.decrypt(row.tokenCiphertext!, `${companyId}:${row.id}`);
+            if (await this.windowOpen(row, recipient)) {
+                const accepted = await this.meta.sendText(
+                    row.phoneNumberId!,
+                    token,
+                    recipient,
+                    text,
+                );
+                if (accepted) return;
+            }
+            const template = await this.selectedTemplate(companyId, kind);
+            if (!template) throw notConfigured();
+
+            await this.meta.send(
+                row.phoneNumberId!,
+                token,
+                recipient,
+                template.name,
+                template.language,
+                parameters,
+            );
+        }
+    }
+}
