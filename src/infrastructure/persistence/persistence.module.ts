@@ -1,3 +1,5 @@
+import { ASAAS_WEBHOOK_EVENT_REPOSITORY } from '@/domain/asaas/asaas-webhook-event.repository.interface.js';
+import { AsaasWebhookEventPrismaRepository } from '@/infrastructure/persistence/asaas-webhook-event.prisma.repository.js';
 import { TITLE_CHARGE_REPOSITORY } from '@/domain/asaas/title-charge.repository.interface.js';
 import { TitleChargePrismaRepository } from '@/infrastructure/persistence/title-charge.prisma.repository.js';
 import { ASAAS_INTEGRATION_REPOSITORY } from '@/domain/asaas/asaas-integration.repository.interface.js';
@@ -71,6 +73,7 @@ import { UserPrismaRepository } from '@/infrastructure/persistence/user.prisma.r
 @Global()
 @Module({
     providers: [
+        { provide: ASAAS_WEBHOOK_EVENT_REPOSITORY, useClass: AsaasWebhookEventPrismaRepository },
         { provide: TITLE_CHARGE_REPOSITORY, useClass: TitleChargePrismaRepository },
         { provide: ASAAS_INTEGRATION_REPOSITORY, useClass: AsaasIntegrationPrismaRepository },
         { provide: MESSAGE_DELIVERY_REPOSITORY, useClass: MessageDeliveryPrismaRepository },
@@ -109,6 +112,7 @@ import { UserPrismaRepository } from '@/infrastructure/persistence/user.prisma.r
         { provide: PERIOD_CLOSING_READ_REPOSITORY, useClass: PeriodClosingReadPrismaRepository },
     ],
     exports: [
+        ASAAS_WEBHOOK_EVENT_REPOSITORY,
         TITLE_CHARGE_REPOSITORY,
         ASAAS_INTEGRATION_REPOSITORY,
         MESSAGE_DELIVERY_REPOSITORY,

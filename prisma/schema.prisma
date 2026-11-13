@@ -653,6 +653,7 @@ model AsaasWebhookEvent {
   asaasPaymentId String
   receivedAt     DateTime         @default(now())
   processedAt    DateTime?
+  attempts       Int              @default(0)
   integration    AsaasIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
 
   @@unique([integrationId, eventId])
