@@ -46,6 +46,7 @@ beforeEach(() => {
         invitationSentAt: null,
         company: { isActive: true },
         user: {
+            name: 'Maria da Silva',
             email: 'user@example.test',
             phone: '11999999999',
             platformAccess: null,
@@ -222,6 +223,27 @@ describe('lembretes de vencimento', () => {
         expect(whatsapp.send).not.toHaveBeenCalled();
         expect(mail.send).not.toHaveBeenCalled();
         expect(repository.finish).toHaveBeenCalledWith(row, 'CANCELLED');
+    });
+    it('usa o template da regra com o primeiro nome do dono, a descrição, o valor e a data', async () => {
+        reminder({
+            rule: { isActive: true, templateId: 'template-1' },
+            amount: 1500,
+            titleRecord: {
+                status: 'OPEN',
+                description: 'Aluguel',
+                amount: 1500,
+                expirationDate: new Date('2026-11-15T00:00:00.000Z'),
+            },
+        } as Partial<MessageDelivery>);
+        await service.deliver(row.id);
+        expect(whatsapp.sendTemplateById).toHaveBeenCalledWith(
+            'company',
+            '11999999999',
+            'template-1',
+            ['Maria', 'Aluguel', 'R$ 1.500,00', '15/11/2026'],
+        );
+        expect(whatsapp.send).not.toHaveBeenCalled();
+        expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
     });
     it('cancela quando o usuário desligou o canal', async () => {
         reminder();

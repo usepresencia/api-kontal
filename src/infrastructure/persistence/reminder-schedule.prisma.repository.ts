@@ -164,6 +164,7 @@ export class ReminderSchedulePrismaRepository implements IReminderScheduleReposi
                             description: input.description,
                             titleId: input.titleId,
                             ruleId: input.ruleId,
+                            templateId: input.templateId ?? null,
                             amount: input.amount,
                             expirationSnapshot: input.expirationSnapshot,
                         },

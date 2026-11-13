@@ -53,6 +53,7 @@ export interface ReminderEnqueueInput {
     eventId: string;
     titleId: string;
     ruleId?: string;
+    templateId?: string | null;
     amount?: number;
     expirationSnapshot: Date;
 }

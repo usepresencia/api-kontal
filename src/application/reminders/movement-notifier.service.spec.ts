@@ -88,6 +88,12 @@ describe('MovementNotifierService', () => {
         expect(owners[0].description).toContain('Aluguel');
     });
 
+    it('conta a pagar leva o template da regra até a entrega do dono', async () => {
+        const { service, owners } = setup({ rule: { templateId: 'template-9' } });
+        await service.titleCreated('c1', 't1');
+        expect(owners.map(o => o.templateId)).toEqual(['template-9', 'template-9']);
+    });
+
     it('conta a receber criada não avisa com a regra padrão, que vem desligada', async () => {
         const { service, owners, parties } = setup({
             rule: null,

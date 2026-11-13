@@ -82,7 +82,11 @@ export class MovementNotifierService {
             amount,
             expirationSnapshot: settlement?.paidAt ?? title.expirationDate,
         };
-        if (title.kind === 'PAYABLE') await this.toOwners(title, event, eventKey, base);
+        if (title.kind === 'PAYABLE')
+            await this.toOwners(title, event, eventKey, {
+                ...base,
+                templateId: rule?.templateId ?? null,
+            });
         else await this.toParty(title, event, eventKey, base, rule?.templateId ?? null);
     }
 

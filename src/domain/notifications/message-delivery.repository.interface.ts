@@ -32,7 +32,7 @@ export interface MessageDelivery {
     } | null;
     rule: { isActive: boolean; templateId: string | null } | null;
     company: { isActive: boolean };
-    user: (DeliveryIdentity & { email: string; phone: string | null }) | null;
+    user: (DeliveryIdentity & { name: string; email: string; phone: string | null }) | null;
     invitation: (InvitationRecord & { invitedBy: DeliveryIdentity }) | null;
 }
 export interface IMessageDeliveryRepository {

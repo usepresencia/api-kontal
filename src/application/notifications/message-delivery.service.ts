@@ -49,6 +49,8 @@ function reminderStillValid(row: MessageDelivery): boolean {
     );
 }
 
+const ownerTemplateId = (row: MessageDelivery) => row.templateId ?? row.rule?.templateId ?? null;
+
 @Injectable()
 export class MessageDeliveryService {
     constructor(
@@ -61,6 +63,20 @@ export class MessageDeliveryService {
         private readonly config: ConfigService<Env, true>,
         private readonly partyConsent: PartyConsentService,
     ) {}
+    /** Os quatro valores de um aviso de título: nome, descrição, valor e data. */
+    private templateParameters(row: MessageDelivery, recipientName: string): string[] {
+        const title = row.titleRecord!;
+        return [
+            recipientName,
+            title.description,
+            `R$ ${money.format(row.amount ?? title.amount)}`,
+            brDate(
+                isEventType(row.type) && row.expirationSnapshot
+                    ? row.expirationSnapshot
+                    : title.expirationDate,
+            ),
+        ];
+    }
     /** Envia o lembrete à contraparte: e-mail com link de descadastro ou WhatsApp por template. */
     private async sendToParty(row: MessageDelivery) {
         const party = row.party!;
@@ -84,17 +100,7 @@ export class MessageDeliveryService {
             });
             return;
         }
-        const title = row.titleRecord!;
-        const parameters = [
-            party.name,
-            title.description,
-            `R$ ${money.format(row.amount ?? title.amount)}`,
-            brDate(
-                isEventType(row.type) && row.expirationSnapshot
-                    ? row.expirationSnapshot
-                    : title.expirationDate,
-            ),
-        ];
+        const parameters = this.templateParameters(row, party.name);
         const templateId = row.templateId ?? row.rule?.templateId;
         if (templateId)
             await this.whatsapp.sendTemplateById(
@@ -179,6 +185,13 @@ export class MessageDeliveryService {
                                 action_url: link,
                             },
                         });
+                    } else if (row.user.phone && row.titleRecord && ownerTemplateId(row)) {
+                        await this.whatsapp.sendTemplateById(
+                            row.companyId,
+                            row.user.phone,
+                            ownerTemplateId(row)!,
+                            this.templateParameters(row, row.user.name.split(' ')[0]),
+                        );
                     } else {
                         if (!row.user.phone) throw new Error('Phone missing');
                         await this.whatsapp.send(
