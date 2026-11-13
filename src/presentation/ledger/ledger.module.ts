@@ -11,6 +11,7 @@ import { DeleteEntryService } from '@/application/ledger/entries/delete-entry.se
 import { GetEntryService } from '@/application/ledger/entries/get-entry.service.js';
 import { ListEntriesService } from '@/application/ledger/entries/list-entries.service.js';
 import { UpdateEntryService } from '@/application/ledger/entries/update-entry.service.js';
+import { RemindersModule } from '@/presentation/reminders/reminders.module.js';
 import { ConsentModule } from '@/presentation/consent/consent.module.js';
 import { CreatePartyService } from '@/application/parties/create-party.service.js';
 import { DeletePartyService } from '@/application/parties/delete-party.service.js';
@@ -43,7 +44,7 @@ import { TitleSeriesController } from '@/presentation/ledger/title-series.contro
 import { TitlesController } from '@/presentation/ledger/titles.controller.js';
 
 @Module({
-    imports: [ConsentModule],
+    imports: [ConsentModule, RemindersModule],
     controllers: [
         PresetsController,
         PartiesController,

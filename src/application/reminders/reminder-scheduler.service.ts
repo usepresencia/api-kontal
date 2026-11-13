@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { canReceive } from '@/domain/consent/party-consent.js';
-import { normalizeWhatsAppPhone } from '@/domain/whatsapp/whatsapp.ports.js';
+import { allowedChannels } from '@/domain/reminders/party-channels.js';
 import {
     civilDay,
     reminderEventId,
@@ -13,7 +12,6 @@ import type {
 } from '@/domain/reminders/reminder-rule.repository.interface.js';
 import {
     REMINDER_SCHEDULE_REPOSITORY,
-    type DueParty,
     type DueTitle,
     type IReminderScheduleRepository,
 } from '@/domain/reminders/reminder-schedule.repository.interface.js';
@@ -32,15 +30,6 @@ function headline(rule: ReminderTimingRule, kind: ReminderKind): string {
     if (rule.timing === 'ON_DUE') return `${subject} vence hoje`;
     if (rule.timing === 'BEFORE') return `${subject} vence em ${plural(rule.days)}`;
     return `${subject} venceu há ${plural(rule.days)}`;
-}
-
-/** Canais pelos quais a contraparte pode receber: contato válido e consentimento. */
-function allowedChannels(party: DueParty): ('EMAIL' | 'WHATSAPP')[] {
-    const channels: ('EMAIL' | 'WHATSAPP')[] = [];
-    if (party.email.trim() && canReceive('EMAIL', party.emailConsent)) channels.push('EMAIL');
-    if (normalizeWhatsAppPhone(party.phone) && canReceive('WHATSAPP', party.whatsappConsent))
-        channels.push('WHATSAPP');
-    return channels;
 }
 
 @Injectable()

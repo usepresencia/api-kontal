@@ -1,3 +1,4 @@
+import type { TemplatePurpose } from '@/domain/whatsapp/whatsapp-template.js';
 import type { ReminderTiming } from './reminder-rule.js';
 
 export interface CompatibleTemplate {
@@ -10,6 +11,12 @@ export interface CompatibleTemplate {
 export interface IReminderTemplateCompat {
     compatibleIds(companyId: string, timing: ReminderTiming): Promise<string[]>;
     compatibleTemplates(companyId: string, timing: ReminderTiming): Promise<CompatibleTemplate[]>;
+    /** Mesma consulta por finalidade, para os avisos de movimentação. */
+    compatibleIdsFor(companyId: string, purpose: TemplatePurpose): Promise<string[]>;
+    compatibleTemplatesFor(
+        companyId: string,
+        purpose: TemplatePurpose,
+    ): Promise<CompatibleTemplate[]>;
 }
 
 export const REMINDER_TEMPLATE_COMPAT = Symbol('IReminderTemplateCompat');

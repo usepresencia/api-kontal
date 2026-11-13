@@ -7,7 +7,11 @@ import {
     type CompatibleTemplate,
     type IReminderTemplateCompat,
 } from '@/domain/reminders/reminder-template-compat.port.js';
-import { compatibleTemplate, templateNamespace } from '@/domain/whatsapp/whatsapp-template.js';
+import {
+    compatibleTemplate,
+    templateNamespace,
+    type TemplatePurpose,
+} from '@/domain/whatsapp/whatsapp-template.js';
 import { WhatsAppTemplateCatalogService } from './whatsapp-template-catalog.service.js';
 
 /** Lista os templates da conexão que servem a um momento de lembrete. */
@@ -15,15 +19,27 @@ import { WhatsAppTemplateCatalogService } from './whatsapp-template-catalog.serv
 export class ReminderTemplateCatalogService implements IReminderTemplateCompat {
     constructor(private readonly catalogs: WhatsAppTemplateCatalogService) {}
 
-    async compatibleTemplates(
+    compatibleTemplates(companyId: string, timing: ReminderTiming): Promise<CompatibleTemplate[]> {
+        return this.compatibleTemplatesFor(companyId, reminderPurpose(timing));
+    }
+
+    async compatibleIds(companyId: string, timing: ReminderTiming): Promise<string[]> {
+        return (await this.compatibleTemplates(companyId, timing)).map(t => t.id);
+    }
+
+    async compatibleIdsFor(companyId: string, purpose: TemplatePurpose): Promise<string[]> {
+        return (await this.compatibleTemplatesFor(companyId, purpose)).map(t => t.id);
+    }
+
+    async compatibleTemplatesFor(
         companyId: string,
-        timing: ReminderTiming,
+        purpose: TemplatePurpose,
     ): Promise<CompatibleTemplate[]> {
         try {
             const { row, templates } = await this.catalogs.catalog(companyId);
             const prefix = templateNamespace(companyId);
             return templates
-                .filter(t => compatibleTemplate(t, reminderPurpose(timing), row.provider))
+                .filter(t => compatibleTemplate(t, purpose, row.provider))
                 .map(t => ({
                     id: t.id,
                     name: t.name.startsWith(prefix) ? t.name.slice(prefix.length) : t.name,
@@ -34,9 +50,5 @@ export class ReminderTemplateCatalogService implements IReminderTemplateCompat {
                 return [];
             throw error;
         }
-    }
-
-    async compatibleIds(companyId: string, timing: ReminderTiming): Promise<string[]> {
-        return (await this.compatibleTemplates(companyId, timing)).map(t => t.id);
     }
 }

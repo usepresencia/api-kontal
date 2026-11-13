@@ -75,10 +75,10 @@ function setup(options: {
 }
 
 describe('WhatsAppDefaultTemplatesService.provision', () => {
-    it('Meta: submete os três templates com nome e idioma padrão e ainda não vincula', async () => {
+    it('Meta: submete os cinco templates com nome e idioma padrão e ainda não vincula', async () => {
         const { service, templates, saved, bound } = setup({ provider: 'META' });
         await service.provision(COMPANY);
-        expect(templates.save).toHaveBeenCalledTimes(3);
+        expect(templates.save).toHaveBeenCalledTimes(DEFAULT_TEMPLATES.length);
         expect(saved.map(d => d.name)).toEqual(DEFAULT_TEMPLATES.map(t => t.draft.name));
         expect(saved.every(d => d.language === 'pt_BR')).toBe(true);
         expect(bound).toHaveLength(0);
@@ -88,7 +88,7 @@ describe('WhatsAppDefaultTemplatesService.provision', () => {
         const { service, templates } = setup({ provider: 'META' });
         await service.provision(COMPANY);
         await service.provision(COMPANY);
-        expect(templates.save).toHaveBeenCalledTimes(3);
+        expect(templates.save).toHaveBeenCalledTimes(DEFAULT_TEMPLATES.length);
     });
 
     it('não sobrescreve o template que a empresa já tem com o mesmo nome', async () => {
@@ -98,13 +98,13 @@ describe('WhatsAppDefaultTemplatesService.provision', () => {
             existing: [remote({ ...first, bodyText: 'Texto editado pelo dono' }, 'APPROVED', true)],
         });
         await service.provision(COMPANY);
-        expect(templates.save).toHaveBeenCalledTimes(2);
+        expect(templates.save).toHaveBeenCalledTimes(DEFAULT_TEMPLATES.length - 1);
     });
 
-    it('Evolution: cria locais e vincula as três finalidades', async () => {
+    it('Evolution: cria locais e vincula todas as finalidades', async () => {
         const { service, bound } = setup({ provider: 'EVOLUTION' });
         await service.provision(COMPANY);
-        expect(bound.map(b => b.purpose)).toEqual(['consent', 'reminder_due', 'reminder_overdue']);
+        expect(bound.map(b => b.purpose)).toEqual(DEFAULT_TEMPLATES.map(t => t.purpose));
     });
 
     it('Meta: vincula só o que já foi aprovado', async () => {
@@ -123,8 +123,10 @@ describe('WhatsAppDefaultTemplatesService.provision', () => {
             rejectName: 'kontal_consentimento',
         });
         await service.provision(COMPANY);
-        expect(templates.save).toHaveBeenCalledTimes(3);
-        expect(bound.map(b => b.purpose)).toEqual(['reminder_due', 'reminder_overdue']);
+        expect(templates.save).toHaveBeenCalledTimes(DEFAULT_TEMPLATES.length);
+        expect(bound.map(b => b.purpose)).toEqual(
+            DEFAULT_TEMPLATES.map(t => t.purpose).filter(purpose => purpose !== 'consent'),
+        );
     });
 
     it('semeia as respostas automáticas sem sobrescrever edições', async () => {

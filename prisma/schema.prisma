@@ -32,6 +32,15 @@ enum NotificationType {
   PAYABLE_OVERDUE
   RECEIVABLE_DUE
   RECEIVABLE_OVERDUE
+  PAYABLE_CREATED
+  PAYABLE_PAID
+  RECEIVABLE_CREATED
+  RECEIVABLE_RECEIVED
+}
+
+enum EventKind {
+  CREATED
+  SETTLED
 }
 
 enum ConsentStatus {
@@ -195,6 +204,7 @@ model Company {
   whatsappLocalTemplates    WhatsAppLocalTemplate[]
   notificationDeliveries    NotificationDelivery[]
   reminderRules             ReminderRule[]
+  eventRules                EventRule[]
   whatsappAutoReplies       WhatsAppAutoReply[]
   invitationSendAttempts    InvitationSendAttempt[]
   id                        String                     @id @default(uuid())
@@ -648,6 +658,8 @@ model NotificationDelivery {
   titleId            String?
   ruleId             String?
   expirationSnapshot DateTime?          @db.Date
+  templateId         String?
+  amount             Decimal?           @db.Decimal(12, 2)
   party              Party?             @relation(fields: [partyId], references: [id], onDelete: Cascade)
   titleRecord        Title?             @relation(fields: [titleId], references: [id], onDelete: Cascade)
   rule               ReminderRule?      @relation(fields: [ruleId], references: [id], onDelete: SetNull)
@@ -694,6 +706,21 @@ model PartyConsent {
   @@id([partyId, channel])
 }
 
+/// Aviso disparado por um evento (título criado, baixa), sem momento nem dias.
+model EventRule {
+  id         String       @id @default(uuid())
+  companyId  String
+  kind       ReminderKind
+  event      EventKind
+  isActive   Boolean      @default(true)
+  templateId String?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  company    Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, kind, event])
+}
+
 model ReminderRule {
   id         String                 @id @default(uuid())
   companyId  String
@@ -726,6 +753,8 @@ enum WhatsAppTemplatePurpose {
   consent
   reminder_due
   reminder_overdue
+  title_created
+  title_settled
 }
 
 enum WhatsAppAutoReplyKind {

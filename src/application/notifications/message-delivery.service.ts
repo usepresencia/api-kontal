@@ -15,10 +15,20 @@ import {
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { canReceive } from '@/domain/consent/party-consent.js';
+import { isEventType } from '@/domain/reminders/event-rule.js';
 import { PartyConsentService } from '@/application/consent/party-consent.service.js';
 import { InvitationDeliveryService } from '@/application/invitations/invitation-delivery.service.js';
 import { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
 
+const PARTY_PURPOSE: Record<
+    string,
+    'reminder_due' | 'reminder_overdue' | 'title_created' | 'title_settled'
+> = {
+    RECEIVABLE_DUE: 'reminder_due',
+    RECEIVABLE_OVERDUE: 'reminder_overdue',
+    RECEIVABLE_CREATED: 'title_created',
+    RECEIVABLE_RECEIVED: 'title_settled',
+};
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);
 const money = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 });
 const brDate = (date: Date) => {
@@ -29,6 +39,8 @@ const brDate = (date: Date) => {
 /** Um lembrete só vale se o título segue em aberto, com o mesmo vencimento, e a regra segue ativa. */
 function reminderStillValid(row: MessageDelivery): boolean {
     if (!row.titleId) return true;
+    // Aviso de movimentação (título criado ou baixa): vale enquanto o título existir, em qualquer status.
+    if (isEventType(row.type)) return row.titleRecord !== null;
     return (
         row.titleRecord?.status === 'OPEN' &&
         !!row.expirationSnapshot &&
@@ -76,21 +88,26 @@ export class MessageDeliveryService {
         const parameters = [
             party.name,
             title.description,
-            `R$ ${money.format(title.amount)}`,
-            brDate(title.expirationDate),
+            `R$ ${money.format(row.amount ?? title.amount)}`,
+            brDate(
+                isEventType(row.type) && row.expirationSnapshot
+                    ? row.expirationSnapshot
+                    : title.expirationDate,
+            ),
         ];
-        if (row.rule?.templateId)
+        const templateId = row.templateId ?? row.rule?.templateId;
+        if (templateId)
             await this.whatsapp.sendTemplateById(
                 row.companyId,
                 party.phone,
-                row.rule.templateId,
+                templateId,
                 parameters,
             );
         else
             await this.whatsapp.sendPurpose(
                 row.companyId,
                 party.phone,
-                row.type === 'RECEIVABLE_OVERDUE' ? 'reminder_overdue' : 'reminder_due',
+                PARTY_PURPOSE[row.type] ?? 'reminder_due',
                 parameters,
             );
     }

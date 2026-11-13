@@ -1,5 +1,11 @@
 export type TemplatePurpose =
-    'invitation' | 'notification' | 'consent' | 'reminder_due' | 'reminder_overdue';
+    | 'invitation'
+    | 'notification'
+    | 'consent'
+    | 'reminder_due'
+    | 'reminder_overdue'
+    | 'title_created'
+    | 'title_settled';
 
 /** Quantidade de variáveis do corpo que cada finalidade espera. */
 export const PURPOSE_VARIABLE_COUNT: Record<TemplatePurpose, number> = {
@@ -8,6 +14,8 @@ export const PURPOSE_VARIABLE_COUNT: Record<TemplatePurpose, number> = {
     consent: 3,
     reminder_due: 4,
     reminder_overdue: 4,
+    title_created: 4,
+    title_settled: 4,
 };
 export type TemplateCategory = 'UTILITY' | 'MARKETING' | 'AUTHENTICATION';
 export const VARIABLE_SOURCES = [

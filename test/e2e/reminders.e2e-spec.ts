@@ -127,7 +127,7 @@ describe('lembretes de conta a pagar ao dono', () => {
         await scheduler.run(new Date());
         await scheduler.run(new Date());
         const deliveries = await db().notificationDelivery.findMany({
-            where: { companyId: seed.company.id, titleId: title.id },
+            where: { companyId: seed.company.id, titleId: title.id, type: 'PAYABLE_DUE' },
         });
         expect(deliveries).toHaveLength(1);
         expect(deliveries[0]).toMatchObject({
@@ -159,7 +159,7 @@ describe('lembretes de conta a pagar ao dono', () => {
             data: { status: 'SETTLED', settledAmount: '500.00' },
         });
         const delivery = await db().notificationDelivery.findFirstOrThrow({
-            where: { titleId: title.id },
+            where: { titleId: title.id, type: 'PAYABLE_DUE' },
         });
         await resolve(MessageDeliveryService).deliver(delivery.id);
         expect(
@@ -179,7 +179,11 @@ describe('lembretes de conta a pagar ao dono', () => {
             expirationDate: dayOf({ timing: 'BEFORE', days: 10 }),
         });
         await resolve(ReminderSchedulerService).run(new Date());
-        expect(await db().notificationDelivery.count({ where: { titleId: title.id } })).toBe(0);
+        expect(
+            await db().notificationDelivery.count({
+                where: { titleId: title.id, type: { in: ['PAYABLE_DUE', 'PAYABLE_OVERDUE'] } },
+            }),
+        ).toBe(0);
     });
 });
 

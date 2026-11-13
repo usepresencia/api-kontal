@@ -58,6 +58,8 @@ beforeEach(() => {
         rule: null,
         partyId: null,
         party: null,
+        templateId: null,
+        amount: null,
     };
     repository.claim.mockImplementation(async () => row);
     repository.preference.mockResolvedValue({ inApp: true, email: true, whatsapp: true });
@@ -342,5 +344,130 @@ describe('lembrete com o template escolhido na regra', () => {
             ['Acme Comércio', 'Mensalidade de novembro', 'R$ 1.250,00', '15/11/2026'],
         );
         expect(whatsapp.sendPurpose).not.toHaveBeenCalled();
+    });
+});
+
+describe('avisos de movimentação', () => {
+    const paid = new Date('2026-11-13T00:00:00.000Z');
+    const settledTitle = {
+        status: 'SETTLED',
+        expirationDate: new Date('2026-11-20T00:00:00.000Z'),
+        description: 'Mensalidade de novembro',
+        amount: 1250,
+    };
+
+    it('o aviso de recebimento sai mesmo com o título já baixado, com o valor e a data do pagamento', async () => {
+        toParty({
+            channel: 'WHATSAPP',
+            type: 'RECEIVABLE_RECEIVED',
+            titleRecord: settledTitle,
+            rule: null,
+            expirationSnapshot: paid,
+            amount: 600,
+        });
+        repository.consent.mockResolvedValue('ACCEPTED');
+        await service.deliver(row.id);
+        expect(whatsapp.sendPurpose).toHaveBeenCalledWith(
+            'company',
+            '(11) 98888-7777',
+            'title_settled',
+            ['Acme Comércio', 'Mensalidade de novembro', 'R$ 600,00', '13/11/2026'],
+        );
+        expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
+    });
+
+    it('o aviso de criação usa a finalidade de criação', async () => {
+        toParty({
+            channel: 'WHATSAPP',
+            type: 'RECEIVABLE_CREATED',
+            rule: null,
+            expirationSnapshot: new Date('2026-11-20T00:00:00.000Z'),
+            amount: 1250,
+        });
+        repository.consent.mockResolvedValue('ACCEPTED');
+        await service.deliver(row.id);
+        expect(whatsapp.sendPurpose).toHaveBeenCalledWith(
+            'company',
+            expect.any(String),
+            'title_created',
+            expect.arrayContaining(['R$ 1.250,00', '20/11/2026']),
+        );
+    });
+
+    it('usa o template escolhido na regra de evento', async () => {
+        toParty({
+            channel: 'WHATSAPP',
+            type: 'RECEIVABLE_RECEIVED',
+            rule: null,
+            templateId: 'tpl-3',
+            expirationSnapshot: paid,
+            amount: 600,
+        });
+        repository.consent.mockResolvedValue('ACCEPTED');
+        await service.deliver(row.id);
+        expect(whatsapp.sendTemplateById).toHaveBeenCalledWith(
+            'company',
+            expect.any(String),
+            'tpl-3',
+            expect.any(Array),
+        );
+        expect(whatsapp.sendPurpose).not.toHaveBeenCalled();
+    });
+
+    it('e-mail do aviso de recebimento mantém o link de descadastro', async () => {
+        toParty({
+            channel: 'EMAIL',
+            type: 'RECEIVABLE_RECEIVED',
+            titleRecord: settledTitle,
+            rule: null,
+            expirationSnapshot: paid,
+        });
+        await service.deliver(row.id);
+        expect(mail.send).toHaveBeenCalledWith(
+            expect.objectContaining({
+                headers: expect.objectContaining({ 'List-Unsubscribe-Post': expect.any(String) }),
+            }),
+        );
+    });
+
+    it('cliente que se descadastrou depois não recebe o aviso', async () => {
+        toParty({
+            channel: 'EMAIL',
+            type: 'RECEIVABLE_RECEIVED',
+            rule: null,
+            expirationSnapshot: paid,
+        });
+        repository.consent.mockResolvedValue('OPTED_OUT');
+        await service.deliver(row.id);
+        expect(mail.send).not.toHaveBeenCalled();
+        expect(repository.finish).toHaveBeenCalledWith(row, 'CANCELLED');
+    });
+
+    it('o pagamento realizado chega ao dono mesmo com o título baixado', async () => {
+        row.userId = 'user';
+        Object.assign(row, {
+            type: 'PAYABLE_PAID',
+            titleId: 'title-1',
+            titleRecord: settledTitle,
+            expirationSnapshot: paid,
+            rule: null,
+        });
+        await service.deliver(row.id);
+        expect(whatsapp.send).toHaveBeenCalledTimes(1);
+        expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
+    });
+
+    it('o aviso de um título removido não sai', async () => {
+        row.userId = 'user';
+        Object.assign(row, {
+            type: 'PAYABLE_CREATED',
+            titleId: 'title-1',
+            titleRecord: null,
+            expirationSnapshot: paid,
+            rule: null,
+        });
+        await service.deliver(row.id);
+        expect(whatsapp.send).not.toHaveBeenCalled();
+        expect(repository.finish).toHaveBeenCalledWith(row, 'CANCELLED');
     });
 });

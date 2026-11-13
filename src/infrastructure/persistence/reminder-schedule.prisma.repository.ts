@@ -5,6 +5,7 @@ import type {
 } from '@/domain/reminders/reminder-rule.repository.interface.js';
 import type {
     DueTitle,
+    EventTitle,
     IReminderScheduleRepository,
     PartyReminderEnqueueInput,
     ReminderEnqueueInput,
@@ -81,6 +82,45 @@ export class ReminderSchedulePrismaRepository implements IReminderScheduleReposi
         }));
     }
 
+    async titleForEvent(companyId: string, titleId: string): Promise<EventTitle | null> {
+        const row = await this.db.title.findFirst({
+            where: { id: titleId, companyId },
+            select: {
+                id: true,
+                companyId: true,
+                type: true,
+                description: true,
+                amount: true,
+                expirationDate: true,
+                partyId: true,
+                party: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true,
+                        phone: true,
+                        consents: { select: { channel: true, status: true } },
+                    },
+                },
+            },
+        });
+        if (!row) return null;
+        const { party, type, ...rest } = row;
+        return {
+            ...rest,
+            kind: type === 'EXPENSE' ? 'PAYABLE' : 'RECEIVABLE',
+            amount: Number(rest.amount),
+            party: {
+                id: party.id,
+                name: party.name,
+                email: party.email,
+                phone: party.phone,
+                emailConsent: party.consents.find(c => c.channel === 'EMAIL')?.status ?? null,
+                whatsappConsent: party.consents.find(c => c.channel === 'WHATSAPP')?.status ?? null,
+            },
+        };
+    }
+
     async ownerIds(companyId: string): Promise<string[]> {
         const rows = await this.db.membership.findMany({
             where: { companyId, role: 'OWNER', isActive: true },
@@ -124,6 +164,7 @@ export class ReminderSchedulePrismaRepository implements IReminderScheduleReposi
                             description: input.description,
                             titleId: input.titleId,
                             ruleId: input.ruleId,
+                            amount: input.amount,
                             expirationSnapshot: input.expirationSnapshot,
                         },
                     ],
@@ -149,6 +190,8 @@ export class ReminderSchedulePrismaRepository implements IReminderScheduleReposi
                     description: input.description,
                     titleId: input.titleId,
                     ruleId: input.ruleId,
+                    templateId: input.templateId ?? null,
+                    amount: input.amount,
                     expirationSnapshot: input.expirationSnapshot,
                     status: input.noChannel ? 'NO_CHANNEL' : 'PENDING',
                 },

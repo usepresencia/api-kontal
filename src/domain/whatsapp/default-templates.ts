@@ -63,6 +63,42 @@ export const DEFAULT_TEMPLATES: DefaultTemplate[] = [
             ],
         },
     },
+    {
+        purpose: 'title_created',
+        draft: {
+            name: 'kontal_titulo_criado',
+            language: LANGUAGE,
+            category: 'UTILITY',
+            bodyText:
+                'Olá, {{1}}! Registramos o título {{2}} no valor de {{3}}, com vencimento em {{4}}.',
+            bodyExamples: ['Maria', 'Mensalidade de novembro', 'R$ 1.250,00', '15/11/2026'],
+            buttons: [],
+            variables: [
+                { source: 'RECIPIENT_NAME' },
+                { source: 'TITLE_DESCRIPTION' },
+                { source: 'TITLE_AMOUNT' },
+                { source: 'TITLE_DUE_DATE' },
+            ],
+        },
+    },
+    {
+        purpose: 'title_settled',
+        draft: {
+            name: 'kontal_pagamento_confirmado',
+            language: LANGUAGE,
+            category: 'UTILITY',
+            bodyText:
+                'Olá, {{1}}! Confirmamos o pagamento do título {{2}} no valor de {{3}} em {{4}}.',
+            bodyExamples: ['Maria', 'Mensalidade de outubro', 'R$ 1.250,00', '12/11/2026'],
+            buttons: [],
+            variables: [
+                { source: 'RECIPIENT_NAME' },
+                { source: 'TITLE_DESCRIPTION' },
+                { source: 'TITLE_AMOUNT' },
+                { source: 'TITLE_DUE_DATE' },
+            ],
+        },
+    },
 ];
 
 export type AutoReplyKind = 'ACCEPTED' | 'REFUSED';

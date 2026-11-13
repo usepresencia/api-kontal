@@ -50,6 +50,7 @@ function fake(options: {
             sent.push(input);
             return 1;
         },
+        titleForEvent: async () => null,
         enqueueForParty: async input => {
             const key = `${input.eventId}|${input.channel}`;
             if (seen.has(key)) return 0;

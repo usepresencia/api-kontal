@@ -7,6 +7,10 @@ export const NotificationType = {
     PAYABLE_OVERDUE: 'PAYABLE_OVERDUE',
     RECEIVABLE_DUE: 'RECEIVABLE_DUE',
     RECEIVABLE_OVERDUE: 'RECEIVABLE_OVERDUE',
+    PAYABLE_CREATED: 'PAYABLE_CREATED',
+    PAYABLE_PAID: 'PAYABLE_PAID',
+    RECEIVABLE_CREATED: 'RECEIVABLE_CREATED',
+    RECEIVABLE_RECEIVED: 'RECEIVABLE_RECEIVED',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
 export interface UserNotification {

@@ -21,6 +21,8 @@ export interface MessageDelivery {
     titleId: string | null;
     expirationSnapshot: Date | null;
     partyId: string | null;
+    templateId: string | null;
+    amount: number | null;
     party: { name: string; email: string; phone: string } | null;
     titleRecord: {
         status: string;

@@ -69,6 +69,7 @@ export class MessageDeliveryPrismaRepository implements IMessageDeliveryReposito
         });
         return {
             ...row,
+            amount: row.amount === null ? null : Number(row.amount),
             titleRecord: row.titleRecord
                 ? { ...row.titleRecord, amount: Number(row.titleRecord.amount) }
                 : null,

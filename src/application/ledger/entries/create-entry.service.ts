@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { MovementNotifierService } from '@/application/reminders/movement-notifier.service.js';
 import { randomUUID } from 'node:crypto';
 import { chargeAccounts } from '@/application/ledger/charge-accounts.js';
 import { settlementJournal } from '@/application/ledger/journal-builder.js';
@@ -39,6 +40,7 @@ export class CreateEntryService {
         @Inject(LEDGER_UNIT_OF_WORK) private readonly uow: ILedgerUnitOfWork,
         @Inject(CLOCK) private readonly clock: IClock,
         @Inject(ENTRY_READ_REPOSITORY) private readonly entries: IEntryReadRepository,
+        @Optional() private readonly movements?: MovementNotifierService,
     ) {}
 
     /**
@@ -48,7 +50,7 @@ export class CreateEntryService {
      *   ENTRY_ACCOUNT_INVALID, ENTRY_DATE_INVALID, ENTRY_AMOUNT_INVALID, SETTLEMENT_NOT_POSTABLE
      */
     async execute(companyId: string, titleId: string, input: CreateEntryInput): Promise<EntryView> {
-        const entryId = await this.uow.run(async tx => {
+        const paid = await this.uow.run(async tx => {
             const title = await requireLockedTitle(tx, companyId, titleId);
             const preset = await tx.presets.find(companyId, title.presetId);
             if (!preset) throw new DomainError(ErrorCode.PRESET_NOT_FOUND, 'Preset não encontrado');
@@ -89,8 +91,14 @@ export class CreateEntryService {
             await tx.entries.insert(entry);
             await tx.titles.save(updated);
             await tx.journal.writeAll([journal]);
-            return entry.id;
+            return { entryId: entry.id, amount: entry.totalAmount, paidAt: entry.paidAt };
         });
-        return requireEntryView(this.entries, companyId, entryId);
+        const view = await requireEntryView(this.entries, companyId, paid.entryId);
+        await this.movements?.titleSettled(companyId, titleId, {
+            entryId: paid.entryId,
+            amount: paid.amount / 100,
+            paidAt: paid.paidAt,
+        });
+        return view;
     }
 }

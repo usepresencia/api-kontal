@@ -53,6 +53,8 @@ function compat(ids: Record<string, string[]> = {}) {
     return {
         compatibleIds: vi.fn(async (_company: string, timing: string) => ids[timing] ?? []),
         compatibleTemplates: vi.fn(async () => []),
+        compatibleIdsFor: vi.fn(async () => []),
+        compatibleTemplatesFor: vi.fn(async () => []),
     };
 }
 

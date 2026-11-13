@@ -21,6 +21,8 @@ export const USER_PREFERENCE_TYPES = [
     'INVITATION_ACCEPTED',
     'PAYABLE_DUE',
     'PAYABLE_OVERDUE',
+    'PAYABLE_CREATED',
+    'PAYABLE_PAID',
 ] as const satisfies readonly NotificationType[];
 export interface NotificationRecipient {
     id: string;
