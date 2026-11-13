@@ -162,6 +162,46 @@ describe('correção das pendências do Asaas', () => {
         });
     });
 
+    it('o dono dispensa a pendência, e ela deixa de aparecer', async () => {
+        const { pendingId } = await pendingPayment();
+        const headers = await asAdmin();
+        await api()
+            .post(`/api/v1/company/integrations/asaas/pending/${pendingId}/dismiss`)
+            .set(headers)
+            .expect(204);
+        expect(
+            await db().pendingSettlement.findUniqueOrThrow({ where: { id: pendingId } }),
+        ).toMatchObject({ status: 'RESOLVED', resolvedById: expect.any(String) });
+        const list = await api()
+            .get('/api/v1/company/integrations/asaas/pending')
+            .set(headers)
+            .expect(200);
+        expect(list.body).toEqual([]);
+        await api()
+            .post(`/api/v1/company/integrations/asaas/pending/${pendingId}/dismiss`)
+            .set(headers)
+            .expect(404);
+    });
+
+    it('tentar de novo baixa o pagamento quando o que travava já foi resolvido', async () => {
+        const { titleId, pendingId } = await pendingPayment();
+        await db().presetAccount.create({
+            data: {
+                presetId: seed.preset.id,
+                role: 'interestIncome',
+                accountId: seed.accounts.interestIncome,
+            },
+        });
+        const result = await api()
+            .post(`/api/v1/company/integrations/asaas/pending/${pendingId}/retry`)
+            .set(await asAdmin())
+            .expect(200);
+        expect(result.body).toEqual({ settled: 1, stillPending: 0 });
+        expect((await db().title.findUniqueOrThrow({ where: { id: titleId } })).status).toBe(
+            'SETTLED',
+        );
+    });
+
     it('só o proprietário acessa as pendências', async () => {
         await pendingPayment();
         await api()

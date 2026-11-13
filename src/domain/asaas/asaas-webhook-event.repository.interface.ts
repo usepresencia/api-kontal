@@ -7,6 +7,7 @@ export interface AsaasWebhookEventRecord {
     type: string;
     asaasPaymentId: string;
     attempts: number;
+    lastAttemptAt: Date | null;
     processedAt: Date | null;
 }
 
@@ -17,8 +18,8 @@ export interface IAsaasWebhookEventRepository {
         event: { eventId: string; type: string; asaasPaymentId: string },
     ): Promise<AsaasWebhookEventRecord | null>;
     findById(id: string): Promise<AsaasWebhookEventRecord | null>;
-    /** Eventos ainda não processados e com tentativas sobrando, do mais antigo ao mais novo. */
-    pending(maxAttempts: number, limit: number): Promise<AsaasWebhookEventRecord[]>;
+    /** Eventos não processados que já podem ser tentados de novo, do mais antigo ao mais novo. */
+    pending(now: Date, limit: number): Promise<AsaasWebhookEventRecord[]>;
     startAttempt(id: string): Promise<void>;
     markProcessed(id: string): Promise<void>;
 }

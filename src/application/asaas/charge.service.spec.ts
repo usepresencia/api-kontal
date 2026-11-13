@@ -7,6 +7,8 @@ import type {
 } from '@/domain/asaas/title-charge.repository.interface.js';
 import type { AsaasIntegrationRecord } from '@/domain/asaas/asaas-integration.repository.interface.js';
 import type { IClock } from '@/domain/clock.js';
+import type { IBillingAccountRepository } from '@/domain/repositories/billing-account.repository.interface.js';
+import type { IPresetRepository } from '@/domain/repositories/preset.repository.interface.js';
 import type { IPartyRepository } from '@/domain/repositories/party.repository.interface.js';
 import type { ITitleReadRepository } from '@/domain/repositories/title-read.repository.interface.js';
 import { AsaasSimulatedGateway } from '@/infrastructure/asaas/asaas-simulated.gateway.js';
@@ -31,6 +33,7 @@ const integration = (overrides: Partial<AsaasIntegrationRecord> = {}): AsaasInte
     chargeByDefault: true,
     cashAccountId: 'cash',
     status: 'CONNECTED',
+    connectedAt: new Date('2026-11-01T00:00:00.000Z'),
     ...overrides,
 });
 
@@ -55,6 +58,8 @@ function setup(
     options: {
         title?: Record<string, unknown> | null;
         integration?: AsaasIntegrationRecord | null;
+        /** Plano de contas do histórico padrão do título e da conta do Asaas. */
+        plans?: { preset: string; cash: string };
     } = {},
 ) {
     const rows = new Map<string, TitleChargeRecord>();
@@ -75,6 +80,7 @@ function setup(
                 lastError: null,
                 settledEntryId: null,
                 paidMethod: null,
+                updatedAt: new Date('2026-01-01T00:00:00.000Z'),
             };
             rows.set(input.titleId, row);
             return row;
@@ -106,6 +112,13 @@ function setup(
             },
         })),
     } as unknown as IPartyRepository;
+    const plans = options.plans ?? { preset: 'plan-1', cash: 'plan-1' };
+    const presets = {
+        findById: vi.fn(async () => ({ preset: { billingPlanId: plans.preset } })),
+    } as unknown as IPresetRepository;
+    const accounts = {
+        findRefsByIds: vi.fn(async () => [{ id: 'cash', billingPlanId: plans.cash }]),
+    } as unknown as IBillingAccountRepository;
     const clock = { today: () => today, now: () => today } as unknown as IClock;
     const config = {
         get: (key: string) => (key === 'KONTAL_WEB_URL' ? 'https://app.kontal.test' : undefined),
@@ -118,6 +131,8 @@ function setup(
         parties,
         clock,
         config,
+        presets,
+        accounts,
     );
     return { service, rows, gateway, repository };
 }
@@ -167,6 +182,24 @@ describe('ChargeService.create', () => {
         const createCustomer = vi.spyOn(gateway, 'createCustomer');
         await service.create(COMPANY, TITLE);
         expect(createCustomer).not.toHaveBeenCalled();
+    });
+
+    it('só reaproveita cliente do Asaas criado depois da última conexão', async () => {
+        const { service, repository } = setup();
+        await service.create(COMPANY, TITLE);
+        expect(repository.customerIdForParty).toHaveBeenCalledWith(
+            'integration-1',
+            'party-1',
+            new Date('2026-11-01T00:00:00.000Z'),
+        );
+    });
+
+    it('recusa quando a conta do Asaas é de outro plano de contas que o histórico padrão', async () => {
+        const { service, rows } = setup({ plans: { preset: 'plan-1', cash: 'plan-2' } });
+        await expect(service.create(COMPANY, TITLE)).rejects.toMatchObject({
+            code: 'CHARGE_NOT_POSSIBLE',
+        });
+        expect(rows.size).toBe(0);
     });
 
     it('é idempotente: uma cobrança ativa não é criada de novo', async () => {
@@ -249,6 +282,43 @@ describe('ChargeService.cancel, reissue e syncTitle', () => {
         });
         expect(rows.get(TITLE)!.lastError).toMatch(/Asaas/);
         expect(rows.get(TITLE)!.status).toBe('PENDING');
+    });
+
+    it('não reemite cobrança cancelada: ela continua cancelada', async () => {
+        const { service, rows, gateway } = setup();
+        await service.create(COMPANY, TITLE);
+        rows.set(TITLE, { ...rows.get(TITLE)!, status: 'CANCELLED' });
+        const createPayment = vi.spyOn(gateway, 'createPayment');
+        const cancel = vi.spyOn(gateway, 'cancelPayment');
+        const view = await service.reissue(COMPANY, TITLE);
+        expect(view.status).toBe('CANCELLED');
+        expect(createPayment).not.toHaveBeenCalled();
+        expect(cancel).not.toHaveBeenCalled();
+    });
+
+    it('se a cobrança antiga não pôde ser cancelada, não emite outra por cima', async () => {
+        const { service, rows, gateway } = setup();
+        await service.create(COMPANY, TITLE);
+        const before = rows.get(TITLE)!.asaasPaymentId;
+        vi.spyOn(gateway, 'cancelPayment').mockRejectedValue(new Error('Asaas: indisponível'));
+        const createPayment = vi.spyOn(gateway, 'createPayment');
+        await expect(service.reissue(COMPANY, TITLE)).rejects.toMatchObject({
+            code: 'ASAAS_REQUEST_FAILED',
+        });
+        expect(createPayment).not.toHaveBeenCalled();
+        expect(rows.get(TITLE)!.asaasPaymentId).toBe(before);
+        expect(rows.get(TITLE)!.lastError).toMatch(/Asaas/);
+    });
+
+    it('cobrança antiga que o Asaas já não conhece (404) não impede a nova', async () => {
+        const { service, rows, gateway } = setup();
+        await service.create(COMPANY, TITLE);
+        const before = rows.get(TITLE)!.asaasPaymentId;
+        vi.spyOn(gateway, 'cancelPayment').mockRejectedValue(
+            Object.assign(new Error('Asaas: não encontrada'), { status: 404 }),
+        );
+        await service.reissue(COMPANY, TITLE);
+        expect(rows.get(TITLE)!.asaasPaymentId).not.toBe(before);
     });
 
     it('reemitir cobra o saldo restante e mantém o mesmo link', async () => {

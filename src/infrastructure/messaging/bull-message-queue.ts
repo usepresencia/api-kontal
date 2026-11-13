@@ -26,7 +26,6 @@ const QUEUE_NAME = 'outbound-messages';
 const REMINDERS_JOB = 'reminders-daily';
 const ASAAS_EVENT_JOB = 'asaas-event';
 const ASAAS_RECONCILE_JOB = 'asaas-reconcile';
-const ASAAS_EVENT_MAX_ATTEMPTS = 5;
 
 @Injectable()
 export class BullMessageQueue implements OnApplicationBootstrap, OnModuleDestroy {
@@ -179,7 +178,7 @@ export class BullMessageQueue implements OnApplicationBootstrap, OnModuleDestroy
                     },
                 );
             }
-            for (const row of await this.asaasEventRows.pending(ASAAS_EVENT_MAX_ATTEMPTS, 50)) {
+            for (const row of await this.asaasEventRows.pending(new Date(), 50)) {
                 const id = `asaas-event-${row.id}`;
                 const existing = await this.queue.getJob(id);
                 if (existing && ['failed', 'completed'].includes(await existing.getState()))

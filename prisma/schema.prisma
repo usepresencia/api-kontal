@@ -608,6 +608,7 @@ model AsaasIntegration {
   chargeByDefault  Boolean             @default(false)
   cashAccountId    String
   status           String              @default("CONNECTED")
+  connectedAt      DateTime            @default(now())
   createdAt        DateTime            @default(now())
   updatedAt        DateTime            @updatedAt
   company          Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -654,6 +655,7 @@ model AsaasWebhookEvent {
   receivedAt     DateTime         @default(now())
   processedAt    DateTime?
   attempts       Int              @default(0)
+  lastAttemptAt  DateTime?
   integration    AsaasIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
 
   @@unique([integrationId, eventId])

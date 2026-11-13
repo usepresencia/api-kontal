@@ -46,6 +46,12 @@ describe('AsaasHttpGateway', () => {
         expect(header(calls[0], 'User-Agent')).toMatch(/^Kontal\//);
     });
 
+    it('toda chamada tem prazo, para o Asaas lento não segurar quem chamou', async () => {
+        const { gateway, calls } = setup(reply({ agency: '1', account: '2' }));
+        await gateway.validate(sandbox);
+        expect(calls[0].init.signal).toBeInstanceOf(AbortSignal);
+    });
+
     it('chave recusada vira erro sem ecoar a chave', async () => {
         const { gateway } = setup(reply({ errors: [{ description: 'Chave inválida' }] }, 401));
         const failure = await gateway.validate(sandbox).catch((error: Error) => error);

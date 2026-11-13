@@ -55,7 +55,10 @@ export class CreateTitleService {
      *   PARTY_PRESET_REQUIRED, PRESET_NOT_FOUND, PRESET_INACTIVE, TITLE_NOT_POSTABLE,
      *   DESTINATION_ACCOUNT_INVALID, OPENING_TITLE_INVALID
      */
-    async execute(companyId: string, input: CreateTitleInput): Promise<TitleView> {
+    async execute(
+        companyId: string,
+        input: CreateTitleInput,
+    ): Promise<TitleView & { chargeWarning?: string }> {
         const view = await this.uow.run(async tx => {
             const { party, preset } = await resolvePartyPreset(tx, companyId, input);
             const today = this.clock.today();
@@ -93,16 +96,18 @@ export class CreateTitleService {
             return { title, presetName: preset.name, partyName: party.name };
         });
         // Título de implantação é saldo inicial, não uma operação nova: não avisa.
+        let chargeWarning: string | null = null;
         if (!input.isOpening) {
-            await this.charges?.afterTitleCreated(
-                companyId,
-                view.title.id,
-                input.type,
-                input.charge,
-            );
+            chargeWarning =
+                (await this.charges?.afterTitleCreated(
+                    companyId,
+                    view.title.id,
+                    input.type,
+                    input.charge,
+                )) ?? null;
             await this.movements?.titleCreated(companyId, view.title.id);
         }
-        return view;
+        return chargeWarning ? { ...view, chargeWarning } : view;
     }
 
     private openingAccount(preset: PresetEntity, destinationAccountId: string | undefined): string {

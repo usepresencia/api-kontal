@@ -19,6 +19,7 @@ const toRecord = (row: {
     chargeByDefault: boolean;
     cashAccountId: string;
     status: string;
+    connectedAt: Date;
 }): AsaasIntegrationRecord => ({
     ...row,
     webhookStatus: row.webhookStatus as AsaasIntegrationRecord['webhookStatus'],
@@ -41,7 +42,7 @@ export class AsaasIntegrationPrismaRepository implements IAsaasIntegrationReposi
 
     async listConnected() {
         const rows = await this.db.asaasIntegration.findMany({
-            where: { status: 'CONNECTED', company: { isActive: true } },
+            where: { status: { not: 'DISCONNECTED' }, company: { isActive: true } },
         });
         return rows.map(toRecord);
     }

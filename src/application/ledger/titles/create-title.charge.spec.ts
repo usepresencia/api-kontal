@@ -34,6 +34,20 @@ describe('CreateTitleService: cobrança', () => {
         });
     });
 
+    it('devolve o motivo quando a cobrança pedida não saiu, sem desfazer o título', async () => {
+        const { service, charges } = setup();
+        charges.afterTitleCreated.mockResolvedValue('A contraparte precisa de CPF ou CNPJ.');
+        const view = await service.execute('c1', { ...input, charge: { enabled: true } });
+        expect(view.title.id).toBeDefined();
+        expect(view.chargeWarning).toBe('A contraparte precisa de CPF ou CNPJ.');
+    });
+
+    it('sem aviso quando a cobrança saiu ou não foi pedida', async () => {
+        const { service } = setup();
+        const view = await service.execute('c1', input);
+        expect(view.chargeWarning).toBeUndefined();
+    });
+
     it('não pede cobrança quando a criação falha', async () => {
         const { service, charges, tx } = setup();
         tx.presets.find.mockResolvedValue(null);

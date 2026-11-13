@@ -20,6 +20,7 @@ const event = (overrides: Partial<AsaasWebhookEventRecord> = {}): AsaasWebhookEv
     type: 'PAYMENT_RECEIVED',
     asaasPaymentId: 'pay_1',
     attempts: 0,
+    lastAttemptAt: null,
     processedAt: null,
     ...overrides,
 });
@@ -40,6 +41,7 @@ const charge: TitleChargeRecord = {
     lastError: null,
     settledEntryId: null,
     paidMethod: null,
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
 };
 const remote = (overrides: Partial<AsaasPayment> = {}): AsaasPayment => ({
     id: 'pay_1',

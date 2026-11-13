@@ -151,6 +151,38 @@ export class PendingSettlementsService {
         );
     }
 
+    /** O dono dá por encerrada uma pendência que não tem correção; fica registrado quem foi. */
+    async dismiss(companyId: string, userId: string, id: string): Promise<void> {
+        const pending = await this.open(companyId, id);
+        await this.pendings.resolveById(pending.id, userId);
+    }
+
+    /** Tenta a baixa de novo com os dados atuais do Asaas (por exemplo, depois de reabrir o período). */
+    async retry(
+        companyId: string,
+        userId: string,
+        id: string,
+    ): Promise<{ settled: number; stillPending: number }> {
+        const pending = await this.open(companyId, id);
+        const charge = await this.charges.findById(pending.chargeId);
+        if (!charge) throw notFound();
+        const payment = await this.gateway.getPayment(
+            await this.integrations.credentials(companyId),
+            charge.asaasPaymentId,
+        );
+        if (!isPaid(payment)) return { settled: 0, stillPending: 1 };
+        const result = await this.settlement.settle(charge.id, payment, userId);
+        return result.result === 'PENDING'
+            ? { settled: 0, stillPending: 1 }
+            : { settled: 1, stillPending: 0 };
+    }
+
+    private async open(companyId: string, id: string): Promise<PendingSettlementRecord> {
+        const pending = await this.pendings.findById(companyId, id);
+        if (!pending || pending.status !== 'OPEN') throw notFound();
+        return pending;
+    }
+
     private async accountFor(
         companyId: string,
         loaded: Loaded,

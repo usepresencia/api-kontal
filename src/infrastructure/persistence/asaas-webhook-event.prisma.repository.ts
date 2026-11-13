@@ -4,6 +4,7 @@ import type {
     AsaasWebhookEventRecord,
     IAsaasWebhookEventRepository,
 } from '@/domain/asaas/asaas-webhook-event.repository.interface.js';
+import { EVENT_MAX_ATTEMPTS, isDueForRetry } from '@/domain/asaas/event-retry.js';
 import { PrismaService } from './prisma.service.js';
 
 const select = {
@@ -13,6 +14,7 @@ const select = {
     type: true,
     asaasPaymentId: true,
     attempts: true,
+    lastAttemptAt: true,
     processedAt: true,
 } as const;
 
@@ -40,19 +42,22 @@ export class AsaasWebhookEventPrismaRepository implements IAsaasWebhookEventRepo
         return this.db.asaasWebhookEvent.findUnique({ where: { id }, select });
     }
 
-    pending(maxAttempts: number, limit: number) {
-        return this.db.asaasWebhookEvent.findMany({
-            where: { processedAt: null, attempts: { lt: maxAttempts } },
+    async pending(now: Date, limit: number) {
+        const rows = await this.db.asaasWebhookEvent.findMany({
+            where: { processedAt: null, attempts: { lt: EVENT_MAX_ATTEMPTS } },
             orderBy: { receivedAt: 'asc' },
-            take: limit,
+            take: limit * 4,
             select,
         });
+        return rows
+            .filter(row => isDueForRetry(row.attempts, row.lastAttemptAt, now))
+            .slice(0, limit);
     }
 
     async startAttempt(id: string) {
         await this.db.asaasWebhookEvent.update({
             where: { id },
-            data: { attempts: { increment: 1 } },
+            data: { attempts: { increment: 1 }, lastAttemptAt: new Date() },
         });
     }
 

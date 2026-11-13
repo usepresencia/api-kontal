@@ -20,10 +20,14 @@ import type { IClock } from '@/domain/clock.js';
 import type { TitleEntity } from '@/domain/entities/title.entity.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
+import type { IBillingAccountRepository } from '@/domain/repositories/billing-account.repository.interface.js';
+import type { IPresetRepository } from '@/domain/repositories/preset.repository.interface.js';
 import type { IPartyRepository } from '@/domain/repositories/party.repository.interface.js';
 import type { ITitleReadRepository } from '@/domain/repositories/title-read.repository.interface.js';
 import {
+    BILLING_ACCOUNT_REPOSITORY,
     PARTY_REPOSITORY,
+    PRESET_REPOSITORY,
     TITLE_READ_REPOSITORY,
 } from '@/infrastructure/persistence/persistence.tokens.js';
 import { CLOCK } from '@/infrastructure/time/time.tokens.js';
@@ -58,6 +62,8 @@ export class ChargeService {
         @Inject(PARTY_REPOSITORY) private readonly parties: IPartyRepository,
         @Inject(CLOCK) private readonly clock: IClock,
         private readonly config: ConfigService<Env, true>,
+        @Inject(PRESET_REPOSITORY) private readonly presets: IPresetRepository,
+        @Inject(BILLING_ACCOUNT_REPOSITORY) private readonly accounts: IBillingAccountRepository,
     ) {}
 
     /**
@@ -109,11 +115,17 @@ export class ChargeService {
         const existing = await this.charges.findByTitle(companyId, titleId);
         if (!existing)
             throw new DomainError(ErrorCode.CHARGE_NOT_FOUND, 'Cobrança não encontrada.');
+        if (existing.status !== 'PENDING' && existing.status !== 'OVERDUE')
+            return this.view(existing);
         const { integration, credentials, title } = await this.prepare(companyId, titleId);
         try {
             await this.gateway.cancelPayment(credentials, existing.asaasPaymentId);
-        } catch {
-            // A cobrança antiga pode já estar cancelada; o importante é existir a nova.
+        } catch (error) {
+            // Só segue se o Asaas já não conhece a cobrança antiga; senão ela ficaria pagável sem dono.
+            if ((error as { status?: number }).status !== 404) {
+                await this.charges.update(existing.id, { lastError: this.reason(error) });
+                throw failure();
+            }
         }
         const payment = await this.issue(integration, credentials, title, existing.methods);
         return this.view(
@@ -174,7 +186,20 @@ export class ChargeService {
         if (title.type !== 'INCOME') throw notPossible('Só contas a receber geram cobrança.');
         if (title.isOpening) throw notPossible('Títulos de implantação não geram cobrança.');
         if (title.status !== 'OPEN') throw notPossible('O título não está em aberto.');
+        await this.assertSamePlan(integration, title);
         return { integration, credentials: await this.integrations.credentials(companyId), title };
+    }
+
+    /** A conta do Asaas e o histórico padrão do título precisam ser do mesmo plano de contas. */
+    private async assertSamePlan(integration: AsaasIntegrationRecord, title: TitleEntity) {
+        const [preset, [cash]] = await Promise.all([
+            this.presets.findById(title.companyId, title.presetId),
+            this.accounts.findRefsByIds(title.companyId, [integration.cashAccountId]),
+        ]);
+        if (preset && cash && preset.preset.billingPlanId !== cash.billingPlanId)
+            throw notPossible(
+                'A conta do Asaas é de outro plano de contas que o histórico padrão deste título.',
+            );
     }
 
     private async issue(
@@ -205,7 +230,11 @@ export class ChargeService {
         credentials: AsaasCredentials,
         title: TitleEntity,
     ): Promise<string> {
-        const known = await this.charges.customerIdForParty(integration.id, title.partyId);
+        const known = await this.charges.customerIdForParty(
+            integration.id,
+            title.partyId,
+            integration.connectedAt,
+        );
         if (known) return known;
         const found = await this.parties.findById(title.companyId, title.partyId);
         if (!found) throw notPossible('Contraparte do título não encontrada.');

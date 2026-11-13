@@ -40,6 +40,8 @@ interface Blocker {
 /** Diferença aceita entre o total pago e principal mais juros, em centavos (arredondamento). */
 const TOLERANCE_CENTS = 1;
 const cents = (reais: number) => Math.round(reais * 100);
+/** Um claim mais novo que isso ainda pode ter a baixa em andamento em outro processo. */
+const IN_FLIGHT_MS = 2 * 60_000;
 
 /** Dá baixa no título quando o Asaas confirma o pagamento; o que não pode ser lançado vira pendência. */
 @Injectable()
@@ -64,11 +66,23 @@ export class AutoSettlementService {
     ): Promise<SettleResult> {
         const charge = await this.charges.findById(chargeId);
         if (!charge) return { result: 'ALREADY' };
-        if (charge.settledEntryId && (await this.entryExists(charge, charge.settledEntryId)))
-            return { result: 'ALREADY' };
-        const settlement = toSettlement(payment);
+        if (charge.settledEntryId) {
+            if (await this.entryExists(charge, charge.settledEntryId)) return { result: 'ALREADY' };
+            if (Date.now() - charge.updatedAt.getTime() < IN_FLIGHT_MS)
+                return { result: 'ALREADY' };
+        }
+        let settlement: AsaasSettlement;
+        try {
+            settlement = toSettlement(payment);
+        } catch {
+            return this.park(charge, this.incomplete(payment), payment, {
+                reason: 'OTHER',
+                role: null,
+                message: 'O Asaas não informou a data ou o meio do pagamento; confira no Asaas.',
+            });
+        }
         const blocker = await this.blocker(charge, payment, settlement);
-        if (blocker) return this.park(charge, settlement, blocker);
+        if (blocker) return this.park(charge, settlement, payment, blocker);
         const entryId = randomUUID();
         if (!(await this.charges.claimSettlement(charge.id, charge.settledEntryId, entryId)))
             return { result: 'ALREADY' };
@@ -88,7 +102,7 @@ export class AutoSettlementService {
         } catch (error) {
             await this.charges.claimSettlement(charge.id, entryId, charge.settledEntryId);
             if (error instanceof DomainError)
-                return this.park(charge, settlement, this.blockerOf(error, settlement));
+                return this.park(charge, settlement, payment, this.blockerOf(error, settlement));
             throw error;
         }
         await this.charges.update(charge.id, {
@@ -168,11 +182,28 @@ export class AutoSettlementService {
         return { reason: 'OTHER', role: null, message: error.message.slice(0, 200) };
     }
 
+    /** Valores do que o Asaas informou, para registrar a pendência quando o pagamento veio incompleto. */
+    private incomplete(payment: AsaasPayment): AsaasSettlement {
+        return {
+            principal: cents(payment.originalValue),
+            interest: cents(payment.interestValue),
+            fine: cents(payment.fineValue),
+            discount: cents(payment.discountValue),
+            paidAt: new Date(),
+            method: 'PIX',
+        };
+    }
+
     private async park(
         charge: TitleChargeRecord,
         settlement: AsaasSettlement,
+        payment: AsaasPayment,
         blocker: Blocker,
     ): Promise<SettleResult> {
+        // O dinheiro já foi pago no Asaas: a cobrança deixa de aparecer como aberta.
+        await this.charges.update(charge.id, {
+            status: payment.status === 'RECEIVED' ? 'RECEIVED' : 'CONFIRMED',
+        });
         const { record, created } = await this.pending.openOrUpdate({
             companyId: charge.companyId,
             chargeId: charge.id,

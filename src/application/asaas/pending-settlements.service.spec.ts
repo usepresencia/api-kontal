@@ -84,6 +84,7 @@ function setup(
         findById: vi.fn(async (companyId: string) => (companyId === COMPANY ? pending : null)),
         listOpen: vi.fn(async () => (pending ? [pending] : [])),
         listDueForReminder: vi.fn(),
+        resolveById: vi.fn(async () => undefined),
     } as unknown as IPendingSettlementRepository;
     const titles = {
         find: vi.fn(async () => ({
@@ -117,7 +118,9 @@ function setup(
     const createAccount = {
         execute: vi.fn(async () => planAccount('nova', 'Juros recebidos')),
     } as unknown as CreateBillingAccountService;
-    const updatePreset = { execute: vi.fn(async () => ({})) };
+    const updatePreset = {
+        execute: vi.fn(async (_companyId: string, _presetId: string, ..._rest: unknown[]) => ({})),
+    };
     const charges = {
         findById: vi.fn(async () => ({
             id: 'charge-1',
@@ -136,7 +139,7 @@ function setup(
         credentials: vi.fn(async () => credentials),
     } as unknown as AsaasIntegrationService;
     const settlement = {
-        settle: vi.fn(async () => ({
+        settle: vi.fn(async (..._args: unknown[]) => ({
             result: options.settleResult ?? 'SETTLED',
             entryId: 'entry-1',
             pendingId: 'pending-1',
@@ -154,7 +157,7 @@ function setup(
         integrations,
         settlement as unknown as AutoSettlementService,
     );
-    return { service, updatePreset, createAccount, settlement };
+    return { service, updatePreset, createAccount, settlement, pendings };
 }
 
 describe('PendingSettlementsService.list', () => {
@@ -351,5 +354,54 @@ describe('PendingSettlementsService.resolve', () => {
                 'PRESET',
             ),
         ).resolves.toEqual({ settled: 0, stillPending: 1 });
+    });
+});
+
+describe('PendingSettlementsService.dismiss', () => {
+    it('o dono dispensa uma pendência que não tem correção, e fica registrado quem foi', async () => {
+        const { service, pendings } = setup({
+            pending: pendingRecord({ reason: 'TITLE_NOT_OPEN', missingRole: null }),
+        });
+        await service.dismiss(COMPANY, 'owner-1', 'pending-1');
+        expect(pendings.resolveById).toHaveBeenCalledWith('pending-1', 'owner-1');
+    });
+
+    it('pendência de outra empresa ou já fechada não existe', async () => {
+        const { service } = setup();
+        await expect(
+            service.dismiss('outra-empresa', 'owner-1', 'pending-1'),
+        ).rejects.toMatchObject({
+            code: 'CHARGE_NOT_FOUND',
+        });
+        const closed = setup({ pending: pendingRecord({ status: 'RESOLVED' }) });
+        await expect(closed.service.dismiss(COMPANY, 'owner-1', 'pending-1')).rejects.toMatchObject(
+            {
+                code: 'CHARGE_NOT_FOUND',
+            },
+        );
+    });
+});
+
+describe('PendingSettlementsService.retry', () => {
+    it('tenta a baixa de novo com os dados atuais do Asaas', async () => {
+        const { service, settlement } = setup({
+            pending: pendingRecord({ reason: 'PERIOD_CLOSED', missingRole: null }),
+        });
+        await expect(service.retry(COMPANY, 'owner-1', 'pending-1')).resolves.toEqual({
+            settled: 1,
+            stillPending: 0,
+        });
+        expect(settlement.settle).toHaveBeenCalledWith('charge-1', expect.anything(), 'owner-1');
+    });
+
+    it('continua pendente se a baixa ainda não é possível', async () => {
+        const { service } = setup({
+            pending: pendingRecord({ reason: 'PERIOD_CLOSED', missingRole: null }),
+            settleResult: 'PENDING',
+        });
+        await expect(service.retry(COMPANY, 'owner-1', 'pending-1')).resolves.toEqual({
+            settled: 0,
+            stillPending: 1,
+        });
     });
 });

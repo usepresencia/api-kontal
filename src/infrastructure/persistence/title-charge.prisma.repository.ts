@@ -27,6 +27,7 @@ const toRecord = (row: Row): TitleChargeRecord => ({
     lastError: row.lastError,
     settledEntryId: row.settledEntryId,
     paidMethod: row.paidMethod,
+    updatedAt: row.updatedAt,
 });
 
 @Injectable()
@@ -55,23 +56,24 @@ export class TitleChargePrismaRepository implements ITitleChargeRepository {
         return row ? toRecord(row) : null;
     }
 
-    async listOpen(integrationId: string, createdBefore: Date, limit: number) {
+    async listOpen(integrationId: string, createdBefore: Date, limit: number, afterId?: string) {
         const rows = await this.db.titleCharge.findMany({
             where: {
                 integrationId,
-                settledEntryId: null,
                 status: { in: ['PENDING', 'CONFIRMED', 'OVERDUE'] },
                 createdAt: { lt: createdBefore },
+                pending: { none: { status: 'OPEN' } },
             },
-            orderBy: { createdAt: 'asc' },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
             take: limit,
+            ...(afterId ? { cursor: { id: afterId }, skip: 1 } : {}),
         });
         return rows.map(toRecord);
     }
 
-    async customerIdForParty(integrationId: string, partyId: string) {
+    async customerIdForParty(integrationId: string, partyId: string, since: Date) {
         const row = await this.db.titleCharge.findFirst({
-            where: { integrationId, title: { partyId } },
+            where: { integrationId, title: { partyId }, createdAt: { gte: since } },
             select: { asaasCustomerId: true },
             orderBy: { createdAt: 'desc' },
         });

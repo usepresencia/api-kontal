@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "AsaasIntegration" ADD COLUMN     "connectedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;
+

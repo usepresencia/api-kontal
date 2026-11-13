@@ -19,6 +19,8 @@ import { AutoSettlementService } from './auto-settlement.service.js';
 /** Cobranças mais novas que isso ainda podem estar a caminho pelo webhook. */
 const GRACE_MS = 15 * 60_000;
 const BATCH = 200;
+/** Teto de cobranças conferidas por empresa em cada rodada, para não segurar a fila. */
+const MAX_PER_RUN = 2000;
 const STATUS: Record<string, ChargeStatus> = {
     PENDING: 'PENDING',
     CONFIRMED: 'CONFIRMED',
@@ -60,17 +62,25 @@ export class AsaasReconcilerService {
         const credentials = await this.credentials.credentials(integration.companyId);
         let checked = 0;
         let settled = 0;
-        for (const charge of await this.charges.listOpen(integration.id, before, BATCH)) {
-            const outcome = await this.check(
-                credentials,
-                charge.id,
-                charge.asaasPaymentId,
-                charge.status,
-            );
-            if (outcome === null) continue;
-            checked++;
-            if (outcome) settled++;
-        }
+        let after: string | undefined;
+        let seen = 0;
+        let page;
+        do {
+            page = await this.charges.listOpen(integration.id, before, BATCH, after);
+            for (const charge of page) {
+                const outcome = await this.check(
+                    credentials,
+                    charge.id,
+                    charge.asaasPaymentId,
+                    charge.status,
+                );
+                if (outcome === null) continue;
+                checked++;
+                if (outcome) settled++;
+            }
+            seen += page.length;
+            after = page.at(-1)?.id;
+        } while (page.length === BATCH && seen < MAX_PER_RUN);
         return { checked, settled };
     }
 

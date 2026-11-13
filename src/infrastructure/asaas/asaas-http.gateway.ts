@@ -23,6 +23,8 @@ const WEBHOOK_EVENTS = [
 ];
 const OPEN_STATUSES = ['PENDING', 'OVERDUE'] as const;
 const PAGE_SIZE = 100;
+/** Prazo de cada chamada ao Asaas: um Asaas lento não pode segurar a tela nem a fila. */
+const REQUEST_TIMEOUT_MS = 10_000;
 
 /** Erro de uma chamada ao Asaas; a mensagem nunca contém a chave. */
 export class AsaasApiError extends Error {
@@ -142,6 +144,7 @@ export class AsaasHttpGateway implements IAsaasGateway {
     ): Promise<unknown> {
         const response = await this.fetcher(`${BASE_URL[credentials.environment]}${path}`, {
             method,
+            signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
             headers: {
                 access_token: credentials.apiKey,
                 'User-Agent': 'Kontal/1.0',

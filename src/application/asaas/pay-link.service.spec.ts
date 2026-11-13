@@ -27,6 +27,7 @@ const charge = (overrides: Partial<TitleChargeRecord> = {}): TitleChargeRecord =
     lastError: null,
     settledEntryId: null,
     paidMethod: null,
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     ...overrides,
 });
 

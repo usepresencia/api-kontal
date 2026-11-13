@@ -50,7 +50,12 @@ function setup(options: { inactive?: string[] } = {}) {
     } as unknown as AsaasIntegrationService;
     const gateway = new AsaasSimulatedGateway();
     const getPayment = vi.spyOn(gateway, 'getPayment');
-    const settlement = { settle: vi.fn(async () => ({ result: 'SETTLED', entryId: 'e' })) };
+    const settlement = {
+        settle: vi.fn(async (_chargeId: string, ..._rest: unknown[]) => ({
+            result: 'SETTLED',
+            entryId: 'e',
+        })),
+    };
     return {
         service: new AsaasReconcilerService(
             integrations,
@@ -84,6 +89,7 @@ describe('AsaasReconcilerService.run', () => {
             'i1',
             new Date('2026-11-14T11:45:00.000Z'),
             expect.any(Number),
+            undefined,
         );
     });
 
@@ -103,6 +109,26 @@ describe('AsaasReconcilerService.run', () => {
         const result = await service.run(now);
         expect(result.settled).toBe(2);
         expect(settlement.settle.mock.calls.map(call => call[0])).toEqual(['b', 'c']);
+    });
+
+    it('percorre todas as páginas, sem parar nas mais antigas', async () => {
+        const { service, charges, getPayment } = setup();
+        getPayment.mockResolvedValue(remote({ status: 'PENDING' }));
+        const page = (prefix: string, size: number) =>
+            Array.from({ length: size }, (_, index) => charge(`${prefix}${index}`, 'i1'));
+        vi.mocked(charges.listOpen).mockImplementation(
+            async (integrationId, _before, _limit, after) => {
+                if (integrationId === 'i2') return [];
+                return after === undefined ? page('a', 200) : after === 'a199' ? page('b', 5) : [];
+            },
+        );
+        await expect(service.run(now)).resolves.toEqual({ checked: 205, settled: 0 });
+        expect(charges.listOpen).toHaveBeenCalledWith(
+            'i1',
+            expect.any(Date),
+            expect.any(Number),
+            'a199',
+        );
     });
 
     it('empresa inativa não é conferida', async () => {

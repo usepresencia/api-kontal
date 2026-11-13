@@ -43,6 +43,22 @@ export class PendingSettlementsController {
         return this.pending.options(companyId, id);
     }
 
+    @Post(':id/dismiss') @HttpCode(204) async dismiss(
+        @TenantId() companyId: string,
+        @CurrentUser() user: SessionUser,
+        @Param('id', new ParseUUIDPipe()) id: string,
+    ): Promise<void> {
+        await this.pending.dismiss(companyId, user.userId, id);
+    }
+
+    @Post(':id/retry') @HttpCode(200) retry(
+        @TenantId() companyId: string,
+        @CurrentUser() user: SessionUser,
+        @Param('id', new ParseUUIDPipe()) id: string,
+    ) {
+        return this.pending.retry(companyId, user.userId, id);
+    }
+
     @Post(':id/resolve') @HttpCode(200) resolve(
         @TenantId() companyId: string,
         @CurrentUser() user: SessionUser,

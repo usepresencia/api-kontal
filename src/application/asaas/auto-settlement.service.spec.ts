@@ -49,6 +49,7 @@ const baseCharge = (overrides: Partial<TitleChargeRecord> = {}): TitleChargeReco
     lastError: null,
     settledEntryId: null,
     paidMethod: null,
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     ...overrides,
 });
 
@@ -84,6 +85,7 @@ function setup(
         findById: vi.fn(),
         listOpen: vi.fn(),
         listDueForReminder: vi.fn(),
+        resolveById: vi.fn(),
     } as unknown as IPendingSettlementRepository;
     const integrations = {
         find: vi.fn(
@@ -179,6 +181,16 @@ describe('AutoSettlementService.settle', () => {
         expect(current().settledEntryId).not.toBe('entry-que-nao-existe');
     });
 
+    it('um claim recente, com a baixa ainda em andamento, não é tomado por outro processo', async () => {
+        const { service, createEntry, charges } = setup({
+            charge: { settledEntryId: 'entry-em-andamento', updatedAt: new Date() },
+            entryExists: false,
+        });
+        await expect(service.settle('charge-1', payment())).resolves.toEqual({ result: 'ALREADY' });
+        expect(createEntry.execute).not.toHaveBeenCalled();
+        expect(charges.claimSettlement).not.toHaveBeenCalled();
+    });
+
     it('perder a disputa pelo claim vira ALREADY sem baixar', async () => {
         const { service, createEntry } = setup({ claimResult: false });
         await expect(service.settle('charge-1', payment())).resolves.toEqual({ result: 'ALREADY' });
@@ -256,6 +268,29 @@ describe('AutoSettlementService.settle', () => {
         createEntry.execute.mockRejectedValue(new Error('banco caiu'));
         await expect(service.settle('charge-1', payment())).rejects.toThrow('banco caiu');
         expect(current().settledEntryId).toBeNull();
+    });
+
+    it('pagamento sem data vira pendência com aviso, em vez de sumir', async () => {
+        const { service, createEntry, pending, notifier } = setup();
+        const result = await service.settle('charge-1', payment({ paymentDate: null }));
+        expect(result).toMatchObject({ result: 'PENDING' });
+        expect(createEntry.execute).not.toHaveBeenCalled();
+        expect(pending.openOrUpdate).toHaveBeenCalledWith(
+            expect.objectContaining({ reason: 'OTHER' }),
+        );
+        expect(notifier.notify).toHaveBeenCalledTimes(1);
+    });
+
+    it('pendência marca a cobrança como paga, para a tela e o link não mostrarem aberta', async () => {
+        const { service, current } = setup({ titleStatus: 'SETTLED' });
+        await service.settle('charge-1', payment());
+        expect(current().status).toBe('RECEIVED');
+        const card = setup({ titleStatus: 'SETTLED' });
+        await card.service.settle(
+            'charge-1',
+            payment({ status: 'CONFIRMED', billingType: 'CREDIT_CARD' }),
+        );
+        expect(card.current().status).toBe('CONFIRMED');
     });
 
     it('fechar a pendência quando a baixa finalmente acontece', async () => {

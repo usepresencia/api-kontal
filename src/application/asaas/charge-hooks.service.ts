@@ -2,6 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { AsaasMethod } from '@/domain/asaas/asaas-gateway.port.js';
 import type { TitleType } from '@/domain/ledger/title-type.js';
 import type { Cents } from '@/domain/money.js';
+import { DomainError } from '@/domain/errors/domain-error.js';
+import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { AsaasIntegrationService } from './asaas-integration.service.js';
 import { ChargeService } from './charge.service.js';
 
@@ -20,24 +22,33 @@ export class ChargeHooksService {
         private readonly integrations: AsaasIntegrationService,
     ) {}
 
-    /** Cria a cobrança se o título a pediu ou, sem pedido, se a integração gera por padrão. */
+    /**
+     * Cria a cobrança se o título a pediu ou, sem pedido, se a integração gera por padrão.
+     * Devolve o motivo, em texto para o usuário, quando a cobrança não pôde ser criada.
+     */
     async afterTitleCreated(
         companyId: string,
         titleId: string,
         type: TitleType,
         request: ChargeRequest | undefined,
-    ): Promise<void> {
-        await this.safely(async () => {
-            if (type !== 'INCOME') return;
+    ): Promise<string | null> {
+        try {
+            if (type !== 'INCOME') return null;
             const integration = await this.integrations.find(companyId);
-            if (!integration) return;
-            if (!(request?.enabled ?? integration.chargeByDefault)) return;
+            if (!integration) return null;
+            if (!(request?.enabled ?? integration.chargeByDefault)) return null;
             await this.charges.create(
                 companyId,
                 titleId,
                 request?.methods ? { methods: request.methods } : {},
             );
-        });
+            return null;
+        } catch (error) {
+            this.logger.warn('Não foi possível criar a cobrança do título.');
+            return error instanceof DomainError && error.code === ErrorCode.CHARGE_NOT_POSSIBLE
+                ? error.message
+                : 'Não foi possível gerar a cobrança agora; gere pelo título.';
+        }
     }
 
     async afterTitleUpdated(companyId: string, titleId: string): Promise<void> {

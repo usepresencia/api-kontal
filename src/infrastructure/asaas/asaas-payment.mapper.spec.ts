@@ -65,3 +65,35 @@ describe('mapAsaasPayment', () => {
         expect(() => mapAsaasPayment({ ...raw, value: 'x' })).toThrow();
     });
 });
+
+describe('data do pagamento', () => {
+    const base = {
+        id: 'pay_1',
+        customer: 'cus_1',
+        status: 'CONFIRMED',
+        billingType: 'CREDIT_CARD',
+        value: 100,
+        dueDate: '2026-11-10',
+        invoiceUrl: 'x',
+    };
+
+    it('usa a data em que o cliente pagou quando o Asaas ainda não liquidou', () => {
+        expect(
+            mapAsaasPayment({ ...base, clientPaymentDate: '2026-11-12', paymentDate: null })
+                .paymentDate,
+        ).toBe('2026-11-12');
+    });
+
+    it('prefere a data de liquidação quando existe', () => {
+        expect(
+            mapAsaasPayment({ ...base, clientPaymentDate: '2026-11-12', paymentDate: '2026-11-14' })
+                .paymentDate,
+        ).toBe('2026-11-14');
+    });
+
+    it('cai na data de confirmação do cartão', () => {
+        expect(mapAsaasPayment({ ...base, confirmedDate: '2026-11-13' }).paymentDate).toBe(
+            '2026-11-13',
+        );
+    });
+});

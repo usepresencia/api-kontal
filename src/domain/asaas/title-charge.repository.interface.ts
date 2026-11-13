@@ -23,28 +23,38 @@ export interface TitleChargeRecord {
     lastError: string | null;
     settledEntryId: string | null;
     paidMethod: PaymentMethod | null;
+    updatedAt: Date;
 }
 
 export type NewTitleCharge = Omit<
     TitleChargeRecord,
-    'id' | 'outdated' | 'lastError' | 'settledEntryId' | 'paidMethod'
+    'id' | 'outdated' | 'lastError' | 'settledEntryId' | 'paidMethod' | 'updatedAt'
 >;
 
-export type TitleChargePatch = Partial<Omit<TitleChargeRecord, 'id' | 'companyId' | 'titleId'>>;
+export type TitleChargePatch = Partial<
+    Omit<TitleChargeRecord, 'id' | 'companyId' | 'titleId' | 'updatedAt'>
+>;
 
 export interface ITitleChargeRepository {
     findById(id: string): Promise<TitleChargeRecord | null>;
     findByTitle(companyId: string, titleId: string): Promise<TitleChargeRecord | null>;
     findByToken(publicToken: string): Promise<TitleChargeRecord | null>;
     findByPayment(integrationId: string, asaasPaymentId: string): Promise<TitleChargeRecord | null>;
-    /** Cobranças ainda sem baixa, criadas antes do limite, para conferir no Asaas. */
+    /**
+     * Cobranças abertas e sem pendência, criadas antes do limite, para conferir no Asaas; páginas
+     * em ordem estável, a seguinte começa depois de `afterId`.
+     */
     listOpen(
         integrationId: string,
         createdBefore: Date,
         limit: number,
+        afterId?: string,
     ): Promise<TitleChargeRecord[]>;
-    /** Cliente do Asaas já criado para a contraparte, para não duplicá-lo a cada cobrança. */
-    customerIdForParty(integrationId: string, partyId: string): Promise<string | null>;
+    /**
+     * Cliente do Asaas já criado para a contraparte desde `since` (a última conexão), para não
+     * duplicá-lo a cada cobrança sem reaproveitar um cliente de outra conta ou chave.
+     */
+    customerIdForParty(integrationId: string, partyId: string, since: Date): Promise<string | null>;
     create(charge: NewTitleCharge): Promise<TitleChargeRecord>;
     update(id: string, patch: TitleChargePatch): Promise<TitleChargeRecord>;
     /**

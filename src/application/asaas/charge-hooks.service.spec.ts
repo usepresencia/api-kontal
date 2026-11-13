@@ -1,3 +1,5 @@
+import { DomainError } from '@/domain/errors/domain-error.js';
+import { ErrorCode } from '@/domain/errors/error-codes.js';
 import type { AsaasIntegrationRecord } from '@/domain/asaas/asaas-integration.repository.interface.js';
 import type { AsaasIntegrationService } from './asaas-integration.service.js';
 import type { ChargeService } from './charge.service.js';
@@ -31,6 +33,34 @@ describe('ChargeHooksService', () => {
         const { hooks, charges } = setup();
         await hooks.afterTitleCreated('c', 't', 'INCOME', undefined);
         expect(charges.create).toHaveBeenCalledWith('c', 't', {});
+    });
+
+    it('devolve o motivo quando a cobrança pedida não pôde ser criada', async () => {
+        const { hooks, charges } = setup();
+        charges.create.mockRejectedValue(
+            new DomainError(ErrorCode.CHARGE_NOT_POSSIBLE, 'A contraparte precisa de CPF ou CNPJ.'),
+        );
+        await expect(hooks.afterTitleCreated('c', 't', 'INCOME', { enabled: true })).resolves.toBe(
+            'A contraparte precisa de CPF ou CNPJ.',
+        );
+    });
+
+    it('falha inesperada do Asaas vira um motivo genérico, sem texto técnico', async () => {
+        const { hooks, charges } = setup();
+        charges.create.mockRejectedValue(new Error('ECONNRESET 10.0.0.1'));
+        await expect(hooks.afterTitleCreated('c', 't', 'INCOME', { enabled: true })).resolves.toBe(
+            'Não foi possível gerar a cobrança agora; gere pelo título.',
+        );
+    });
+
+    it('sem nada a fazer ou com cobrança criada não há aviso', async () => {
+        const { hooks } = setup();
+        await expect(
+            hooks.afterTitleCreated('c', 't', 'INCOME', { enabled: true }),
+        ).resolves.toBeNull();
+        await expect(
+            hooks.afterTitleCreated('c', 't', 'EXPENSE', { enabled: true }),
+        ).resolves.toBeNull();
     });
 
     it('respeita o pedido explícito do título, ligado ou desligado', async () => {
@@ -77,7 +107,7 @@ describe('ChargeHooksService', () => {
         const { hooks } = setup({ fail: true });
         await expect(
             hooks.afterTitleCreated('c', 't', 'INCOME', { enabled: true }),
-        ).resolves.toBeUndefined();
+        ).resolves.toEqual(expect.any(String));
         await expect(hooks.afterTitleUpdated('c', 't')).resolves.toBeUndefined();
         await expect(hooks.afterManualSettlement('c', 't', 100)).resolves.toBeUndefined();
         await expect(hooks.afterManualSettlement('c', 't', 0)).resolves.toBeUndefined();

@@ -18,6 +18,8 @@ export interface AsaasIntegrationRecord {
     chargeByDefault: boolean;
     cashAccountId: string;
     status: IntegrationStatus;
+    /** Momento da última conexão; clientes do Asaas criados antes dele são de outra chave. */
+    connectedAt: Date;
 }
 
 export type AsaasIntegrationPatch = Partial<

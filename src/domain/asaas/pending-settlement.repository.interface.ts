@@ -50,6 +50,8 @@ export interface IPendingSettlementRepository {
     /** Pendências abertas nunca avisadas ou avisadas antes do limite. */
     listDueForReminder(notifiedBefore: Date): Promise<PendingSettlementRecord[]>;
     markNotified(id: string, at: Date): Promise<void>;
+    /** Fecha uma pendência por decisão do dono, registrando quem fechou. */
+    resolveById(id: string, resolvedById: string): Promise<void>;
     /** Fecha as pendências abertas da cobrança depois que ela foi baixada. */
     resolveByCharge(chargeId: string, resolvedById: string | null): Promise<void>;
 }

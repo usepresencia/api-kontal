@@ -78,6 +78,13 @@ export class PendingSettlementPrismaRepository implements IPendingSettlementRepo
         await this.db.pendingSettlement.update({ where: { id }, data: { lastNotifiedAt: at } });
     }
 
+    async resolveById(id: string, resolvedById: string) {
+        await this.db.pendingSettlement.updateMany({
+            where: { id, status: 'OPEN' },
+            data: { status: 'RESOLVED', resolvedAt: new Date(), resolvedById },
+        });
+    }
+
     async resolveByCharge(chargeId: string, resolvedById: string | null) {
         await this.db.pendingSettlement.updateMany({
             where: { chargeId, status: 'OPEN' },

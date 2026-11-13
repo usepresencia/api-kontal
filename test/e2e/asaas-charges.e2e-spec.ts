@@ -65,6 +65,18 @@ describe('cobrança do título no Asaas', () => {
         expect(body.charge.link).toBe(`https://app.kontal.test/pagar/${charge!.publicToken}`);
     });
 
+    it('cobrança pedida que não pôde sair avisa o motivo, sem desfazer o título', async () => {
+        await connect({ methods: ['PIX', 'BOLETO'] });
+        const { body } = await api()
+            .post('/api/v1/titles')
+            .set(await asAdmin())
+            .send(titleBody(seed, { charge: { enabled: true, methods: ['CREDIT_CARD'] } }))
+            .expect(201);
+        expect(body.chargeWarning).toMatch(/meios de pagamento/);
+        expect(await chargeOf(body.id)).toBeNull();
+        expect(await db().title.count({ where: { id: body.id } })).toBe(1);
+    });
+
     it('conta a pagar e pedido desligado não geram cobrança', async () => {
         await connect();
         const payable = await createTitle({ type: 'EXPENSE' });

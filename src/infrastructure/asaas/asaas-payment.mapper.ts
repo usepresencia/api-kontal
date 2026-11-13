@@ -20,6 +20,10 @@ const rawPayment = z.object({
     interestValue: z.number().nullish(),
     dueDate: z.string(),
     paymentDate: z.string().nullish(),
+    /** Dia em que o cliente pagou, antes da liquidação (boleto e cartão). */
+    clientPaymentDate: z.string().nullish(),
+    /** Dia da confirmação, quando o Asaas a informa. */
+    confirmedDate: z.string().nullish(),
     invoiceUrl: z.string(),
     externalReference: z.string().nullish(),
 });
@@ -49,7 +53,8 @@ export function mapAsaasPayment(raw: unknown): AsaasPayment {
         fineValue: 0,
         discountValue: 0,
         dueDate: payment.dueDate,
-        paymentDate: payment.paymentDate ?? null,
+        paymentDate:
+            payment.paymentDate ?? payment.clientPaymentDate ?? payment.confirmedDate ?? null,
         invoiceUrl: payment.invoiceUrl,
         externalReference: payment.externalReference ?? null,
     };
