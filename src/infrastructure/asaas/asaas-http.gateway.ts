@@ -1,0 +1,162 @@
+import type {
+    AsaasCredentials,
+    AsaasCustomerInput,
+    AsaasPayment,
+    AsaasPaymentInput,
+    AsaasPaymentPatch,
+    IAsaasGateway,
+} from '@/domain/asaas/asaas-gateway.port.js';
+import { mapAsaasPayment } from './asaas-payment.mapper.js';
+
+const BASE_URL = {
+    SANDBOX: 'https://api-sandbox.asaas.com/v3',
+    PRODUCTION: 'https://api.asaas.com/v3',
+} as const;
+const WEBHOOK_EVENTS = [
+    'PAYMENT_CREATED',
+    'PAYMENT_UPDATED',
+    'PAYMENT_CONFIRMED',
+    'PAYMENT_RECEIVED',
+    'PAYMENT_OVERDUE',
+    'PAYMENT_DELETED',
+    'PAYMENT_REFUNDED',
+];
+const OPEN_STATUSES = ['PENDING', 'OVERDUE'] as const;
+const PAGE_SIZE = 100;
+
+/** Erro de uma chamada ao Asaas; a mensagem nunca contém a chave. */
+export class AsaasApiError extends Error {
+    constructor(
+        readonly status: number,
+        message: string,
+    ) {
+        super(message);
+        this.name = 'AsaasApiError';
+    }
+}
+
+/** Cliente HTTP da API v3 do Asaas; cada chamada leva as credenciais da empresa. */
+export class AsaasHttpGateway implements IAsaasGateway {
+    constructor(private readonly fetcher: typeof fetch = fetch) {}
+
+    async validate(credentials: AsaasCredentials) {
+        await this.request(credentials, 'GET', '/myAccount/accountNumber');
+        return { accountName: 'Conta Asaas' };
+    }
+
+    async registerWebhook(
+        credentials: AsaasCredentials,
+        input: { url: string; token: string; email: string },
+    ) {
+        const created = (await this.request(credentials, 'POST', '/webhooks', {
+            name: 'Kontal',
+            url: input.url,
+            email: input.email,
+            enabled: true,
+            interrupted: false,
+            sendType: 'NON_SEQUENTIALLY',
+            authToken: input.token,
+            events: WEBHOOK_EVENTS,
+        })) as { id: string };
+        return { id: created.id };
+    }
+
+    async removeWebhook(credentials: AsaasCredentials, id: string) {
+        await this.request(credentials, 'DELETE', `/webhooks/${encodeURIComponent(id)}`);
+    }
+
+    async createCustomer(credentials: AsaasCredentials, input: AsaasCustomerInput) {
+        const created = (await this.request(credentials, 'POST', '/customers', {
+            name: input.name,
+            cpfCnpj: input.document,
+            email: input.email,
+            mobilePhone: input.phone,
+            externalReference: input.externalReference,
+            notificationDisabled: true,
+        })) as { id: string };
+        return { id: created.id };
+    }
+
+    async createPayment(credentials: AsaasCredentials, input: AsaasPaymentInput) {
+        return mapAsaasPayment(
+            await this.request(credentials, 'POST', '/payments', {
+                customer: input.customerId,
+                billingType: input.billingType,
+                value: input.value,
+                dueDate: input.dueDate,
+                description: input.description,
+                externalReference: input.externalReference,
+            }),
+        );
+    }
+
+    /** O Asaas exige meio, valor e vencimento juntos; os que faltam vêm da cobrança atual. */
+    async updatePayment(credentials: AsaasCredentials, id: string, patch: AsaasPaymentPatch) {
+        const current = await this.getPayment(credentials, id);
+        return mapAsaasPayment(
+            await this.request(credentials, 'PUT', `/payments/${encodeURIComponent(id)}`, {
+                billingType: patch.billingType ?? current.billingType,
+                value: patch.value ?? current.originalValue,
+                dueDate: patch.dueDate ?? current.dueDate,
+            }),
+        );
+    }
+
+    async cancelPayment(credentials: AsaasCredentials, id: string) {
+        await this.request(credentials, 'DELETE', `/payments/${encodeURIComponent(id)}`);
+    }
+
+    async getPayment(credentials: AsaasCredentials, id: string) {
+        return mapAsaasPayment(
+            await this.request(credentials, 'GET', `/payments/${encodeURIComponent(id)}`),
+        );
+    }
+
+    async listOpenPayments(credentials: AsaasCredentials, since: Date) {
+        const found: AsaasPayment[] = [];
+        for (const status of OPEN_STATUSES) {
+            for (let offset = 0; ; offset += PAGE_SIZE) {
+                const query = new URLSearchParams({
+                    status,
+                    limit: String(PAGE_SIZE),
+                    offset: String(offset),
+                    'dateCreated[ge]': since.toISOString().slice(0, 10),
+                });
+                const page = (await this.request(
+                    credentials,
+                    'GET',
+                    `/payments?${query.toString()}`,
+                )) as { hasMore?: boolean; data?: unknown[] };
+                found.push(...(page.data ?? []).map(mapAsaasPayment));
+                if (!page.hasMore) break;
+            }
+        }
+        return found;
+    }
+
+    private async request(
+        credentials: AsaasCredentials,
+        method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+        path: string,
+        body?: unknown,
+    ): Promise<unknown> {
+        const response = await this.fetcher(`${BASE_URL[credentials.environment]}${path}`, {
+            method,
+            headers: {
+                access_token: credentials.apiKey,
+                'User-Agent': 'Kontal/1.0',
+                ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+            },
+            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        });
+        const data = (await response.json().catch(() => ({}))) as {
+            errors?: Array<{ description?: string }>;
+        };
+        if (response.ok) return data;
+        if (response.status === 401) throw new AsaasApiError(401, 'Asaas: chave de API inválida.');
+        throw new AsaasApiError(
+            response.status,
+            `Asaas: ${data.errors?.[0]?.description ?? `erro ${response.status}`}`,
+        );
+    }
+}

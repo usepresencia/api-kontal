@@ -56,7 +56,7 @@ export interface IAsaasGateway {
     validate(credentials: AsaasCredentials): Promise<{ accountName: string }>;
     registerWebhook(
         credentials: AsaasCredentials,
-        input: { url: string; token: string },
+        input: { url: string; token: string; email: string },
     ): Promise<{ id: string }>;
     removeWebhook(credentials: AsaasCredentials, id: string): Promise<void>;
     createCustomer(

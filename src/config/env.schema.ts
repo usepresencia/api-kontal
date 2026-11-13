@@ -91,6 +91,11 @@ export const envSchema = z
                 .regex(/^[a-fA-F0-9]{64}$/)
                 .optional(),
         ),
+        /** Troca o Asaas por um simulador em memória (somente desenvolvimento e testes). */
+        ASAAS_SIMULATED: z
+            .enum(['true', 'false'])
+            .default('false')
+            .transform(value => value === 'true'),
         META_APP_ID: optionalText,
         META_APP_SECRET: optionalText,
         META_CONFIG_ID: optionalText,
@@ -117,6 +122,10 @@ export const envSchema = z
         CLOUDINARY_API_KEY: optionalText,
         CLOUDINARY_API_SECRET: optionalText,
         CLOUDINARY_UPLOAD_PRESET: optionalText,
+    })
+    .refine(env => !(env.ASAAS_SIMULATED && env.NODE_ENV === 'production'), {
+        message: 'ASAAS_SIMULATED não pode ser usada em produção',
+        path: ['ASAAS_SIMULATED'],
     })
     .refine(
         env => {
