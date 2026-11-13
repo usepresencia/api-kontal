@@ -239,3 +239,42 @@ ambiente `EVOLUTION_WEBHOOK_ENABLED=false` desativa callbacks para localhost,
 e a UI confirma o pareamento consultando o provedor. Em produção, a variável
 padrão é `true`. O QR expira visualmente, mas a consulta continua enquanto a tela
 estiver aberta, permitindo reconhecer um pareamento concluído no celular.
+
+### Lembretes de vencimento
+
+O proprietário define em Meu perfil → Notificações → Lembretes de vencimento
+quando o Kontal avisa. Cada regra tem um momento (`BEFORE`, `ON_DUE` ou `AFTER`) e
+dias (1 a 30; `ON_DUE` não usa dias), em até cinco regras por tipo, com um
+template escolhido entre os compatíveis. Contas a pagar avisam os proprietários;
+contas a receber avisam a contraparte do título. A empresa começa com o padrão
+(pagar: 3 dias antes e no dia; receber: 3 dias antes, no dia e 3 dias depois) e
+as rotas ficam em `/company/reminder-rules` e `/company/reminder-deliveries`,
+exclusivas do proprietário.
+
+Um job diário às 08:00 de São Paulo (BullMQ, no mesmo Redis da mensageria)
+cria as entregas. Cada envio tem a identidade `título:momento:dias:destinatário`,
+e a unicidade `(evento, canal)` impede repetição se o job rodar de novo ou se
+recuperar a véspera. No envio, o título (em aberto, mesmo vencimento), a regra e o
+consentimento são revalidados; se algo mudou, a entrega é cancelada. Contraparte
+sem canal permitido gera um registro "Sem canal" no histórico, sem erro.
+
+### Consentimento da contraparte
+
+- **E-mail:** presumido. Todo e-mail leva um link assinado de descadastro
+  (`/descadastro` na web, `POST /public/consent/unsubscribe/:token` na API) e os
+  cabeçalhos `List-Unsubscribe` e `List-Unsubscribe-Post`. A chave do link deriva de
+  `ENCRYPTION_KEY`; não há variável nova.
+- **WhatsApp:** explícito. Ao cadastrar um cliente com telefone, e com o WhatsApp da
+  empresa conectado, sai o pedido de consentimento (template `consent`) com os botões
+  Aceito e Não quero. Só o clique em um botão altera o estado; texto digitado é
+  ignorado. A contraparte é achada pelo telefone de quem enviou e pela conexão.
+  Cada resposta traz o botão oposto (Parar lembretes, Receber lembretes) e usa as
+  respostas automáticas da empresa, editáveis em Meu perfil → WhatsApp → Respostas.
+- **Dono:** corrige o consentimento pelos checkboxes do cadastro; reativar quem optou
+  por sair exige confirmação e o registro guarda a origem (`OWNER`).
+
+Ao conectar o WhatsApp, o Kontal cria os templates padrão (pedido de consentimento,
+lembrete de vencimento e aviso de atraso) e as respostas automáticas, sem
+sobrescrever o que a empresa já editou. Na API oficial os templates seguem para
+aprovação da Meta e só são vinculados depois de aprovados; a Meta pode reclassificar
+um template como marketing, o que o torna incompatível até o dono ajustá-lo.
