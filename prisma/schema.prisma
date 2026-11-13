@@ -36,6 +36,7 @@ enum NotificationType {
   PAYABLE_PAID
   RECEIVABLE_CREATED
   RECEIVABLE_RECEIVED
+  SETTLEMENT_PENDING
 }
 
 enum EventKind {
@@ -157,6 +158,7 @@ enum PaymentMethod {
   DEBIT
   CREDIT
   PIX
+  BOLETO
 }
 
 enum SeriesKind {
@@ -200,6 +202,7 @@ model User {
 }
 
 model Company {
+  asaasIntegration          AsaasIntegration?
   whatsappConnection        WhatsAppConnection?
   whatsappLocalTemplates    WhatsAppLocalTemplate[]
   notificationDeliveries    NotificationDelivery[]
@@ -298,29 +301,30 @@ model BillingPlan {
 }
 
 model BillingAccount {
-  id              String           @id @default(uuid())
-  billingPlanId   String
-  parentId        String?
-  name            String
-  accountType     AccountType
-  nature          AccountNature
-  dreCategory     DreCategory?
-  balanceCategory BalanceCategory?
-  costBehavior    CostBehavior?
-  isActive        Boolean          @default(true)
-  code            String
-  sortKey         String
-  level           Int
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  billingPlan     BillingPlan      @relation(fields: [billingPlanId], references: [id], onDelete: Restrict)
-  parent          BillingAccount?  @relation("AccountTree", fields: [parentId], references: [id], onDelete: Restrict)
-  children        BillingAccount[] @relation("AccountTree")
-  presetAccounts  PresetAccount[]
-  titlesAsControl Title[]          @relation("TitleControlAccount")
-  titlesAsResult  Title[]          @relation("TitleResultAccount")
-  entries         Entry[]
-  journalLines    JournalLine[]
+  asaasIntegrations AsaasIntegration[]
+  id                String             @id @default(uuid())
+  billingPlanId     String
+  parentId          String?
+  name              String
+  accountType       AccountType
+  nature            AccountNature
+  dreCategory       DreCategory?
+  balanceCategory   BalanceCategory?
+  costBehavior      CostBehavior?
+  isActive          Boolean            @default(true)
+  code              String
+  sortKey           String
+  level             Int
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  billingPlan       BillingPlan        @relation(fields: [billingPlanId], references: [id], onDelete: Restrict)
+  parent            BillingAccount?    @relation("AccountTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children          BillingAccount[]   @relation("AccountTree")
+  presetAccounts    PresetAccount[]
+  titlesAsControl   Title[]            @relation("TitleControlAccount")
+  titlesAsResult    Title[]            @relation("TitleResultAccount")
+  entries           Entry[]
+  journalLines      JournalLine[]
 
   @@unique([billingPlanId, code])
   @@index([billingPlanId, parentId])
@@ -413,6 +417,7 @@ model TitleSeries {
 
 model Title {
   notifications          Notification[]
+  charge                 TitleCharge?
   id                     String                 @id @default(uuid())
   companyId              String
   presetId               String
@@ -557,6 +562,119 @@ model CompanyInvitation {
 
   @@unique([companyId, email])
   @@index([email, status, expiresAt])
+}
+
+enum AsaasEnvironment {
+  SANDBOX
+  PRODUCTION
+}
+
+enum AsaasMethod {
+  PIX
+  BOLETO
+  CREDIT_CARD
+}
+
+enum ChargeStatus {
+  PENDING
+  CONFIRMED
+  RECEIVED
+  OVERDUE
+  CANCELLED
+}
+
+enum PendingSettlementReason {
+  MISSING_ROLE
+  PERIOD_CLOSED
+  TITLE_NOT_OPEN
+  OTHER
+}
+
+enum PendingSettlementStatus {
+  OPEN
+  RESOLVED
+}
+
+model AsaasIntegration {
+  id               String              @id @default(uuid())
+  companyId        String              @unique
+  environment      AsaasEnvironment
+  apiKeyCiphertext String
+  apiKeyLast4      String
+  webhookTokenHash String
+  webhookId        String?
+  webhookStatus    String              @default("OK")
+  methods          AsaasMethod[]
+  chargeByDefault  Boolean             @default(false)
+  cashAccountId    String
+  status           String              @default("CONNECTED")
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  company          Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  cashAccount      BillingAccount      @relation(fields: [cashAccountId], references: [id], onDelete: Restrict)
+  charges          TitleCharge[]
+  webhookEvents    AsaasWebhookEvent[]
+
+  @@index([cashAccountId])
+}
+
+model TitleCharge {
+  id              String              @id @default(uuid())
+  companyId       String
+  titleId         String              @unique
+  integrationId   String
+  asaasPaymentId  String
+  asaasCustomerId String
+  publicToken     String              @unique
+  methods         AsaasMethod[]
+  billingType     AsaasMethod?
+  status          ChargeStatus        @default(PENDING)
+  amount          Decimal             @db.Decimal(12, 2)
+  invoiceUrl      String
+  outdated        Boolean             @default(false)
+  lastError       String?
+  settledEntryId  String?             @unique
+  paidMethod      PaymentMethod?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  title           Title               @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  integration     AsaasIntegration    @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  pending         PendingSettlement[]
+
+  @@unique([integrationId, asaasPaymentId])
+  @@index([companyId, status])
+}
+
+model AsaasWebhookEvent {
+  id             String           @id @default(uuid())
+  integrationId  String
+  eventId        String
+  type           String
+  asaasPaymentId String
+  receivedAt     DateTime         @default(now())
+  processedAt    DateTime?
+  integration    AsaasIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@unique([integrationId, eventId])
+}
+
+model PendingSettlement {
+  id             String                  @id @default(uuid())
+  companyId      String
+  chargeId       String
+  titleId        String
+  reason         PendingSettlementReason
+  missingRole    PresetRole?
+  status         PendingSettlementStatus @default(OPEN)
+  payload        Json
+  lastNotifiedAt DateTime?
+  resolvedAt     DateTime?
+  resolvedById   String?
+  createdAt      DateTime                @default(now())
+  charge         TitleCharge             @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status])
+  @@index([chargeId])
 }
 
 model Notification {
@@ -759,6 +877,7 @@ enum WhatsAppTemplatePurpose {
   reminder_overdue
   title_created
   title_settled
+  charge
 }
 
 enum WhatsAppAutoReplyKind {
