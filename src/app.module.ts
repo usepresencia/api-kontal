@@ -1,3 +1,4 @@
+import { RemindersModule } from '@/presentation/reminders/reminders.module.js';
 import { NotificationsModule } from '@/presentation/notifications/notifications.module.js';
 import { InvitationsModule } from '@/presentation/invitations/invitations.module.js';
 import { MessagingModule } from '@/infrastructure/messaging/messaging.module.js';
@@ -33,6 +34,7 @@ import { ReportsModule } from '@/presentation/reports/reports.module.js';
         InvitationsModule,
         WhatsAppModule,
         NotificationsModule,
+        RemindersModule,
         MessagingModule,
         CompaniesModule,
         BillingModule,

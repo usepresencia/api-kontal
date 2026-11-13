@@ -667,6 +667,7 @@ model ReminderRule {
   company    Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
   deliveries NotificationDelivery[]
 
+  @@unique([companyId, kind, timing, days])
   @@index([companyId, kind])
 }
 
