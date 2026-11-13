@@ -43,8 +43,8 @@ export class AsaasIntegrationController {
         return this.readiness.check(companyId);
     }
 
-    @Get() get(@TenantId() companyId: string) {
-        return this.integration.get(companyId);
+    @Get() async get(@TenantId() companyId: string) {
+        return { integration: await this.integration.get(companyId) };
     }
 
     @Post() @HttpCode(200) connect(

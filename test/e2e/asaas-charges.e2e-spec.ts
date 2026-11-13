@@ -62,7 +62,7 @@ describe('cobrança do título no Asaas', () => {
             .get(`/api/v1/titles/${title.id}/charge`)
             .set(await asAdmin())
             .expect(200);
-        expect(body.link).toBe(`https://app.kontal.test/pagar/${charge!.publicToken}`);
+        expect(body.charge.link).toBe(`https://app.kontal.test/pagar/${charge!.publicToken}`);
     });
 
     it('conta a pagar e pedido desligado não geram cobrança', async () => {

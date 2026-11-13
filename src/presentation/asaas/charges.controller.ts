@@ -31,8 +31,8 @@ const createSchema = z.strictObject({
 export class ChargesController {
     constructor(private readonly charges: ChargeService) {}
 
-    @Get() get(@TenantId() companyId: string, @Param('id', new ParseUUIDPipe()) id: string) {
-        return this.charges.get(companyId, id);
+    @Get() async get(@TenantId() companyId: string, @Param('id', new ParseUUIDPipe()) id: string) {
+        return { charge: await this.charges.get(companyId, id) };
     }
 
     @Post()

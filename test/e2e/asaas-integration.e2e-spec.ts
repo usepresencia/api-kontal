@@ -53,6 +53,7 @@ describe('integração com o Asaas', () => {
         });
         expect(JSON.stringify(connected.body)).not.toContain('chave-muito-secreta');
         const read = await api().get('/api/v1/company/integrations/asaas').set(headers).expect(200);
+        expect(read.body.integration).toMatchObject({ apiKeyLast4: '1234' });
         expect(JSON.stringify(read.body)).not.toContain('chave-muito-secreta');
         const row = await db().asaasIntegration.findUniqueOrThrow({
             where: { companyId: seed.company.id },
@@ -91,8 +92,8 @@ describe('integração com o Asaas', () => {
         expect(updated.body).toMatchObject({ methods: ['CREDIT_CARD'], chargeByDefault: false });
         await api().post('/api/v1/company/integrations/asaas/test').set(headers).expect(200);
         await api().delete('/api/v1/company/integrations/asaas').set(headers).expect(204);
-        expect((await api().get('/api/v1/company/integrations/asaas').set(headers)).body).toEqual(
-            {},
-        );
+        expect((await api().get('/api/v1/company/integrations/asaas').set(headers)).body).toEqual({
+            integration: null,
+        });
     });
 });
