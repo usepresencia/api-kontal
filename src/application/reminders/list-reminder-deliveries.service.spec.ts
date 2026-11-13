@@ -1,0 +1,83 @@
+import { describe, expect, it, vi } from 'vitest';
+import type {
+    IReminderDeliveryReadRepository,
+    ReminderDeliveryRow,
+} from '@/domain/reminders/reminder-delivery.read-repository.interface.js';
+import { ListReminderDeliveriesService } from './list-reminder-deliveries.service.js';
+
+const row = (partial: Partial<ReminderDeliveryRow>): ReminderDeliveryRow => ({
+    id: 'd1',
+    eventId: 't1:BEFORE:3:u1',
+    type: 'PAYABLE_DUE',
+    channel: 'WHATSAPP',
+    status: 'SENT',
+    titleDescription: 'Aluguel do escritório',
+    recipientName: 'Cesar Pisa',
+    createdAt: new Date('2026-11-12T11:00:00.000Z'),
+    availableAt: new Date('2026-11-12T11:00:00.000Z'),
+    ...partial,
+});
+
+function serviceWith(rows: ReminderDeliveryRow[]) {
+    const list = vi.fn<IReminderDeliveryReadRepository['list']>(async (_c, _s, request) => ({
+        items: rows,
+        page: request.page,
+        pageSize: request.pageSize,
+        total: rows.length,
+    }));
+    return { service: new ListReminderDeliveriesService({ list }), list };
+}
+
+describe('ListReminderDeliveriesService', () => {
+    it('mapeia o item com tipo, momento, dias e destinatário', async () => {
+        const { service } = serviceWith([row({})]);
+        const page = await service.list('c1', null, { page: 1, pageSize: 10 });
+        expect(page.items[0]).toEqual({
+            id: 'd1',
+            titleDescription: 'Aluguel do escritório',
+            kind: 'PAYABLE',
+            timing: 'BEFORE',
+            days: 3,
+            recipientLabel: 'Cesar Pisa',
+            channel: 'WHATSAPP',
+            status: 'SENT',
+            at: new Date('2026-11-12T11:00:00.000Z'),
+        });
+    });
+
+    it.each([
+        ['PENDING', 'SCHEDULED'],
+        ['SENDING', 'SCHEDULED'],
+        ['RETRYING', 'SCHEDULED'],
+        ['SENT', 'SENT'],
+        ['CANCELLED', 'CANCELLED'],
+        ['FAILED', 'FAILED'],
+        ['NO_CHANNEL', 'NO_CHANNEL'],
+    ])('traduz %s para %s', async (raw, expected) => {
+        const { service } = serviceWith([row({ status: raw })]);
+        const page = await service.list('c1', null, { page: 1, pageSize: 10 });
+        expect(page.items[0].status).toBe(expected);
+    });
+
+    it('usa o horário agendado para o que ainda não saiu', async () => {
+        const later = new Date('2026-11-13T11:00:00.000Z');
+        const { service } = serviceWith([row({ status: 'PENDING', availableAt: later })]);
+        expect((await service.list('c1', null, { page: 1, pageSize: 10 })).items[0].at).toEqual(
+            later,
+        );
+    });
+
+    it('lê o tipo de recebimento e o atraso a partir do tipo e do eventId', async () => {
+        const { service } = serviceWith([
+            row({ type: 'RECEIVABLE_OVERDUE', eventId: 't2:AFTER:7:p1' }),
+        ]);
+        const item = (await service.list('c1', null, { page: 1, pageSize: 10 })).items[0];
+        expect(item).toMatchObject({ kind: 'RECEIVABLE', timing: 'AFTER', days: 7 });
+    });
+
+    it('repassa a empresa, o filtro e a paginação ao repositório', async () => {
+        const { service, list } = serviceWith([]);
+        await service.list('c1', 'SCHEDULED', { page: 2, pageSize: 5 });
+        expect(list).toHaveBeenCalledWith('c1', 'SCHEDULED', { page: 2, pageSize: 5 });
+    });
+});

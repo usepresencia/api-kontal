@@ -1,6 +1,8 @@
 import { REMINDER_RULE_REPOSITORY } from '@/domain/reminders/reminder-rule.repository.interface.js';
 import { REMINDER_SCHEDULE_REPOSITORY } from '@/domain/reminders/reminder-schedule.repository.interface.js';
 import { ReminderSchedulePrismaRepository } from './reminder-schedule.prisma.repository.js';
+import { REMINDER_DELIVERY_READ_REPOSITORY } from '@/domain/reminders/reminder-delivery.read-repository.interface.js';
+import { ReminderDeliveryReadPrismaRepository } from './reminder-delivery.read.prisma.repository.js';
 import { ReminderRulePrismaRepository } from './reminder-rule.prisma.repository.js';
 import { MESSAGE_DELIVERY_REPOSITORY } from '@/domain/notifications/message-delivery.repository.interface.js';
 import { MessageDeliveryPrismaRepository } from './message-delivery.prisma.repository.js';
@@ -63,6 +65,10 @@ import { UserPrismaRepository } from '@/infrastructure/persistence/user.prisma.r
     providers: [
         { provide: MESSAGE_DELIVERY_REPOSITORY, useClass: MessageDeliveryPrismaRepository },
         { provide: REMINDER_RULE_REPOSITORY, useClass: ReminderRulePrismaRepository },
+        {
+            provide: REMINDER_DELIVERY_READ_REPOSITORY,
+            useClass: ReminderDeliveryReadPrismaRepository,
+        },
         { provide: REMINDER_SCHEDULE_REPOSITORY, useClass: ReminderSchedulePrismaRepository },
         { provide: NOTIFICATION_PREFERENCES, useClass: NotificationPreferencesPrismaRepository },
         { provide: INVITATION_UNIT_OF_WORK, useClass: InvitationPrismaUnitOfWork },
@@ -93,6 +99,7 @@ import { UserPrismaRepository } from '@/infrastructure/persistence/user.prisma.r
     exports: [
         MESSAGE_DELIVERY_REPOSITORY,
         REMINDER_RULE_REPOSITORY,
+        REMINDER_DELIVERY_READ_REPOSITORY,
         REMINDER_SCHEDULE_REPOSITORY,
         NOTIFICATION_PREFERENCES,
         INVITATION_UNIT_OF_WORK,
