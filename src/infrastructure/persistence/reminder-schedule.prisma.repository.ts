@@ -6,6 +6,7 @@ import type {
 import type {
     DueTitle,
     IReminderScheduleRepository,
+    PartyReminderEnqueueInput,
     ReminderEnqueueInput,
 } from '@/domain/reminders/reminder-schedule.repository.interface.js';
 import { deterministicUuid } from '@/utils/deterministic-uuid.js';
@@ -55,9 +56,29 @@ export class ReminderSchedulePrismaRepository implements IReminderScheduleReposi
                 amount: true,
                 expirationDate: true,
                 partyId: true,
+                party: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true,
+                        phone: true,
+                        consents: { select: { channel: true, status: true } },
+                    },
+                },
             },
         });
-        return rows.map(row => ({ ...row, amount: Number(row.amount) }));
+        return rows.map(({ party, ...row }) => ({
+            ...row,
+            amount: Number(row.amount),
+            party: {
+                id: party.id,
+                name: party.name,
+                email: party.email,
+                phone: party.phone,
+                emailConsent: party.consents.find(c => c.channel === 'EMAIL')?.status ?? null,
+                whatsappConsent: party.consents.find(c => c.channel === 'WHATSAPP')?.status ?? null,
+            },
+        }));
     }
 
     async ownerIds(companyId: string): Promise<string[]> {
@@ -112,5 +133,28 @@ export class ReminderSchedulePrismaRepository implements IReminderScheduleReposi
             }
             return created;
         });
+    }
+
+    async enqueueForParty(input: PartyReminderEnqueueInput): Promise<number> {
+        const result = await this.db.notificationDelivery.createMany({
+            data: [
+                {
+                    eventId: input.eventId,
+                    channel: input.channel,
+                    userId: null,
+                    partyId: input.partyId,
+                    companyId: input.companyId,
+                    type: input.type,
+                    title: input.title,
+                    description: input.description,
+                    titleId: input.titleId,
+                    ruleId: input.ruleId,
+                    expirationSnapshot: input.expirationSnapshot,
+                    status: input.noChannel ? 'NO_CHANNEL' : 'PENDING',
+                },
+            ],
+            skipDuplicates: true,
+        });
+        return result.count;
     }
 }

@@ -28,7 +28,7 @@ export class MessageDeliveryPrismaRepository implements IMessageDeliveryReposito
             },
         });
         if (!claimed.count) return null;
-        return this.db.notificationDelivery.findUniqueOrThrow({
+        const row = await this.db.notificationDelivery.findUniqueOrThrow({
             where: { id },
             include: {
                 user: {
@@ -41,7 +41,15 @@ export class MessageDeliveryPrismaRepository implements IMessageDeliveryReposito
                     },
                 },
                 company: { select: { isActive: true } },
-                titleRecord: { select: { status: true, expirationDate: true } },
+                party: { select: { name: true, email: true, phone: true } },
+                titleRecord: {
+                    select: {
+                        status: true,
+                        expirationDate: true,
+                        description: true,
+                        amount: true,
+                    },
+                },
                 rule: { select: { isActive: true } },
                 invitation: {
                     include: {
@@ -59,6 +67,19 @@ export class MessageDeliveryPrismaRepository implements IMessageDeliveryReposito
                 },
             },
         });
+        return {
+            ...row,
+            titleRecord: row.titleRecord
+                ? { ...row.titleRecord, amount: Number(row.titleRecord.amount) }
+                : null,
+        };
+    }
+    async consent(partyId: string, channel: 'EMAIL' | 'WHATSAPP') {
+        const row = await this.db.partyConsent.findUnique({
+            where: { partyId_channel: { partyId, channel } },
+            select: { status: true },
+        });
+        return row?.status ?? null;
     }
     async preference(userId: string, type: NotificationType) {
         return (

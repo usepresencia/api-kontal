@@ -4,9 +4,10 @@ import { InvitationsModule } from '@/presentation/invitations/invitations.module
 import { WhatsAppModule } from '@/presentation/whatsapp/whatsapp.module.js';
 import { MessageDeliveryService } from '@/application/notifications/message-delivery.service.js';
 import { ReminderSchedulerService } from '@/application/reminders/reminder-scheduler.service.js';
+import { ConsentModule } from '@/presentation/consent/consent.module.js';
 import { BullMessageQueue } from './bull-message-queue.js';
 @Module({
-    imports: [EmailModule, InvitationsModule, WhatsAppModule],
+    imports: [EmailModule, InvitationsModule, WhatsAppModule, ConsentModule],
     providers: [MessageDeliveryService, ReminderSchedulerService, BullMessageQueue],
     exports: [MessageDeliveryService],
 })

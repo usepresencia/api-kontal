@@ -9,12 +9,18 @@ import type {
 import type { InvitationDeliveryService } from '@/application/invitations/invitation-delivery.service.js';
 import type { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
 import { MessageDeliveryService } from './message-delivery.service.js';
-const repository = { claim: vi.fn(), preference: vi.fn(), finish: vi.fn() };
+const repository = { claim: vi.fn(), preference: vi.fn(), finish: vi.fn(), consent: vi.fn() };
 const mail = { assertReady: vi.fn(), send: vi.fn() },
-    whatsapp = { send: vi.fn() },
+    whatsapp = { send: vi.fn(), sendPurpose: vi.fn() },
     invitations = { send: vi.fn() };
 const tx = { sendCounts: vi.fn(), recordSend: vi.fn() };
 const work = { transaction: vi.fn() };
+const partyConsent = {
+    unsubscribeLinks: vi.fn(() => ({
+        page: 'https://app.kontal.test/descadastro?token=abc.def',
+        oneClick: 'https://api.kontal.test/api/v1/public/consent/unsubscribe/abc.def',
+    })),
+};
 const service = new MessageDeliveryService(
     repository as IMessageDeliveryRepository,
     mail as IEmailTransport,
@@ -22,6 +28,7 @@ const service = new MessageDeliveryService(
     invitations as unknown as InvitationDeliveryService,
     work as IInvitationUnitOfWork,
     { get: () => 'https://app.kontal.test' } as unknown as ConfigService<Env, true>,
+    partyConsent as never,
 );
 let row: MessageDelivery;
 beforeEach(() => {
@@ -49,6 +56,8 @@ beforeEach(() => {
         expirationSnapshot: null,
         titleRecord: null,
         rule: null,
+        partyId: null,
+        party: null,
     };
     repository.claim.mockImplementation(async () => row);
     repository.preference.mockResolvedValue({ inApp: true, email: true, whatsapp: true });
@@ -217,6 +226,106 @@ describe('lembretes de vencimento', () => {
         repository.preference.mockResolvedValue({ whatsapp: false });
         await service.deliver(row.id);
         expect(whatsapp.send).not.toHaveBeenCalled();
+        expect(repository.finish).toHaveBeenCalledWith(row, 'CANCELLED');
+    });
+});
+
+function toParty(overrides: Partial<MessageDelivery> = {}) {
+    const due = new Date('2026-11-15T00:00:00.000Z');
+    Object.assign(row, {
+        userId: null,
+        user: null,
+        type: 'RECEIVABLE_DUE',
+        title: 'Conta a receber vence em 3 dias',
+        description: 'Mensalidade · R$ 1.250,00',
+        partyId: 'party-1',
+        party: {
+            name: 'Acme Comércio',
+            email: 'financeiro@acme.example',
+            phone: '(11) 98888-7777',
+        },
+        titleId: 'title-1',
+        expirationSnapshot: due,
+        titleRecord: {
+            status: 'OPEN',
+            expirationDate: due,
+            description: 'Mensalidade de novembro',
+            amount: 1250,
+        },
+        rule: { isActive: true },
+        ...overrides,
+    });
+    repository.consent.mockResolvedValue(null);
+}
+describe('lembretes para a contraparte', () => {
+    it('e-mail leva o link de descadastro no texto e nos cabeçalhos', async () => {
+        toParty({ channel: 'EMAIL' });
+        await service.deliver(row.id);
+        expect(mail.send).toHaveBeenCalledWith(
+            expect.objectContaining({
+                to: 'financeiro@acme.example',
+                subject: 'Conta a receber vence em 3 dias',
+                text: expect.stringContaining('https://app.kontal.test/descadastro?token=abc.def'),
+                headers: {
+                    'List-Unsubscribe':
+                        '<https://api.kontal.test/api/v1/public/consent/unsubscribe/abc.def>',
+                    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+                },
+            }),
+        );
+        expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
+    });
+
+    it('WhatsApp usa a finalidade de vencimento com nome, descrição, valor e data', async () => {
+        toParty({ channel: 'WHATSAPP' });
+        repository.consent.mockResolvedValue('ACCEPTED');
+        await service.deliver(row.id);
+        expect(whatsapp.sendPurpose).toHaveBeenCalledWith(
+            'company',
+            '(11) 98888-7777',
+            'reminder_due',
+            ['Acme Comércio', 'Mensalidade de novembro', 'R$ 1.250,00', '15/11/2026'],
+        );
+        expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
+    });
+
+    it('atraso usa a finalidade de atraso', async () => {
+        toParty({ channel: 'WHATSAPP', type: 'RECEIVABLE_OVERDUE' });
+        repository.consent.mockResolvedValue('ACCEPTED');
+        await service.deliver(row.id);
+        expect(whatsapp.sendPurpose).toHaveBeenCalledWith(
+            'company',
+            expect.any(String),
+            'reminder_overdue',
+            expect.any(Array),
+        );
+    });
+
+    it.each([
+        ['e-mail descadastrado depois da criação', 'EMAIL', 'OPTED_OUT'],
+        ['WhatsApp revogado depois da criação', 'WHATSAPP', 'REFUSED'],
+        ['WhatsApp que nunca foi aceito', 'WHATSAPP', 'PENDING'],
+    ] as const)('cancela sem enviar: %s', async (_name, channel, status) => {
+        toParty({ channel });
+        repository.consent.mockResolvedValue(status);
+        await service.deliver(row.id);
+        expect(mail.send).not.toHaveBeenCalled();
+        expect(whatsapp.sendPurpose).not.toHaveBeenCalled();
+        expect(repository.finish).toHaveBeenCalledWith(row, 'CANCELLED');
+    });
+
+    it('cancela quando o título foi pago', async () => {
+        toParty({
+            channel: 'EMAIL',
+            titleRecord: {
+                status: 'SETTLED',
+                expirationDate: new Date('2026-11-15T00:00:00.000Z'),
+                description: 'x',
+                amount: 1,
+            },
+        });
+        await service.deliver(row.id);
+        expect(mail.send).not.toHaveBeenCalled();
         expect(repository.finish).toHaveBeenCalledWith(row, 'CANCELLED');
     });
 });

@@ -3,6 +3,7 @@ import type { ReminderRule } from '@/domain/reminders/reminder-rule.repository.i
 import type {
     DueTitle,
     IReminderScheduleRepository,
+    PartyReminderEnqueueInput,
     ReminderEnqueueInput,
 } from '@/domain/reminders/reminder-schedule.repository.interface.js';
 import { ReminderSchedulerService } from './reminder-scheduler.service.js';
@@ -31,6 +32,7 @@ function fake(options: {
     const queries: { expiration: string; createdBefore?: Date; kind: string }[] = [];
     const seen = new Set<string>();
     const sent: ReminderEnqueueInput[] = [];
+    const partySent: PartyReminderEnqueueInput[] = [];
     const repo: IReminderScheduleRepository = {
         activeRules: async () => options.rules,
         dueTitles: async (_company, kind, expiration, createdBefore) => {
@@ -48,8 +50,15 @@ function fake(options: {
             sent.push(input);
             return 1;
         },
+        enqueueForParty: async input => {
+            const key = `${input.eventId}|${input.channel}`;
+            if (seen.has(key)) return 0;
+            seen.add(key);
+            partySent.push(input);
+            return 1;
+        },
     };
-    return { repo, queries, sent };
+    return { repo, queries, sent, partySent };
 }
 
 const title = (partial: Partial<DueTitle> = {}): DueTitle => ({
@@ -59,6 +68,14 @@ const title = (partial: Partial<DueTitle> = {}): DueTitle => ({
     amount: 4800,
     expirationDate: day('2026-11-15'),
     partyId: 'p1',
+    party: {
+        id: 'p1',
+        name: 'Acme Comércio',
+        email: 'financeiro@acme.example',
+        phone: '(11) 98888-7777',
+        emailConsent: null,
+        whatsappConsent: 'ACCEPTED',
+    },
     ...partial,
 });
 
@@ -121,12 +138,101 @@ describe('ReminderSchedulerService', () => {
     });
 
     it('não envia contas a receber ao dono', async () => {
-        const { repo, sent, queries } = fake({
+        const { repo, sent } = fake({
             rules: [rule({ kind: 'RECEIVABLE' })],
             titles: { '2026-11-15': [title()] },
         });
         await new ReminderSchedulerService(repo).run(NOW);
         expect(sent).toHaveLength(0);
-        expect(queries).toHaveLength(0);
+    });
+
+    describe('contas a receber (contraparte)', () => {
+        const receivable = rule({ kind: 'RECEIVABLE', id: 'rule-r' });
+        const party = (partial: Partial<DueTitle['party']>) => ({
+            ...title().party,
+            ...partial,
+        });
+
+        it('cria um envio por canal permitido: e-mail presumido e WhatsApp aceito', async () => {
+            const { repo, partySent } = fake({
+                rules: [receivable],
+                titles: { '2026-11-15': [title()] },
+            });
+            await new ReminderSchedulerService(repo).run(NOW);
+            expect(partySent.map(s => s.channel)).toEqual(['EMAIL', 'WHATSAPP']);
+            expect(partySent[0]).toMatchObject({
+                partyId: 'p1',
+                type: 'RECEIVABLE_DUE',
+                eventId: 't1:BEFORE:3:p1',
+                title: 'Conta a receber vence em 3 dias',
+            });
+        });
+
+        it('sem telefone envia só por e-mail', async () => {
+            const { repo, partySent } = fake({
+                rules: [receivable],
+                titles: { '2026-11-15': [title({ party: party({ phone: '' }) })] },
+            });
+            await new ReminderSchedulerService(repo).run(NOW);
+            expect(partySent.map(s => s.channel)).toEqual(['EMAIL']);
+        });
+
+        it('WhatsApp aguardando resposta não recebe', async () => {
+            const { repo, partySent } = fake({
+                rules: [receivable],
+                titles: {
+                    '2026-11-15': [title({ party: party({ whatsappConsent: 'PENDING' }) })],
+                },
+            });
+            await new ReminderSchedulerService(repo).run(NOW);
+            expect(partySent.map(s => s.channel)).toEqual(['EMAIL']);
+        });
+
+        it('sem nenhum canal permitido grava um envio "Sem canal", sem erro', async () => {
+            const { repo, partySent } = fake({
+                rules: [receivable],
+                titles: {
+                    '2026-11-15': [
+                        title({
+                            party: party({
+                                emailConsent: 'OPTED_OUT',
+                                whatsappConsent: 'REFUSED',
+                            }),
+                        }),
+                    ],
+                },
+            });
+            await new ReminderSchedulerService(repo).run(NOW);
+            expect(partySent).toHaveLength(1);
+            expect(partySent[0]).toMatchObject({ noChannel: true, channel: 'EMAIL' });
+        });
+
+        it('contraparte sem e-mail nem telefone também fica "Sem canal"', async () => {
+            const { repo, partySent } = fake({
+                rules: [receivable],
+                titles: { '2026-11-15': [title({ party: party({ email: '', phone: '' }) })] },
+            });
+            await new ReminderSchedulerService(repo).run(NOW);
+            expect(partySent).toEqual([expect.objectContaining({ noChannel: true })]);
+        });
+
+        it('depois do vencimento usa o tipo e o texto de atraso', async () => {
+            const { repo, partySent } = fake({
+                rules: [{ ...receivable, timing: 'AFTER', days: 3 }],
+                titles: { '2026-11-09': [title({ expirationDate: day('2026-11-09') })] },
+            });
+            await new ReminderSchedulerService(repo).run(NOW);
+            expect(partySent[0]).toMatchObject({
+                type: 'RECEIVABLE_OVERDUE',
+                title: 'Conta a receber venceu há 3 dias',
+            });
+        });
+
+        it('rodar duas vezes não duplica', async () => {
+            const { repo } = fake({ rules: [receivable], titles: { '2026-11-15': [title()] } });
+            const service = new ReminderSchedulerService(repo);
+            expect((await service.run(NOW)).created).toBe(2);
+            expect((await service.run(NOW)).created).toBe(0);
+        });
     });
 });

@@ -14,10 +14,17 @@ import {
 } from '@/domain/notifications/message-delivery.repository.interface.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
+import { canReceive } from '@/domain/consent/party-consent.js';
+import { PartyConsentService } from '@/application/consent/party-consent.service.js';
 import { InvitationDeliveryService } from '@/application/invitations/invitation-delivery.service.js';
 import { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
 
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);
+const money = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 });
+const brDate = (date: Date) => {
+    const iso = dayOf(date);
+    return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+};
 
 /** Um lembrete só vale se o título segue em aberto, com o mesmo vencimento, e a regra segue ativa. */
 function reminderStillValid(row: MessageDelivery): boolean {
@@ -40,7 +47,44 @@ export class MessageDeliveryService {
         private readonly invitations: InvitationDeliveryService,
         @Inject(INVITATION_UNIT_OF_WORK) private readonly work: IInvitationUnitOfWork,
         private readonly config: ConfigService<Env, true>,
+        private readonly partyConsent: PartyConsentService,
     ) {}
+    /** Envia o lembrete à contraparte: e-mail com link de descadastro ou WhatsApp por template. */
+    private async sendToParty(row: MessageDelivery) {
+        const party = row.party!;
+        if (row.channel === 'EMAIL') {
+            const links = this.partyConsent.unsubscribeLinks(row.partyId!, row.companyId);
+            this.mail.assertReady();
+            await this.mail.send({
+                to: party.email,
+                subject: row.title,
+                text: `${row.title}\n\n${row.description}\n\nPara deixar de receber estes avisos: ${links.page}`,
+                category: 'notification',
+                variables: {
+                    title: row.title,
+                    description: row.description,
+                    action_url: links.page,
+                },
+                headers: {
+                    'List-Unsubscribe': `<${links.oneClick}>`,
+                    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+                },
+            });
+            return;
+        }
+        const title = row.titleRecord!;
+        await this.whatsapp.sendPurpose(
+            row.companyId,
+            party.phone,
+            row.type === 'RECEIVABLE_OVERDUE' ? 'reminder_overdue' : 'reminder_due',
+            [
+                party.name,
+                title.description,
+                `R$ ${money.format(title.amount)}`,
+                brDate(title.expirationDate),
+            ],
+        );
+    }
     async deliver(id: string): Promise<void> {
         const row = await this.repository.claim(id);
         if (!row) return;
@@ -74,6 +118,12 @@ export class MessageDeliveryService {
                             });
                         });
                     await this.invitations.send(invite, row.channel);
+                    status = 'SENT';
+                }
+            } else if (row.company.isActive && row.party && row.partyId) {
+                const consent = await this.repository.consent(row.partyId, row.channel);
+                if (reminderStillValid(row) && canReceive(row.channel, consent)) {
+                    await this.sendToParty(row);
                     status = 'SENT';
                 }
             } else if (row.company.isActive && row.user) {
