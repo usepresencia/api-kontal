@@ -17,6 +17,67 @@ const grantBody = (companyId: string, overrides: Record<string, unknown> = {}) =
     ...overrides,
 });
 
+const companyBody = (overrides: Record<string, unknown> = {}) => ({
+    eventId: 'tenant:abc',
+    name: 'Kontal Empresa',
+    cnpj: '58.605.846/0001-35',
+    ownerEmail: 'Dono.Kontal@Presencia.test',
+    ownerName: 'Maria Dona',
+    ...overrides,
+});
+
+describe('provisionamento de empresa pelo console (chave de serviço)', () => {
+    it('401 sem a chave, e nada é criado', async () => {
+        await api().post('/api/v1/provisioning/companies').send(companyBody()).expect(401);
+        expect(await db().company.count()).toBe(0);
+    });
+
+    it('cria a empresa com o plano de contas e dá acesso de dono; repetir não duplica', async () => {
+        const first = await api()
+            .post('/api/v1/provisioning/companies')
+            .set(keyHeader)
+            .send(companyBody())
+            .expect(200);
+        expect(first.body).toMatchObject({ companyStatus: 'created', ownerGranted: true });
+        const company = await db().company.findUniqueOrThrow({
+            where: { id: first.body.companyId },
+        });
+        expect(company).toMatchObject({
+            name: 'Kontal Empresa',
+            socialReason: 'Kontal Empresa',
+            cnpj: '58605846000135',
+            email: 'dono.kontal@presencia.test',
+        });
+        expect(await db().billingPlan.count({ where: { companyId: company.id } })).toBe(1);
+        const account = await firebaseAuth().getUserByEmail('dono.kontal@presencia.test');
+        expect(account.customClaims?.kontalMemberships).toEqual([
+            { companyId: company.id, role: 'OWNER' },
+        ]);
+
+        const again = await api()
+            .post('/api/v1/provisioning/companies')
+            .set(keyHeader)
+            .send(companyBody())
+            .expect(200);
+        expect(again.body).toEqual({
+            companyId: company.id,
+            companyStatus: 'existing',
+            ownerGranted: false,
+        });
+        expect(await db().company.count()).toBe(1);
+        expect(await db().billingPlan.count({ where: { companyId: company.id } })).toBe(1);
+    });
+
+    it('CNPJ inválido é recusado e nada é criado', async () => {
+        await api()
+            .post('/api/v1/provisioning/companies')
+            .set(keyHeader)
+            .send(companyBody({ cnpj: '11.111.111/1111-11' }))
+            .expect(400);
+        expect(await db().company.count()).toBe(0);
+    });
+});
+
 describe('provisionamento de acesso (chave de serviço)', () => {
     it('401 sem a chave ou com chave errada, e nada é criado', async () => {
         const company = await createCompanyFixture(db());

@@ -105,6 +105,18 @@ npm run commit
 
 Commits fora do padrão não passam no CI (`commitlint`).
 
+## Provisionamento por outros sistemas
+
+Com a chave `PROVISIONING_API_KEY` (cabeçalho `X-Service-Key`), o console do Presencia cria o acesso
+dos clientes do plano Kontal. As rotas são idempotentes pela chave `eventId`.
+
+- `POST /provisioning/companies` cria a empresa (pelo CNPJ), aplica o plano de contas de tecnologia
+  e dá acesso de dono ao e-mail informado. O console só informa nome, CNPJ e dono; abertura, CNAE,
+  regime, telefone e endereço entram com valores provisórios (`A informar`) para o dono completar em
+  Meu perfil > Empresa.
+- `POST /provisioning/access` e `POST /provisioning/access/revoke` dão e tiram o acesso a uma
+  empresa que já existe.
+
 ## Rodando localmente
 
 ```bash
