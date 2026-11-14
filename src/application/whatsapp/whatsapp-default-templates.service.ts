@@ -2,19 +2,20 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
     WHATSAPP_TEMPLATE_REPOSITORY,
     compatibleTemplate,
+    templateNamespace,
     type IWhatsAppTemplateRepository,
     type TemplateDraft,
     type TemplatePurpose,
 } from '@/domain/whatsapp/whatsapp-template.js';
-import { WHATSAPP_REPOSITORY, type IWhatsAppRepository } from '@/domain/whatsapp/whatsapp.ports.js';
+import { META_CLIENT, type IMetaClient } from '@/domain/whatsapp/whatsapp.ports.js';
 
 /**
- * Template padrão de convite de usuário (Evolution).
+ * Template padrão de convite de usuário.
  * Variáveis (4): {{1}} nome do convidado, {{2}} nome da empresa,
  *                {{3}} nome de quem convidou, {{4}} link de acesso.
  */
 const INVITATION_DRAFT: TemplateDraft = {
-    name: 'kontal_convite_usuario',
+    name: 'convite_usuario',
     language: 'pt_BR',
     category: 'UTILITY',
     bodyText:
@@ -35,12 +36,12 @@ const INVITATION_DRAFT: TemplateDraft = {
 };
 
 /**
- * Template padrão de notificação contábil (Evolution).
+ * Template padrão de notificação contábil.
  * Variáveis (3): {{1}} nome do destinatário, {{2}} título do lançamento,
  *                {{3}} detalhe (valor/vencimento).
  */
 const NOTIFICATION_DRAFT: TemplateDraft = {
-    name: 'kontal_notificacao_contabil',
+    name: 'notificacao_contabil',
     language: 'pt_BR',
     category: 'UTILITY',
     bodyText:
@@ -60,9 +61,9 @@ const DEFAULT_TEMPLATES: Array<{ draft: TemplateDraft; purpose: TemplatePurpose 
 ];
 
 /**
- * Cria os templates padrão do Kontal na primeira conexão Evolution da empresa,
+ * Cria ou submete os templates padrão do Kontal na primeira conexão (Evolution ou Meta),
  * vinculando-os automaticamente aos propósitos de convite e notificação.
- * É idempotente: não recria templates já existentes com o mesmo nome.
+ * É idempotente: não recria templates já existentes.
  */
 @Injectable()
 export class WhatsAppDefaultTemplatesService {
@@ -71,15 +72,15 @@ export class WhatsAppDefaultTemplatesService {
     constructor(
         @Inject(WHATSAPP_TEMPLATE_REPOSITORY)
         private readonly repository: IWhatsAppTemplateRepository,
-        @Inject(WHATSAPP_REPOSITORY)
-        private readonly connections: IWhatsAppRepository,
+        @Inject(META_CLIENT)
+        private readonly meta: IMetaClient,
     ) {}
 
     /**
      * Chame após uma conexão Evolution mudar para CONNECTED.
      * Verifica se já há templates locais; se não houver, cria os padrões e vincula.
      */
-    async seedIfEmpty(companyId: string, connectionId: string): Promise<void> {
+    async seedEvolutionIfEmpty(companyId: string, connectionId: string): Promise<void> {
         const existing = await this.repository.localTemplates(companyId);
         if (existing.length > 0) return;
 
@@ -92,7 +93,6 @@ export class WhatsAppDefaultTemplatesService {
                 const template = await this.repository.saveLocal(companyId, draft);
                 await this.repository.saveVariables(companyId, template.id, draft.variables ?? []);
 
-                // Vincula automaticamente se o template for compatível.
                 if (compatibleTemplate(template, purpose, 'EVOLUTION')) {
                     await this.repository.bind(connectionId, {
                         purpose,
@@ -101,17 +101,84 @@ export class WhatsAppDefaultTemplatesService {
                         language: template.language,
                     });
                     this.logger.log(
-                        `[WhatsApp] Template padrão "${draft.name}" criado e vinculado ao propósito "${purpose}".`,
+                        `[WhatsApp] Template padrão Evolution "${draft.name}" criado e vinculado ao propósito "${purpose}".`,
                     );
                 } else {
                     this.logger.warn(
-                        `[WhatsApp] Template padrão "${draft.name}" criado mas não é compatível para vincular ao propósito "${purpose}".`,
+                        `[WhatsApp] Template padrão Evolution "${draft.name}" criado mas não compatível para vincular ao propósito "${purpose}".`,
                     );
                 }
             } catch (error) {
-                // Não bloqueia a conexão em caso de falha no seed.
                 this.logger.error(
-                    `[WhatsApp] Falha ao criar template padrão "${draft.name}" para a empresa ${companyId}: ${String(error)}`,
+                    `[WhatsApp] Falha ao criar template padrão Evolution "${draft.name}" para a empresa ${companyId}: ${String(error)}`,
+                );
+            }
+        }
+    }
+
+    /**
+     * Chame após uma conexão Meta mudar para CONNECTED.
+     * Verifica se já há templates da empresa na Meta; se não houver, submete para aprovação e pré-vincula.
+     */
+    async seedMetaIfEmpty(
+        companyId: string,
+        connectionId: string,
+        wabaId: string,
+        token: string,
+    ): Promise<void> {
+        if (!wabaId || !token) return;
+
+        try {
+            const existing = (await this.meta.templates(wabaId, token)).filter(t =>
+                t.name.startsWith(templateNamespace(companyId)),
+            );
+            if (existing.length > 0) return;
+        } catch (error) {
+            this.logger.warn(
+                `[WhatsApp] Não foi possível verificar templates existentes na Meta para a empresa ${companyId}: ${String(error)}`,
+            );
+            return;
+        }
+
+        this.logger.log(
+            `[WhatsApp] Primeira conexão Meta detectada para a empresa ${companyId}. Submetendo templates padrão para aprovação.`,
+        );
+
+        for (const { draft, purpose } of DEFAULT_TEMPLATES) {
+            try {
+                const fullName = templateNamespace(companyId) + draft.name;
+                const components: Record<string, unknown>[] = [
+                    {
+                        type: 'BODY',
+                        text: draft.bodyText,
+                        example: { body_text: [draft.bodyExamples] },
+                    },
+                ];
+
+                const created = await this.meta.createTemplate(
+                    wabaId,
+                    token,
+                    fullName,
+                    draft.language,
+                    draft.category,
+                    components,
+                );
+
+                await this.repository.saveVariables(companyId, created.id, draft.variables ?? []);
+
+                await this.repository.bind(connectionId, {
+                    purpose,
+                    templateId: created.id,
+                    name: fullName,
+                    language: draft.language,
+                });
+
+                this.logger.log(
+                    `[WhatsApp] Template padrão "${fullName}" submetido à Meta e vinculado ao propósito "${purpose}" (status: ${created.status}).`,
+                );
+            } catch (error) {
+                this.logger.error(
+                    `[WhatsApp] Falha ao submeter template padrão "${draft.name}" à Meta para a empresa ${companyId}: ${String(error)}`,
                 );
             }
         }
