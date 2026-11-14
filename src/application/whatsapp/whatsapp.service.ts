@@ -24,6 +24,7 @@ import {
     ProviderRequestError,
     unavailable,
 } from '@/domain/whatsapp/whatsapp-errors.js';
+import { WhatsAppDefaultTemplatesService } from './whatsapp-default-templates.service.js';
 
 export function toWhatsAppView(row: WhatsAppConnection) {
     return {
@@ -52,6 +53,7 @@ export class WhatsAppService {
         @Inject(WHATSAPP_ROUTER) private readonly router: IWhatsAppRouter,
         @Inject(CREDENTIAL_CIPHER) private readonly cipher: ICredentialCipher,
         private readonly config: ConfigService<Env, true>,
+        private readonly defaultTemplates: WhatsAppDefaultTemplatesService,
     ) {}
     options() {
         const metaAvailable = this.meta.configured() && this.cipher.configured();
@@ -260,16 +262,19 @@ export class WhatsAppService {
         try {
             if (row.provider === 'EVOLUTION') {
                 const state = await this.evolution.state(row.instanceName!);
-                return toWhatsAppView(
-                    await this.repo.update(companyId, id, {
-                        status: state.connected ? 'CONNECTED' : 'DISCONNECTED',
-                        canSend: state.connected,
-                        phoneNumber: state.phone,
-                        displayName: state.name,
-                        checkedAt: new Date(),
-                        blockers: [],
-                    }),
-                );
+                const updated = await this.repo.update(companyId, id, {
+                    status: state.connected ? 'CONNECTED' : 'DISCONNECTED',
+                    canSend: state.connected,
+                    phoneNumber: state.phone,
+                    displayName: state.name,
+                    checkedAt: new Date(),
+                    blockers: [],
+                });
+                // Na primeira transição para CONNECTED, cria os templates padrão automaticamente.
+                if (state.connected && row.status !== 'CONNECTED') {
+                    await this.defaultTemplates.seedIfEmpty(companyId, id);
+                }
+                return toWhatsAppView(updated);
             }
             if (!row.tokenCiphertext || !row.phoneNumberId) return toWhatsAppView(row);
             const health = await this.meta.health(

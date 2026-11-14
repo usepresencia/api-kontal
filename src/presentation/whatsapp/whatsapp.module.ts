@@ -3,6 +3,7 @@ import { WhatsAppConversationService } from '@/application/whatsapp/whatsapp-con
 import { WHATSAPP_MESSAGE_REPOSITORY } from '@/domain/whatsapp/whatsapp-message.js';
 import { WhatsAppMessagePrismaRepository } from '@/infrastructure/persistence/whatsapp-message.prisma.repository.js';
 import { WhatsAppConversationController } from './whatsapp-conversation.controller.js';
+import { WhatsAppDefaultTemplatesService } from '@/application/whatsapp/whatsapp-default-templates.service.js';
 import { WhatsAppTemplateCatalogService } from '@/application/whatsapp/whatsapp-template-catalog.service.js';
 import { WhatsAppTemplateDeliveryService } from '@/application/whatsapp/whatsapp-template-delivery.service.js';
 import { WhatsAppTemplatesService } from '@/application/whatsapp/whatsapp-templates.service.js';
@@ -36,6 +37,7 @@ import { WhatsAppWebhooksController } from './whatsapp-webhooks.controller.js';
         WhatsAppTemplateCatalogService,
         WhatsAppTemplatesService,
         WhatsAppTemplateDeliveryService,
+        WhatsAppDefaultTemplatesService,
         { provide: WHATSAPP_TEMPLATE_REPOSITORY, useClass: WhatsAppTemplatePrismaRepository },
         WhatsAppService,
         WhatsAppConversationService,
