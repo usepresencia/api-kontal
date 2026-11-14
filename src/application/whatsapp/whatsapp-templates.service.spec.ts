@@ -53,8 +53,8 @@ const draft = () =>
         name: 'convite',
         language: 'pt_BR',
         category: 'UTILITY',
-        bodyText: '{{1}} {{2}} {{3}} {{4}}',
-        bodyExamples: ['Ana', 'Empresa', 'ana@example.com', 'https://app.test'],
+        bodyText: '{{1}} {{2}} {{3}}',
+        bodyExamples: ['Ana', 'Empresa', 'ana@example.com'],
     });
 beforeEach(() => {
     vi.resetAllMocks();
@@ -74,11 +74,11 @@ beforeEach(() => {
         category: 'UTILITY',
         status: 'APPROVED',
         language: 'pt_BR',
-        bodyText: '{{1}} {{2}} {{3}} {{4}}',
+        bodyText: '{{1}} {{2}} {{3}}',
         headerFormat: null,
         headerText: null,
         footerText: null,
-        buttons: [],
+        buttons: [{ type: 'URL', text: 'Aceitar', url: 'https://app.kontal.com.br/convites' }],
     };
     meta.templates.mockImplementation(async () => [template]);
     repo.bindings.mockResolvedValue([]);
@@ -228,22 +228,22 @@ describe('resolveForSend', () => {
     beforeEach(() => meta.templates.mockResolvedValue([template]));
     it('devolve o template aprovado com o texto preenchido', async () => {
         await expect(
-            delivery.resolveForSend(company, template.id, ['Ana', 'Empresa', 'ana@x.com', 'link']),
-        ).resolves.toMatchObject({ kind: 'META', preview: 'Ana Empresa ana@x.com link' });
+            delivery.resolveForSend(company, template.id, ['Ana', 'Empresa', 'ana@x.com']),
+        ).resolves.toMatchObject({ kind: 'META', preview: 'Ana Empresa ana@x.com' });
     });
     it('recusa parâmetros incompletos', async () => {
         await expect(
-            delivery.resolveForSend(company, template.id, ['Ana', '', 'x', 'y']),
+            delivery.resolveForSend(company, template.id, ['Ana', '', 'x']),
         ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     });
     it('recusa template não aprovado ou de outra empresa', async () => {
         meta.templates.mockResolvedValue([{ ...template, status: 'PENDING' }]);
         await expect(
-            delivery.resolveForSend(company, template.id, ['a', 'b', 'c', 'd']),
+            delivery.resolveForSend(company, template.id, ['a', 'b', 'c']),
         ).rejects.toMatchObject({ code: 'WHATSAPP_UNAVAILABLE' });
         meta.templates.mockResolvedValue([{ ...template, name: 'outro_nome' }]);
         await expect(
-            delivery.resolveForSend(company, template.id, ['a', 'b', 'c', 'd']),
+            delivery.resolveForSend(company, template.id, ['a', 'b', 'c']),
         ).rejects.toMatchObject({ code: 'WHATSAPP_UNAVAILABLE' });
     });
 });
@@ -262,14 +262,12 @@ describe('mapeamento das variáveis', () => {
             { source: 'RECIPIENT_NAME', value: null, fallback: 'cliente' },
             { source: 'FIXED', value: 'https://kontal.test', fallback: null },
             { source: 'MANUAL' },
-            { source: 'MANUAL' },
         ]);
     });
     it('grava o mapeamento no id devolvido pela Meta ao criar', async () => {
         await service.save(company, { ...draft(), variables: [{ source: 'RECIPIENT_NAME' }] });
         expect(repo.saveVariables).toHaveBeenCalledWith(company, '555555', [
             { source: 'RECIPIENT_NAME' },
-            { source: 'MANUAL' },
             { source: 'MANUAL' },
             { source: 'MANUAL' },
         ]);

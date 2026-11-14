@@ -73,7 +73,7 @@ describe('send', () => {
             '5511900000000',
             'invitation',
             expect.stringContaining('Empresa'),
-            ['Ana', 'Empresa', 'ana@example.com', 'https://app.kontal.test/convites'],
+            ['Ana', 'Empresa', 'ana@example.com'],
         );
         expect(mail.send).not.toHaveBeenCalled();
     });

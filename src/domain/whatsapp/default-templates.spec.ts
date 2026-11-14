@@ -55,6 +55,21 @@ describe('templates padrão', () => {
         expect(buttons.map(b => b.text)).toEqual(['Aceito', 'Não quero']);
         expect(buttons.every(b => b.type === 'QUICK_REPLY' && b.text.length <= 25)).toBe(true);
     });
+    it('o convite tem um botão de URL para a página de convites', () => {
+        const invitation = DEFAULT_TEMPLATES.find(t => t.purpose === 'invitation')!.draft;
+        expect(invitation.buttons).toHaveLength(1);
+        expect(invitation.buttons[0]).toMatchObject({
+            type: 'URL',
+            text: expect.stringMatching(/.+/),
+            url: expect.stringContaining('/convites'),
+        });
+    });
+    it('a cobrança tem um botão de URL com variável de sufixo para o link de pagamento', () => {
+        const charge = DEFAULT_TEMPLATES.find(t => t.purpose === 'charge')!.draft;
+        expect(charge.buttons).toHaveLength(1);
+        expect(charge.buttons[0]).toMatchObject({ type: 'URL' });
+        expect(charge.buttons[0].url).toMatch(/\{\{1\}\}/);
+    });
     it('são compatíveis com a própria finalidade quando aprovados', () => {
         DEFAULT_TEMPLATES.forEach((t, i) => {
             expect(compatibleTemplate(asMessageTemplate(i, 'APPROVED'), t.purpose, 'META')).toBe(

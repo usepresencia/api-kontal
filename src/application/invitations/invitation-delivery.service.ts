@@ -67,7 +67,6 @@ export class InvitationDeliveryService {
                 invite.name ?? 'você',
                 invite.company.name,
                 invite.email,
-                actionUrl,
             ]);
         await this.mail.send({
             to: invite.email,

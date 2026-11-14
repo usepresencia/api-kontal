@@ -139,6 +139,7 @@ export interface IMetaClient {
         language: string,
         parameters: string[],
         buttonPayloads?: string[],
+        buttonUrlSuffixes?: string[],
     ): Promise<void>;
 }
 export const META_CLIENT = Symbol('IMetaClient');

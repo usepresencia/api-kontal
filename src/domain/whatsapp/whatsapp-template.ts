@@ -10,14 +10,14 @@ export type TemplatePurpose =
 
 /** Quantidade de variáveis do corpo que cada finalidade espera. */
 export const PURPOSE_VARIABLE_COUNT: Record<TemplatePurpose, number> = {
-    invitation: 4,
+    invitation: 3,
     notification: 3,
     consent: 3,
     reminder_due: 4,
     reminder_overdue: 4,
     title_created: 4,
     title_settled: 4,
-    charge: 5,
+    charge: 4,
 };
 export type TemplateCategory = 'UTILITY' | 'MARKETING' | 'AUTHENTICATION';
 export const VARIABLE_SOURCES = [
@@ -138,6 +138,23 @@ export function compatibleTemplate(
     provider: 'META' | 'EVOLUTION' = 'META',
 ): boolean {
     const expected = PURPOSE_VARIABLE_COUNT[purpose];
+    const hasDynamicUrlButton = template.buttons.some(
+        b => b.type === 'URL' && /\{\{/.test(b.url ?? ''),
+    );
+    const hasUrlButton = template.buttons.some(b => b.type === 'URL');
+
+    if (purpose === 'charge') {
+        if (!hasDynamicUrlButton) return false;
+    } else if (hasDynamicUrlButton) {
+        return false;
+    }
+
+    if (purpose === 'invitation') {
+        if (!hasUrlButton) return false;
+    } else if (purpose === 'notification') {
+        if (hasUrlButton) return false;
+    }
+
     return (
         !template.requiresExtraParameters &&
         template.status === (provider === 'EVOLUTION' ? 'READY' : 'APPROVED') &&
@@ -145,8 +162,7 @@ export function compatibleTemplate(
         templateVariables(template.bodyText).length === expected &&
         templateVariables(template.bodyText).every((n, i) => n === i + 1) &&
         (provider === 'EVOLUTION' || !template.headerFormat || template.headerFormat === 'TEXT') &&
-        !templateVariables(template.headerText ?? '').length &&
-        !template.buttons.some(b => b.type === 'URL' && /\{\{/.test(b.url ?? ''))
+        !templateVariables(template.headerText ?? '').length
     );
 }
 
@@ -169,10 +185,19 @@ export function validateEvolutionDraft(draft: TemplateDraft): string | null {
 export function renderEvolutionTemplate(
     template: LocalMessageTemplate,
     parameters: string[],
+    buttonUrlSuffixes?: string[],
 ): EvolutionTemplateMessage {
     const variables = templateVariables(template.bodyText);
     if (variables.some(number => typeof parameters[number - 1] !== 'string'))
         throw new Error('Parâmetros do template incompletos.');
+    let urlButtonIndex = 0;
+    const buttons = template.buttons.map(b => {
+        if (b.type === 'URL' && b.url && buttonUrlSuffixes) {
+            const suffix = buttonUrlSuffixes[urlButtonIndex++];
+            if (suffix !== undefined) return { ...b, url: b.url.replace(/\{\{\d+\}\}/, suffix) };
+        }
+        return b;
+    });
     const message: EvolutionTemplateMessage = {
         templateId: template.id,
         body: template.bodyText.replace(
@@ -181,7 +206,7 @@ export function renderEvolutionTemplate(
         ),
         header: template.headerText,
         footer: template.footerText,
-        buttons: template.buttons,
+        buttons,
     };
     if (template.headerFormat && template.headerFormat !== 'TEXT' && !template.headerMedia)
         throw new Error('Mídia do template indisponível.');
