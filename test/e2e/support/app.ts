@@ -14,9 +14,26 @@ import { QueryCounter } from '@test/e2e/support/query-counter.js';
 import { ProbeController } from '@test/e2e/support/probe.controller.js';
 
 async function resetDatabase(prisma: PrismaService): Promise<void> {
-    await prisma.$executeRawUnsafe(
-        'TRUNCATE TABLE "JournalLine", "JournalEntry", "Entry", "Title", "TitleSeries", "PresetAccount", "Party", "Preset", "BillingAccount", "BillingPlan", "PeriodClosing", "CompanyAddress", "Membership", "PlatformAccess", "Provisioning", "User", "Company" RESTART IDENTITY CASCADE',
-    );
+    // Múltiplos workers do Vitest executam TRUNCATE em paralelo, o que pode gerar
+    // deadlock (40P01) no PostgreSQL. Retentamos com backoff para tornar o CI estável.
+    const MAX_ATTEMPTS = 5;
+    const BACKOFF_MS = 200;
+
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        try {
+            await prisma.$executeRawUnsafe(
+                'TRUNCATE TABLE "JournalLine", "JournalEntry", "Entry", "Title", "TitleSeries", "PresetAccount", "Party", "Preset", "BillingAccount", "BillingPlan", "PeriodClosing", "CompanyAddress", "Membership", "PlatformAccess", "Provisioning", "User", "Company" RESTART IDENTITY CASCADE',
+            );
+            return;
+        } catch (err: unknown) {
+            const isDeadlock =
+                err != null && typeof err === 'object' && JSON.stringify(err).includes('40P01');
+
+            if (!isDeadlock || attempt === MAX_ATTEMPTS) throw err;
+
+            await new Promise(resolve => setTimeout(resolve, BACKOFF_MS * attempt));
+        }
+    }
 }
 
 /** Registra os hooks do e2e (app, emulators e banco limpos) e devolve `api()` e `db()`. */
