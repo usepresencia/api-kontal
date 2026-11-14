@@ -8,6 +8,14 @@ const valid = {
 };
 
 describe('parseEnv', () => {
+    it('ASAAS_SIMULATED vale falso por padrão e é recusado em produção', () => {
+        expect(parseEnv(valid).ASAAS_SIMULATED).toBe(false);
+        expect(parseEnv({ ...valid, ASAAS_SIMULATED: 'true' }).ASAAS_SIMULATED).toBe(true);
+        expect(() =>
+            parseEnv({ ...valid, NODE_ENV: 'production', ASAAS_SIMULATED: 'true' }),
+        ).toThrow(/ASAAS_SIMULATED/);
+    });
+
     it('aplica os defaults', () => {
         const env = parseEnv(valid);
         expect(env.NODE_ENV).toBe('development');

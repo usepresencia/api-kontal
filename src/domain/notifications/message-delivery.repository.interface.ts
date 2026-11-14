@@ -1,3 +1,4 @@
+import type { ConsentStatus } from '@/domain/consent/party-consent.js';
 import type { InvitationRecord } from '@/domain/invitations/invitation.repository.interface.js';
 import type { NotificationPreference } from './notification-preference.interface.js';
 import type { NotificationType } from './notification.repository.interface.js';
@@ -17,12 +18,29 @@ export interface MessageDelivery {
     attempts: number;
     invitationId: string | null;
     invitationSentAt: Date | null;
+    titleId: string | null;
+    expirationSnapshot: Date | null;
+    partyId: string | null;
+    templateId: string | null;
+    amount: number | null;
+    /** Token público da cobrança ativa do título no Asaas, se houver. */
+    chargeToken: string | null;
+    party: { name: string; email: string; phone: string } | null;
+    titleRecord: {
+        status: string;
+        expirationDate: Date;
+        description: string;
+        amount: number;
+    } | null;
+    rule: { isActive: boolean; templateId: string | null } | null;
     company: { isActive: boolean };
-    user: (DeliveryIdentity & { email: string; phone: string | null }) | null;
+    user: (DeliveryIdentity & { name: string; email: string; phone: string | null }) | null;
     invitation: (InvitationRecord & { invitedBy: DeliveryIdentity }) | null;
 }
 export interface IMessageDeliveryRepository {
     claim(id: string): Promise<MessageDelivery | null>;
+    /** Estado atual do consentimento da contraparte no canal; `null` se nunca houve registro. */
+    consent(partyId: string, channel: 'EMAIL' | 'WHATSAPP'): Promise<ConsentStatus | null>;
     preference(userId: string, type: NotificationType): Promise<NotificationPreference>;
     finish(row: MessageDelivery, status: MessageDeliveryStatus): Promise<void>;
 }

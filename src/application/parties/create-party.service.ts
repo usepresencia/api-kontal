@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { ConsentRequestService } from '@/application/consent/consent-request.service.js';
 import { requirePreset } from '@/application/ledger/require-preset.js';
 import { requireParty } from '@/application/parties/require-party.js';
 import { PartyEntity, type PartyInput } from '@/domain/entities/party.entity.js';
@@ -20,6 +21,7 @@ export class CreatePartyService {
     constructor(
         @Inject(PARTY_REPOSITORY) private readonly parties: IPartyRepository,
         @Inject(PRESET_REPOSITORY) private readonly presets: IPresetRepository,
+        private readonly consent: ConsentRequestService,
     ) {}
 
     /**
@@ -38,6 +40,7 @@ export class CreatePartyService {
             await requirePreset(this.presets, companyId, party.defaultPresetId);
         }
         await this.parties.create(party);
+        await this.consent.afterCreate(companyId, party.id);
         return requireParty(this.parties, companyId, party.id);
     }
 }

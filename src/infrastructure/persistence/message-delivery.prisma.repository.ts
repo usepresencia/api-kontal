@@ -28,7 +28,7 @@ export class MessageDeliveryPrismaRepository implements IMessageDeliveryReposito
             },
         });
         if (!claimed.count) return null;
-        return this.db.notificationDelivery.findUniqueOrThrow({
+        const row = await this.db.notificationDelivery.findUniqueOrThrow({
             where: { id },
             include: {
                 user: {
@@ -41,6 +41,17 @@ export class MessageDeliveryPrismaRepository implements IMessageDeliveryReposito
                     },
                 },
                 company: { select: { isActive: true } },
+                party: { select: { name: true, email: true, phone: true } },
+                titleRecord: {
+                    select: {
+                        status: true,
+                        expirationDate: true,
+                        description: true,
+                        amount: true,
+                        charge: { select: { publicToken: true, status: true } },
+                    },
+                },
+                rule: { select: { isActive: true, templateId: true } },
                 invitation: {
                     include: {
                         company: { select: { name: true } },
@@ -57,6 +68,30 @@ export class MessageDeliveryPrismaRepository implements IMessageDeliveryReposito
                 },
             },
         });
+        const charge = row.titleRecord?.charge ?? null;
+        return {
+            ...row,
+            amount: row.amount === null ? null : Number(row.amount),
+            chargeToken:
+                charge && (charge.status === 'PENDING' || charge.status === 'OVERDUE')
+                    ? charge.publicToken
+                    : null,
+            titleRecord: row.titleRecord
+                ? {
+                      status: row.titleRecord.status,
+                      expirationDate: row.titleRecord.expirationDate,
+                      description: row.titleRecord.description,
+                      amount: Number(row.titleRecord.amount),
+                  }
+                : null,
+        };
+    }
+    async consent(partyId: string, channel: 'EMAIL' | 'WHATSAPP') {
+        const row = await this.db.partyConsent.findUnique({
+            where: { partyId_channel: { partyId, channel } },
+            select: { status: true },
+        });
+        return row?.status ?? null;
     }
     async preference(userId: string, type: NotificationType) {
         return (

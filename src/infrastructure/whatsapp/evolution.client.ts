@@ -173,6 +173,20 @@ export class EvolutionClient implements IEvolutionClient {
             );
         if (!result.success) throw providerUnavailable();
     }
+    async sendButtons(
+        instance: string,
+        phone: string,
+        text: string,
+        button: { id: string; title: string },
+    ): Promise<void> {
+        const raw = await this.request('message/sendButtons', instance, 'POST', {
+            number: phone,
+            title: text,
+            buttons: [{ type: 'reply', displayText: button.title, id: button.id }],
+        });
+        if (!z.object({ key: z.object({ id: z.string().min(1) }) }).safeParse(raw).success)
+            throw providerUnavailable();
+    }
     async sendTemplate(
         instance: string,
         phone: string,
@@ -194,7 +208,11 @@ export class EvolutionClient implements IEvolutionClient {
                               : 'call',
                     displayText: button.text,
                     ...(button.type === 'QUICK_REPLY'
-                        ? { id: `kontal:${message.templateId}:${index}` }
+                        ? {
+                              id:
+                                  message.buttonIds?.[index] ??
+                                  `kontal:${message.templateId}:${index}`,
+                          }
                         : {}),
                     ...(button.type === 'URL' ? { url: button.url } : {}),
                     ...(button.type === 'PHONE_NUMBER' ? { phoneNumber: button.phoneNumber } : {}),

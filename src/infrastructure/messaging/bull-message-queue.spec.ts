@@ -3,6 +3,7 @@ import type { ConfigService } from '@nestjs/config';
 import type { Env } from '@/config/env.schema.js';
 import type { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import type { MessageDeliveryService } from '@/application/notifications/message-delivery.service.js';
+import type { ReminderSchedulerService } from '@/application/reminders/reminder-scheduler.service.js';
 import { BullMessageQueue } from './bull-message-queue.js';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
@@ -38,6 +39,7 @@ it.skipIf(!redisUrl)(
             { get: (key: string) => values[key] } as ConfigService<Env, true>,
             db as unknown as PrismaService,
             { deliver: delivered } as unknown as MessageDeliveryService,
+            { run: vi.fn() } as unknown as ReminderSchedulerService,
         );
         const redis = new Redis(redisUrl!, { maxRetriesPerRequest: null });
         const queue = new Queue('outbound-messages', { connection: redis, prefix });

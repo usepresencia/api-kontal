@@ -9,12 +9,49 @@ import {
 import {
     MESSAGE_DELIVERY_REPOSITORY,
     type IMessageDeliveryRepository,
+    type MessageDelivery,
     type MessageDeliveryStatus,
 } from '@/domain/notifications/message-delivery.repository.interface.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
+import { canReceive } from '@/domain/consent/party-consent.js';
+import { isEventType } from '@/domain/reminders/event-rule.js';
+import { PartyConsentService } from '@/application/consent/party-consent.service.js';
 import { InvitationDeliveryService } from '@/application/invitations/invitation-delivery.service.js';
 import { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
+
+const PARTY_PURPOSE: Record<
+    string,
+    'reminder_due' | 'reminder_overdue' | 'title_created' | 'title_settled'
+> = {
+    RECEIVABLE_DUE: 'reminder_due',
+    RECEIVABLE_OVERDUE: 'reminder_overdue',
+    RECEIVABLE_CREATED: 'title_created',
+    RECEIVABLE_RECEIVED: 'title_settled',
+};
+/** Avisos que levam o link de pagamento quando o título tem cobrança ativa. */
+const PAYABLE_BY_LINK = new Set(['RECEIVABLE_DUE', 'RECEIVABLE_OVERDUE', 'RECEIVABLE_CREATED']);
+const dayOf = (date: Date) => date.toISOString().slice(0, 10);
+const money = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 });
+const brDate = (date: Date) => {
+    const iso = dayOf(date);
+    return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+};
+
+/** Um lembrete só vale se o título segue em aberto, com o mesmo vencimento, e a regra segue ativa. */
+function reminderStillValid(row: MessageDelivery): boolean {
+    if (!row.titleId) return true;
+    // Aviso de movimentação (título criado ou baixa): vale enquanto o título existir, em qualquer status.
+    if (isEventType(row.type) || row.type === 'SETTLEMENT_PENDING') return row.titleRecord !== null;
+    return (
+        row.titleRecord?.status === 'OPEN' &&
+        !!row.expirationSnapshot &&
+        dayOf(row.titleRecord.expirationDate) === dayOf(row.expirationSnapshot) &&
+        row.rule?.isActive === true
+    );
+}
+
+const ownerTemplateId = (row: MessageDelivery) => row.templateId ?? row.rule?.templateId ?? null;
 
 @Injectable()
 export class MessageDeliveryService {
@@ -26,7 +63,89 @@ export class MessageDeliveryService {
         private readonly invitations: InvitationDeliveryService,
         @Inject(INVITATION_UNIT_OF_WORK) private readonly work: IInvitationUnitOfWork,
         private readonly config: ConfigService<Env, true>,
+        private readonly partyConsent: PartyConsentService,
     ) {}
+    /** Os quatro valores de um aviso de título: nome, descrição, valor e data. */
+    private templateParameters(row: MessageDelivery, recipientName: string): string[] {
+        const title = row.titleRecord!;
+        return [
+            recipientName,
+            title.description,
+            `R$ ${money.format(row.amount ?? title.amount)}`,
+            brDate(
+                isEventType(row.type) && row.expirationSnapshot
+                    ? row.expirationSnapshot
+                    : title.expirationDate,
+            ),
+        ];
+    }
+    /** Envia o lembrete à contraparte: e-mail com link de descadastro ou WhatsApp por template. */
+    private paymentLink(row: MessageDelivery): string | null {
+        const base = this.config.get('KONTAL_WEB_URL', { infer: true });
+        if (!row.chargeToken || !base || !PAYABLE_BY_LINK.has(row.type)) return null;
+        return new URL(`/pagar/${row.chargeToken}`, base).toString();
+    }
+    private async sendToParty(row: MessageDelivery) {
+        const party = row.party!;
+        const payment = this.paymentLink(row);
+        if (row.channel === 'EMAIL') {
+            const links = this.partyConsent.unsubscribeLinks(row.partyId!, row.companyId);
+            this.mail.assertReady();
+            await this.mail.send({
+                to: party.email,
+                subject: row.title,
+                text: `${row.title}\n\n${row.description}\n\n${payment ? `Para pagar: ${payment}\n\n` : ''}Para deixar de receber estes avisos: ${links.page}`,
+                category: 'notification',
+                variables: {
+                    title: row.title,
+                    description: row.description,
+                    action_url: payment ?? links.page,
+                },
+                headers: {
+                    'List-Unsubscribe': `<${links.oneClick}>`,
+                    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+                },
+            });
+            return;
+        }
+        const parameters = this.templateParameters(row, party.name);
+        const templateId = row.templateId ?? row.rule?.templateId;
+        if (templateId)
+            await this.whatsapp.sendTemplateById(
+                row.companyId,
+                party.phone,
+                templateId,
+                parameters,
+            );
+        else if (payment) await this.sendWithLink(row, party.phone, parameters, payment);
+        else
+            await this.whatsapp.sendPurpose(
+                row.companyId,
+                party.phone,
+                PARTY_PURPOSE[row.type] ?? 'reminder_due',
+                parameters,
+            );
+    }
+    /** Usa o template de cobrança; se a conexão ainda não o tem, cai no aviso comum, sem o link. */
+    private async sendWithLink(
+        row: MessageDelivery,
+        phone: string,
+        parameters: string[],
+        link: string,
+    ) {
+        try {
+            await this.whatsapp.sendPurpose(row.companyId, phone, 'charge', [...parameters, link]);
+        } catch (error) {
+            if (!(error instanceof DomainError) || error.code !== ErrorCode.WHATSAPP_NOT_CONFIGURED)
+                throw error;
+            await this.whatsapp.sendPurpose(
+                row.companyId,
+                phone,
+                PARTY_PURPOSE[row.type] ?? 'reminder_due',
+                parameters,
+            );
+        }
+    }
     async deliver(id: string): Promise<void> {
         const row = await this.repository.claim(id);
         if (!row) return;
@@ -62,9 +181,16 @@ export class MessageDeliveryService {
                     await this.invitations.send(invite, row.channel);
                     status = 'SENT';
                 }
+            } else if (row.company.isActive && row.party && row.partyId) {
+                const consent = await this.repository.consent(row.partyId, row.channel);
+                if (reminderStillValid(row) && canReceive(row.channel, consent)) {
+                    await this.sendToParty(row);
+                    status = 'SENT';
+                }
             } else if (row.company.isActive && row.user) {
                 const preference = await this.repository.preference(row.userId!, row.type);
                 const permitted =
+                    reminderStillValid(row) &&
                     (row.channel === 'EMAIL' ? preference.email : preference.whatsapp) &&
                     (row.user.memberships.some(m => m.companyId === row.companyId) ||
                         ['INTERNAL_ADMIN', 'INTERNAL_BILLING'].includes(
@@ -73,7 +199,11 @@ export class MessageDeliveryService {
                 if (permitted) {
                     const base = this.config.get('KONTAL_WEB_URL', { infer: true });
                     if (!base) throw new Error('Configuration missing');
-                    const link = new URL('/meu-perfil?secao=notificacoes', base).toString();
+                    const path =
+                        row.type === 'SETTLEMENT_PENDING' && row.titleId
+                            ? `/operacoes/titulos/${row.titleId}`
+                            : '/meu-perfil?secao=notificacoes';
+                    const link = new URL(path, base).toString();
                     const text = `${row.title}\n\n${row.description}\n\n${link}`;
                     if (row.channel === 'EMAIL') {
                         this.mail.assertReady();
@@ -88,6 +218,13 @@ export class MessageDeliveryService {
                                 action_url: link,
                             },
                         });
+                    } else if (row.user.phone && row.titleRecord && ownerTemplateId(row)) {
+                        await this.whatsapp.sendTemplateById(
+                            row.companyId,
+                            row.user.phone,
+                            ownerTemplateId(row)!,
+                            this.templateParameters(row, row.user.name.split(' ')[0]),
+                        );
                     } else {
                         if (!row.user.phone) throw new Error('Phone missing');
                         await this.whatsapp.send(

@@ -6,8 +6,27 @@ export interface NotificationPreference {
     whatsapp: boolean;
 }
 export function defaultNotificationPreference(type: NotificationType): NotificationPreference {
-    return { type, inApp: true, email: type === 'INVITATION_RECEIVED', whatsapp: false };
+    const reminder =
+        type.startsWith('PAYABLE_') ||
+        type.startsWith('RECEIVABLE_') ||
+        type === 'SETTLEMENT_PENDING';
+    return {
+        type,
+        inApp: true,
+        email: type === 'INVITATION_RECEIVED' || reminder,
+        whatsapp: false,
+    };
 }
+/** Tipos que o usuário configura; os avisos de recebimento vão à contraparte, não a ele. */
+export const USER_PREFERENCE_TYPES = [
+    'INFO',
+    'INVITATION_RECEIVED',
+    'INVITATION_ACCEPTED',
+    'PAYABLE_DUE',
+    'PAYABLE_OVERDUE',
+    'PAYABLE_CREATED',
+    'PAYABLE_PAID',
+] as const satisfies readonly NotificationType[];
 export interface NotificationRecipient {
     id: string;
     email: string;

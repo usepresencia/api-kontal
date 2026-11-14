@@ -4,6 +4,8 @@ export interface TransactionalEmail {
     text: string;
     variables: Record<string, string>;
     category?: 'invitation' | 'notification';
+    /** Cabeçalhos extras, como `List-Unsubscribe`. */
+    headers?: Record<string, string>;
 }
 export interface IEmailTransport {
     assertReady(): void;

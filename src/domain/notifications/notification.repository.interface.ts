@@ -3,6 +3,15 @@ export const NotificationType = {
     INFO: 'INFO',
     INVITATION_RECEIVED: 'INVITATION_RECEIVED',
     INVITATION_ACCEPTED: 'INVITATION_ACCEPTED',
+    PAYABLE_DUE: 'PAYABLE_DUE',
+    PAYABLE_OVERDUE: 'PAYABLE_OVERDUE',
+    RECEIVABLE_DUE: 'RECEIVABLE_DUE',
+    RECEIVABLE_OVERDUE: 'RECEIVABLE_OVERDUE',
+    PAYABLE_CREATED: 'PAYABLE_CREATED',
+    PAYABLE_PAID: 'PAYABLE_PAID',
+    RECEIVABLE_CREATED: 'RECEIVABLE_CREATED',
+    RECEIVABLE_RECEIVED: 'RECEIVABLE_RECEIVED',
+    SETTLEMENT_PENDING: 'SETTLEMENT_PENDING',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
 export interface UserNotification {
@@ -10,6 +19,8 @@ export interface UserNotification {
     title: string;
     description: string;
     type: NotificationType;
+    /** Título que originou o aviso, quando houver; leva o usuário direto aos detalhes. */
+    titleId: string | null;
     createdAt: Date;
     readAt: Date | null;
 }

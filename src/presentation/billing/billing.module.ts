@@ -30,5 +30,6 @@ import { BillingPlansController } from '@/presentation/billing/billing-plans.con
         GetBillingAccountService,
         ListBillingAccountsService,
     ],
+    exports: [CreateBillingAccountService],
 })
 export class BillingModule {}

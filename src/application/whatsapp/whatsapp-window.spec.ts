@@ -42,6 +42,7 @@ const connections = new WhatsAppService(
     {} as IWhatsAppRouter,
     { decrypt: () => 'token' } as unknown as ICredentialCipher,
     { get: (key: string) => values[key] } as ConfigService<Env, true>,
+    { provision: vi.fn().mockResolvedValue(undefined) } as never,
 );
 let row: WhatsAppConnection;
 beforeEach(() => {

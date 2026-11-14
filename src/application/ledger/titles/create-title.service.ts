@@ -1,4 +1,9 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import {
+    ChargeHooksService,
+    type ChargeRequest,
+} from '@/application/asaas/charge-hooks.service.js';
+import { MovementNotifierService } from '@/application/reminders/movement-notifier.service.js';
 import { randomUUID } from 'node:crypto';
 import { resolveDestination } from '@/application/ledger/destination-account.js';
 import { resolvePartyPreset } from '@/application/ledger/resolve-party-preset.js';
@@ -31,6 +36,8 @@ export interface CreateTitleInput {
     isOpening?: boolean;
     openingDate?: Date;
     settledAmount?: Cents;
+    /** Pedido de cobrança no Asaas; sem ele vale o padrão da integração. */
+    charge?: ChargeRequest;
 }
 
 @Injectable()
@@ -38,6 +45,8 @@ export class CreateTitleService {
     constructor(
         @Inject(LEDGER_UNIT_OF_WORK) private readonly uow: ILedgerUnitOfWork,
         @Inject(CLOCK) private readonly clock: IClock,
+        @Optional() private readonly movements?: MovementNotifierService,
+        @Optional() private readonly charges?: ChargeHooksService,
     ) {}
 
     /**
@@ -46,8 +55,11 @@ export class CreateTitleService {
      *   PARTY_PRESET_REQUIRED, PRESET_NOT_FOUND, PRESET_INACTIVE, TITLE_NOT_POSTABLE,
      *   DESTINATION_ACCOUNT_INVALID, OPENING_TITLE_INVALID
      */
-    execute(companyId: string, input: CreateTitleInput): Promise<TitleView> {
-        return this.uow.run(async tx => {
+    async execute(
+        companyId: string,
+        input: CreateTitleInput,
+    ): Promise<TitleView & { chargeWarning?: string }> {
+        const view = await this.uow.run(async tx => {
             const { party, preset } = await resolvePartyPreset(tx, companyId, input);
             const today = this.clock.today();
             const opening = resolveOpening(input, {
@@ -83,6 +95,19 @@ export class CreateTitleService {
             await tx.journal.writeAll([creationJournal(title)]);
             return { title, presetName: preset.name, partyName: party.name };
         });
+        // Título de implantação é saldo inicial, não uma operação nova: não avisa.
+        let chargeWarning: string | null = null;
+        if (!input.isOpening) {
+            chargeWarning =
+                (await this.charges?.afterTitleCreated(
+                    companyId,
+                    view.title.id,
+                    input.type,
+                    input.charge,
+                )) ?? null;
+            await this.movements?.titleCreated(companyId, view.title.id);
+        }
+        return chargeWarning ? { ...view, chargeWarning } : view;
     }
 
     private openingAccount(preset: PresetEntity, destinationAccountId: string | undefined): string {

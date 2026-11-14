@@ -11,6 +11,10 @@ import {
     Query,
     UseGuards,
 } from '@nestjs/common';
+import { PartyConsentService } from '@/application/consent/party-consent.service.js';
+import { ConsentRequestService } from '@/application/consent/consent-request.service.js';
+import type { ResolvedTenantCtx } from '@/domain/auth/tenant-context.js';
+import { TenantContext } from '@/infrastructure/auth/tenant-context.decorator.js';
 import { CreatePartyService } from '@/application/parties/create-party.service.js';
 import { DeletePartyService } from '@/application/parties/delete-party.service.js';
 import { GetPartyService } from '@/application/parties/get-party.service.js';
@@ -24,6 +28,8 @@ import { TenantIsolationGuard } from '@/infrastructure/auth/tenant-isolation.gua
 import { toPageResponse } from '@/presentation/common/page-response.mapper.js';
 import { toPartyResponse } from '@/presentation/ledger/party.mapper.js';
 import {
+    type ConsentBody,
+    consentBodySchema,
     type CreatePartyBody,
     createPartySchema,
     type ListPartiesQuery,
@@ -41,6 +47,8 @@ export class PartiesController {
         private readonly deleteParty: DeletePartyService,
         private readonly getParty: GetPartyService,
         private readonly listParties: ListPartiesService,
+        private readonly consent: PartyConsentService,
+        private readonly consentRequests: ConsentRequestService,
     ) {}
 
     @Get()
@@ -79,6 +87,35 @@ export class PartiesController {
         @Body(new ZodValidationPipe(createPartySchema)) body: UpdatePartyBody,
     ) {
         return toPartyResponse(await this.updateParty.execute(companyId, id, body));
+    }
+
+    @Get(':id/consent')
+    async consentOf(@TenantId() companyId: string, @Param('id', new ParseUUIDPipe()) id: string) {
+        return this.consent.view(companyId, id);
+    }
+
+    @Put(':id/consent')
+    @HttpCode(204)
+    @UseGuards(RolesGuard)
+    @Roles(...WRITE_ROLES)
+    async setConsent(
+        @TenantId() companyId: string,
+        @TenantContext() ctx: ResolvedTenantCtx,
+        @Param('id', new ParseUUIDPipe()) id: string,
+        @Body(new ZodValidationPipe(consentBodySchema)) body: ConsentBody,
+    ): Promise<void> {
+        await this.consent.setByOwner(companyId, id, body, ctx.userId);
+    }
+
+    @Post(':id/consent/whatsapp/request')
+    @HttpCode(204)
+    @UseGuards(RolesGuard)
+    @Roles(...WRITE_ROLES)
+    async requestConsent(
+        @TenantId() companyId: string,
+        @Param('id', new ParseUUIDPipe()) id: string,
+    ): Promise<void> {
+        await this.consentRequests.request(companyId, id);
     }
 
     @Delete(':id')

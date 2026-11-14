@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { ChargeHooksService } from '@/application/asaas/charge-hooks.service.js';
 import { randomUUID } from 'node:crypto';
 import { chargeAccounts } from '@/application/ledger/charge-accounts.js';
 import { settlementJournal } from '@/application/ledger/journal-builder.js';
@@ -18,18 +19,19 @@ export class WriteOffTitleService {
     constructor(
         @Inject(LEDGER_UNIT_OF_WORK) private readonly uow: ILedgerUnitOfWork,
         @Inject(CLOCK) private readonly clock: IClock,
+        @Optional() private readonly charges?: ChargeHooksService,
     ) {}
 
     /**
      * Encerra o saldo em aberto como perda e grava o lançamento na mesma transação.
      * @throws DomainError TITLE_NOT_OPEN, SETTLEMENT_NOT_POSTABLE, ENTRY_DATE_INVALID
      */
-    execute(
+    async execute(
         companyId: string,
         id: string,
         input: { paidAt?: Date; description?: string },
     ): Promise<EntryView> {
-        return this.uow.run(async tx => {
+        const view = await this.uow.run(async tx => {
             const title = await requireLockedTitle(tx, companyId, id);
             const preset = await tx.presets.find(companyId, title.presetId);
             if (!preset) throw new DomainError(ErrorCode.PRESET_NOT_FOUND, 'Preset não encontrado');
@@ -69,5 +71,7 @@ export class WriteOffTitleService {
                 billingAccountName: null,
             };
         });
+        await this.charges?.afterManualSettlement(companyId, id, 0);
+        return view;
     }
 }

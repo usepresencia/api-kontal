@@ -1,6 +1,20 @@
-import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import {
+    Inject,
+    Injectable,
+    Logger,
+    OnApplicationBootstrap,
+    OnModuleDestroy,
+} from '@nestjs/common';
+import { AsaasReconcilerService } from '@/application/asaas/asaas-reconciler.service.js';
+import { SettlementPendingNotifierService } from '@/application/asaas/settlement-pending-notifier.service.js';
+import { AsaasEventProcessor } from '@/application/asaas/asaas-event.processor.js';
+import {
+    ASAAS_WEBHOOK_EVENT_REPOSITORY,
+    type IAsaasWebhookEventRepository,
+} from '@/domain/asaas/asaas-webhook-event.repository.interface.js';
 import { ConfigService } from '@nestjs/config';
 import { Queue, Worker } from 'bullmq';
+import { ReminderSchedulerService } from '@/application/reminders/reminder-scheduler.service.js';
 import { z } from 'zod';
 import { Redis } from 'ioredis';
 import type { Env } from '@/config/env.schema.js';
@@ -9,6 +23,9 @@ import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import { MessageDeliveryService } from '@/application/notifications/message-delivery.service.js';
 
 const QUEUE_NAME = 'outbound-messages';
+const REMINDERS_JOB = 'reminders-daily';
+const ASAAS_EVENT_JOB = 'asaas-event';
+const ASAAS_RECONCILE_JOB = 'asaas-reconcile';
 
 @Injectable()
 export class BullMessageQueue implements OnApplicationBootstrap, OnModuleDestroy {
@@ -22,6 +39,12 @@ export class BullMessageQueue implements OnApplicationBootstrap, OnModuleDestroy
         private readonly config: ConfigService<Env, true>,
         private readonly db: PrismaService,
         private readonly delivery: MessageDeliveryService,
+        private readonly reminders: ReminderSchedulerService,
+        private readonly asaasEvents: AsaasEventProcessor,
+        private readonly asaasReconciler: AsaasReconcilerService,
+        private readonly settlementReminders: SettlementPendingNotifierService,
+        @Inject(ASAAS_WEBHOOK_EVENT_REPOSITORY)
+        private readonly asaasEventRows: IAsaasWebhookEventRepository,
     ) {}
     onApplicationBootstrap() {
         const url = this.config.get('REDIS_URL', { infer: true });
@@ -35,9 +58,38 @@ export class BullMessageQueue implements OnApplicationBootstrap, OnModuleDestroy
         this.queue.on('error', () =>
             this.logger.warn('Fila de mensagens temporariamente indisponível.'),
         );
+        void this.queue
+            .upsertJobScheduler(
+                REMINDERS_JOB,
+                { pattern: '0 8 * * *', tz: 'America/Sao_Paulo' },
+                { name: REMINDERS_JOB, data: {} },
+            )
+            .catch(() => this.logger.warn('Não foi possível agendar os lembretes diários.'));
+        void this.queue
+            .upsertJobScheduler(
+                ASAAS_RECONCILE_JOB,
+                { pattern: '0 * * * *', tz: 'America/Sao_Paulo' },
+                { name: ASAAS_RECONCILE_JOB, data: {} },
+            )
+            .catch(() => this.logger.warn('Não foi possível agendar a conferência do Asaas.'));
         this.worker = new Worker(
             QUEUE_NAME,
             async job => {
+                if (job.name === REMINDERS_JOB) {
+                    await this.reminders.run(new Date());
+                    return;
+                }
+                if (job.name === ASAAS_RECONCILE_JOB) {
+                    await this.asaasReconciler.run(new Date());
+                    await this.settlementReminders.remind(new Date());
+                    return;
+                }
+                if (job.name === ASAAS_EVENT_JOB) {
+                    const event = z.object({ eventRowId: z.uuid() }).safeParse(job.data as unknown);
+                    if (!event.success) throw new Error('Evento inválido.');
+                    await this.asaasEvents.process(event.data.eventRowId);
+                    return;
+                }
                 const parsed = z.object({ deliveryId: z.uuid() }).safeParse(job.data as unknown);
                 if (job.name !== 'deliver' || !parsed.success)
                     throw new Error('Mensagem inválida.');
@@ -121,6 +173,21 @@ export class BullMessageQueue implements OnApplicationBootstrap, OnModuleDestroy
                         jobId: id,
                         attempts: 3,
                         backoff: { type: 'exponential', delay: 60_000 },
+                        removeOnComplete: { age: 86400, count: 1000 },
+                        removeOnFail: { age: 7 * 86400, count: 1000 },
+                    },
+                );
+            }
+            for (const row of await this.asaasEventRows.pending(new Date(), 50)) {
+                const id = `asaas-event-${row.id}`;
+                const existing = await this.queue.getJob(id);
+                if (existing && ['failed', 'completed'].includes(await existing.getState()))
+                    await existing.remove();
+                await this.queue.add(
+                    ASAAS_EVENT_JOB,
+                    { eventRowId: row.id },
+                    {
+                        jobId: id,
                         removeOnComplete: { age: 86400, count: 1000 },
                         removeOnFail: { age: 7 * 86400, count: 1000 },
                     },

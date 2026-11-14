@@ -27,6 +27,16 @@ export const createTitleSchema = z.object({
     isOpening: z.boolean().optional(),
     openingDate: isoDateSchema.optional(),
     settledAmount: moneySchema.optional(),
+    charge: z
+        .strictObject({
+            enabled: z.boolean(),
+            methods: z
+                .array(z.enum(['PIX', 'BOLETO', 'CREDIT_CARD']))
+                .min(1)
+                .max(3)
+                .optional(),
+        })
+        .optional(),
 });
 
 export type CreateTitleBody = z.infer<typeof createTitleSchema>;

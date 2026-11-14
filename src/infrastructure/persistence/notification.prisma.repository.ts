@@ -28,6 +28,7 @@ export class NotificationPrismaRepository implements INotificationRepository {
                     title: true,
                     description: true,
                     type: true,
+                    titleId: true,
                     createdAt: true,
                     readAt: true,
                 },

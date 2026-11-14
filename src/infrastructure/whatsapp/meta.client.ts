@@ -265,6 +265,37 @@ export class MetaClient implements IMetaClient {
             throw error;
         }
     }
+    async sendInteractiveButtons(
+        phoneId: string,
+        token: string,
+        phone: string,
+        text: string,
+        button: { id: string; title: string },
+    ): Promise<boolean> {
+        try {
+            this.assertSent(
+                await this.request(`${phoneId}/messages`, token, 'POST', {
+                    messaging_product: 'whatsapp',
+                    to: phone,
+                    type: 'interactive',
+                    interactive: {
+                        type: 'button',
+                        body: { text },
+                        action: {
+                            buttons: [
+                                { type: 'reply', reply: { id: button.id, title: button.title } },
+                            ],
+                        },
+                    },
+                }),
+            );
+            return true;
+        } catch (error) {
+            if (error instanceof ProviderRequestError && error.providerCode === 131047)
+                return false;
+            throw error;
+        }
+    }
     async send(
         phoneId: string,
         token: string,
@@ -272,6 +303,7 @@ export class MetaClient implements IMetaClient {
         template: string,
         language: string,
         parameters: string[],
+        buttonPayloads: string[] = [],
     ): Promise<void> {
         const raw = await this.request(`${phoneId}/messages`, token, 'POST', {
             messaging_product: 'whatsapp',
@@ -282,6 +314,12 @@ export class MetaClient implements IMetaClient {
                 language: { code: language },
                 components: [
                     { type: 'body', parameters: parameters.map(text => ({ type: 'text', text })) },
+                    ...buttonPayloads.map((payload, index) => ({
+                        type: 'button',
+                        sub_type: 'quick_reply',
+                        index: String(index),
+                        parameters: [{ type: 'payload', payload }],
+                    })),
                 ],
             },
         });

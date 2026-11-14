@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_AUTO_REPLIES, DEFAULT_TEMPLATES } from './default-templates.js';
+import {
+    VARIABLE_SOURCES,
+    compatibleTemplate,
+    templateVariables,
+    type MessageTemplate,
+    type TemplatePurpose,
+} from './whatsapp-template.js';
+
+function asMessageTemplate(index: number, status: string): MessageTemplate {
+    const draft = DEFAULT_TEMPLATES[index].draft;
+    return {
+        id: `t${index}`,
+        name: draft.name,
+        language: draft.language,
+        category: draft.category,
+        status,
+        bodyText: draft.bodyText,
+        headerFormat: null,
+        headerText: null,
+        footerText: draft.footerText ?? null,
+        buttons: draft.buttons,
+    };
+}
+
+describe('templates padrão', () => {
+    it('cobrem as finalidades de consentimento e de lembrete', () => {
+        expect(DEFAULT_TEMPLATES.map(t => t.purpose)).toEqual([
+            'consent',
+            'reminder_due',
+            'reminder_overdue',
+            'title_created',
+            'title_settled',
+            'charge',
+        ] satisfies TemplatePurpose[]);
+    });
+    it('usam o idioma pt_BR e nomes únicos', () => {
+        expect(new Set(DEFAULT_TEMPLATES.map(t => t.draft.name)).size).toBe(6);
+        expect(DEFAULT_TEMPLATES.every(t => t.draft.language === 'pt_BR')).toBe(true);
+    });
+    it('mapeiam cada variável do corpo a uma fonte conhecida e trazem um exemplo', () => {
+        for (const { draft } of DEFAULT_TEMPLATES) {
+            const count = templateVariables(draft.bodyText).length;
+            expect(draft.variables).toHaveLength(count);
+            expect(draft.bodyExamples).toHaveLength(count);
+            for (const variable of draft.variables ?? [])
+                expect(VARIABLE_SOURCES).toContain(variable.source);
+        }
+    });
+    it('o pedido de consentimento tem os botões Aceito e Não quero (até 25 caracteres)', () => {
+        const buttons = DEFAULT_TEMPLATES[0].draft.buttons;
+        expect(buttons.map(b => b.text)).toEqual(['Aceito', 'Não quero']);
+        expect(buttons.every(b => b.type === 'QUICK_REPLY' && b.text.length <= 25)).toBe(true);
+    });
+    it('são compatíveis com a própria finalidade quando aprovados', () => {
+        DEFAULT_TEMPLATES.forEach((t, i) => {
+            expect(compatibleTemplate(asMessageTemplate(i, 'APPROVED'), t.purpose, 'META')).toBe(
+                true,
+            );
+            expect(compatibleTemplate(asMessageTemplate(i, 'PENDING'), t.purpose, 'META')).toBe(
+                false,
+            );
+            expect(compatibleTemplate(asMessageTemplate(i, 'READY'), t.purpose, 'EVOLUTION')).toBe(
+                true,
+            );
+        });
+    });
+});
+
+describe('respostas automáticas padrão', () => {
+    it('trazem o texto e o botão oposto de cada resposta', () => {
+        expect(DEFAULT_AUTO_REPLIES.ACCEPTED.button).toBe('Parar lembretes');
+        expect(DEFAULT_AUTO_REPLIES.REFUSED.button).toBe('Receber lembretes');
+        expect(DEFAULT_AUTO_REPLIES.ACCEPTED.text).toContain('{{empresa}}');
+        expect(DEFAULT_AUTO_REPLIES.REFUSED.text).toContain('{{nome}}');
+        expect(DEFAULT_AUTO_REPLIES.ACCEPTED.button.length).toBeLessThanOrEqual(25);
+    });
+});
