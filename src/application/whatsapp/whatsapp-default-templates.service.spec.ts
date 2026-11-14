@@ -108,7 +108,8 @@ describe('WhatsAppDefaultTemplatesService.provision', () => {
     });
 
     it('Meta: vincula só o que já foi aprovado', async () => {
-        const [consent, due] = DEFAULT_TEMPLATES;
+        const consent = DEFAULT_TEMPLATES.find(t => t.purpose === 'consent')!;
+        const due = DEFAULT_TEMPLATES.find(t => t.purpose === 'reminder_due')!;
         const { service, bound } = setup({
             provider: 'META',
             existing: [remote(consent.draft, 'APPROVED', true), remote(due.draft, 'PENDING', true)],
