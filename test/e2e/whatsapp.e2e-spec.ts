@@ -569,11 +569,11 @@ function templateFixture(patch: Record<string, unknown> = {}) {
         language: 'pt_BR',
         category: 'UTILITY',
         status: 'APPROVED',
-        bodyText: 'Olá {{1}}, acesse {{2}} com {{3}} em {{4}}',
+        bodyText: 'Olá {{1}}, acesse {{2}} com {{3}}',
         headerFormat: null,
         headerText: null,
         footerText: null,
-        buttons: [],
+        buttons: [{ type: 'URL', text: 'Abrir', url: 'https://app.example.test' }],
         ...patch,
     };
 }
@@ -581,9 +581,9 @@ const draftFixture = () => ({
     name: 'convite',
     language: 'pt_BR',
     category: 'UTILITY',
-    bodyText: 'Olá {{1}}, acesse {{2}} com {{3}} em {{4}}',
-    bodyExamples: ['Ana', 'Empresa', 'ana@example.test', 'https://app.example.test'],
-    buttons: [],
+    bodyText: 'Olá {{1}}, acesse {{2}} com {{3}}',
+    bodyExamples: ['Ana', 'Empresa', 'ana@example.test'],
+    buttons: [{ type: 'URL', text: 'Abrir', url: 'https://app.example.test' }],
 });
 it('templates exigem proprietário e usam somente o WABA e namespace da empresa autenticada', async () => {
     await metaConnection();
@@ -845,7 +845,7 @@ it('Evolution preenche variáveis e envia botões do modelo salvo mesmo sem jane
         '5511988887777',
         expect.objectContaining({
             templateId: created.body.id,
-            body: 'Olá Ana, acesse Empresa com ana@example.test em https://app.test',
+            body: 'Olá Ana, acesse Empresa com ana@example.test',
             buttons: [{ type: 'URL', text: 'Abrir', url: 'https://app.example.test' }],
         }),
     );
