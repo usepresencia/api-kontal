@@ -10,6 +10,29 @@ const LANGUAGE = 'pt_BR';
 /** Templates criados ao conectar o WhatsApp: pedido de consentimento e lembretes de vencimento. */
 export const DEFAULT_TEMPLATES: DefaultTemplate[] = [
     {
+        purpose: 'invitation',
+        draft: {
+            name: 'kontal_convite_usuario',
+            language: LANGUAGE,
+            category: 'UTILITY',
+            bodyText:
+                'Olá, {{1}}! Você foi convidado para acessar {{2}} no Kontal. Entre com o e-mail {{3}} e aceite em {{4}}.',
+            bodyExamples: [
+                'João Silva',
+                'Empresa Exemplo Ltda',
+                'joao@empresa.com.br',
+                'https://app.kontal.com.br/convites',
+            ],
+            buttons: [],
+            variables: [
+                { source: 'RECIPIENT_NAME' },
+                { source: 'COMPANY_NAME' },
+                { source: 'MANUAL' },
+                { source: 'MANUAL' },
+            ],
+        },
+    },
+    {
         purpose: 'consent',
         draft: {
             name: 'kontal_consentimento',

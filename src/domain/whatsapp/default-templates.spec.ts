@@ -25,8 +25,9 @@ function asMessageTemplate(index: number, status: string): MessageTemplate {
 }
 
 describe('templates padrão', () => {
-    it('cobrem as finalidades de consentimento e de lembrete', () => {
+    it('cobrem as finalidades de convite, consentimento e lembretes', () => {
         expect(DEFAULT_TEMPLATES.map(t => t.purpose)).toEqual([
+            'invitation',
             'consent',
             'reminder_due',
             'reminder_overdue',
@@ -36,7 +37,7 @@ describe('templates padrão', () => {
         ] satisfies TemplatePurpose[]);
     });
     it('usam o idioma pt_BR e nomes únicos', () => {
-        expect(new Set(DEFAULT_TEMPLATES.map(t => t.draft.name)).size).toBe(6);
+        expect(new Set(DEFAULT_TEMPLATES.map(t => t.draft.name)).size).toBe(7);
         expect(DEFAULT_TEMPLATES.every(t => t.draft.language === 'pt_BR')).toBe(true);
     });
     it('mapeiam cada variável do corpo a uma fonte conhecida e trazem um exemplo', () => {
@@ -49,7 +50,8 @@ describe('templates padrão', () => {
         }
     });
     it('o pedido de consentimento tem os botões Aceito e Não quero (até 25 caracteres)', () => {
-        const buttons = DEFAULT_TEMPLATES[0].draft.buttons;
+        const consent = DEFAULT_TEMPLATES.find(t => t.purpose === 'consent')!.draft;
+        const buttons = consent.buttons;
         expect(buttons.map(b => b.text)).toEqual(['Aceito', 'Não quero']);
         expect(buttons.every(b => b.type === 'QUICK_REPLY' && b.text.length <= 25)).toBe(true);
     });
