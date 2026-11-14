@@ -117,7 +117,7 @@ export class MessageDeliveryService {
                 templateId,
                 parameters,
             );
-        else if (payment) await this.sendWithLink(row, party.phone, parameters, payment);
+        else if (payment) await this.sendWithLink(row, party.phone, parameters);
         else
             await this.whatsapp.sendPurpose(
                 row.companyId,
@@ -127,12 +127,7 @@ export class MessageDeliveryService {
             );
     }
     /** Usa o template de cobrança; se a conexão ainda não o tem, cai no aviso comum, sem o link. */
-    private async sendWithLink(
-        row: MessageDelivery,
-        phone: string,
-        parameters: string[],
-        link: string,
-    ) {
+    private async sendWithLink(row: MessageDelivery, phone: string, parameters: string[]) {
         try {
             await this.whatsapp.sendPurpose(row.companyId, phone, 'charge', parameters, [
                 row.chargeToken!,
