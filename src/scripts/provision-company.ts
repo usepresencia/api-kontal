@@ -28,6 +28,8 @@ export interface ProvisionCompanyInput {
     company: CompanyData;
     template: PlanTemplate;
     owners: readonly string[];
+    /** Nome do dono, usado se a conta dele ainda não existe. */
+    ownerName?: string;
     /** Prefixo da chave de idempotência dos acessos, ex.: `presencia-ltda`. */
     eventPrefix: string;
     /** Sem `apply`, só descreve o que seria feito e não grava nada. */
@@ -56,7 +58,7 @@ export async function provisionCompany(
     input: ProvisionCompanyInput,
 ): Promise<ProvisionCompanyReport> {
     assertTemplateConsistent(input.template);
-    const { company, template, owners, eventPrefix, apply } = input;
+    const { company, template, owners, ownerName, eventPrefix, apply } = input;
     const planSize = { accounts: countAccounts(template), presets: template.presets.length };
 
     let companyId = await findCompanyId(services.listCompanies, company.cnpj);
@@ -86,6 +88,7 @@ export async function provisionCompany(
         const { alreadyProcessed } = await services.grantAccess.execute({
             eventId: `${eventPrefix}:owner:${email.toLowerCase()}`,
             email,
+            ...(ownerName ? { name: ownerName } : {}),
             companyId,
             role: 'OWNER',
         });
