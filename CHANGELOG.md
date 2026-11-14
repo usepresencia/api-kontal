@@ -2,6 +2,50 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.9](https://github.com/usepresencia/api-kontal/compare/v0.0.8...v0.0.9) (2026-11-14)
+
+### Features
+
+- **cobrancas:** adiciona a página pública de pagamento ([661c64f](https://github.com/usepresencia/api-kontal/commit/661c64ffbd9e0f50a8040c93ea092b6f4643a5db))
+- **cobrancas:** adiciona a porta do gateway do Asaas e o simulador ([219b2ba](https://github.com/usepresencia/api-kontal/commit/219b2ba9d6d06cacb4cdf6048762b0d487c84de4))
+- **cobrancas:** adiciona a simulação de pagamento para desenvolvimento ([f951169](https://github.com/usepresencia/api-kontal/commit/f951169dcb3ead111e24265b37c4bedc8cf9b01f))
+- **cobrancas:** adiciona o adaptador HTTP do Asaas ([4bc97b3](https://github.com/usepresencia/api-kontal/commit/4bc97b388bfa948de659ca375dbc4f0165dbb585))
+- **cobrancas:** adiciona o esquema das cobranças do Asaas e o meio boleto ([14d8362](https://github.com/usepresencia/api-kontal/commit/14d8362eaa939e8e0b0871b78d1ed3cd1d7a0794))
+- **cobrancas:** conecta a conta Asaas de cada empresa ([e57ef77](https://github.com/usepresencia/api-kontal/commit/e57ef773b8861ae665ae057759509a7ae05c18d9))
+- **cobrancas:** corrige o histórico padrão e reprocessa baixas pendentes ([3833d88](https://github.com/usepresencia/api-kontal/commit/3833d88846222e158cf9170a3b63f15f539f5667))
+- **cobrancas:** dá baixa automática nos pagamentos do Asaas ([547f155](https://github.com/usepresencia/api-kontal/commit/547f15571072e5fb21cb96da237ee2dc99df52a2))
+- **cobrancas:** envia o link de pagamento pelo template e pelo e-mail ([a69160e](https://github.com/usepresencia/api-kontal/commit/a69160e8fac5e0eee342aa95f620f8da6546e4f4))
+- **cobrancas:** expõe as opções de cobrança para o formulário de título ([4c451f0](https://github.com/usepresencia/api-kontal/commit/4c451f06163065d6c05f16dfc7c573789eb1d26b))
+- **cobrancas:** gera, atualiza e cancela a cobrança do título ([f32b702](https://github.com/usepresencia/api-kontal/commit/f32b70275008faeb0c71fd22bbf40e8036428ae8))
+- **cobrancas:** recebe o webhook do Asaas com token por empresa ([dd46e26](https://github.com/usepresencia/api-kontal/commit/dd46e265c207dec51a761b1e4880cf2a58527a9a))
+- **cobrancas:** reconcilia cobranças e verifica o histórico padrão ao ativar ([4604df7](https://github.com/usepresencia/api-kontal/commit/4604df78df23c7fb820d80a917199518898d884d))
+- **consentimento:** adiciona descadastro de e-mail por link assinado ([ccb8469](https://github.com/usepresencia/api-kontal/commit/ccb8469ae9771171f910d39ba6a70d629da10551))
+- **consentimento:** adiciona o modelo de consentimento por canal ([58af9bd](https://github.com/usepresencia/api-kontal/commit/58af9bd4dac1afb5071736c4dce33ad29e5a4159))
+- **consentimento:** pede consentimento de WhatsApp ao cadastrar a contraparte ([f6c2484](https://github.com/usepresencia/api-kontal/commit/f6c2484a7b3e681d398356b325ba17bac8436744))
+- **consentimento:** permite ao dono corrigir o consentimento no cadastro ([5341ece](https://github.com/usepresencia/api-kontal/commit/5341ece357164669e581cb1f49b3e389145090c0))
+- **consentimento:** trata aceite, recusa e parada pelos botões do WhatsApp ([639c884](https://github.com/usepresencia/api-kontal/commit/639c884fa277f3ae4598f64c00594b66af3b8223))
+- **lembretes:** adiciona API de regras de lembrete por empresa ([8216c58](https://github.com/usepresencia/api-kontal/commit/8216c58e709c1880a667ed5debfa909047fe7a2f))
+- **lembretes:** adiciona regra pura de data-alvo e validação ([8a23d0e](https://github.com/usepresencia/api-kontal/commit/8a23d0e6b17b41b55c518dfd7ba82624f2ccade6))
+- **lembretes:** agenda e enfileira lembretes de vencimento todos os dias ([561d671](https://github.com/usepresencia/api-kontal/commit/561d6711c2e4417f7e0a95d5a0263ea4e70cbb2b))
+- **lembretes:** avisa o dono e o cliente quando um título é criado ou baixado ([a0040ca](https://github.com/usepresencia/api-kontal/commit/a0040ca30ffe4e1ef748afc4fe769e91eec561f8))
+- **lembretes:** envia lembretes de contas a receber à contraparte ([1407467](https://github.com/usepresencia/api-kontal/commit/140746784d43e05074e1dee0179658b444a81f35))
+- **lembretes:** escolhe o template de cada regra ([0d45415](https://github.com/usepresencia/api-kontal/commit/0d45415d44e7bdbebeb2982a47a8b6ea6b5d77d4))
+- **lembretes:** lista o histórico de envios de lembrete ([6b56f14](https://github.com/usepresencia/api-kontal/commit/6b56f14fbd6561925c1a8b29d38e72078aeb969c))
+- **lembretes:** valida e envia lembretes de contas a pagar ao dono ([fbaa7ba](https://github.com/usepresencia/api-kontal/commit/fbaa7bab142f4937db0232b3e8dce414f78fe7c1))
+- **notificacoes:** guarda o título de origem em cada notificação ([aae0fbd](https://github.com/usepresencia/api-kontal/commit/aae0fbd1c5672b46f093dcc8936fa9c04862b23f))
+- **prisma:** adiciona regras de lembrete e vínculos de entrega ([43c779e](https://github.com/usepresencia/api-kontal/commit/43c779e2b24dde6a5fa712aa0fc1a2afea64933a))
+- **whatsapp:** permite editar as respostas automáticas de consentimento ([8ff0121](https://github.com/usepresencia/api-kontal/commit/8ff012144491c1670b9ba6e0bada90575988fc9f))
+- **whatsapp:** provisiona os templates e respostas padrão ao conectar ([50371c5](https://github.com/usepresencia/api-kontal/commit/50371c54a053f31ab0d7d2643770f7402f5248d2))
+
+### Bug Fixes
+
+- **cobrancas:** fecha as lacunas da revisão final na baixa, na conferência e nas pendências ([e69d722](https://github.com/usepresencia/api-kontal/commit/e69d7224c62ed137f22051049818bf93cf803cd1))
+- **cobrancas:** responde com objeto quando não há integração ou cobrança ([30cbc17](https://github.com/usepresencia/api-kontal/commit/30cbc17cff2114532028772131a5f3903d30f75c))
+- **cobrancas:** usa o dia do fuso de negócio no pagamento simulado do Asaas ([b919eef](https://github.com/usepresencia/api-kontal/commit/b919eef11251e28ef3ee0ed866ad8aff31ef3492))
+- **consentimento:** aplica o clique a todas as contrapartes com o mesmo telefone ([e1ea13c](https://github.com/usepresencia/api-kontal/commit/e1ea13c5a7e35c9b0ae61279ddce9a1a2ed849df))
+- **lembretes:** aviso ao dono usa o template escolhido na regra ([b1e609e](https://github.com/usepresencia/api-kontal/commit/b1e609efb9a97cad7260fead0db1db35fa1d1d55))
+- **lembretes:** remove import não usado ([1474c6b](https://github.com/usepresencia/api-kontal/commit/1474c6b1810b8b773f97c4b596ea00f7c42499b3))
+
 ### [0.0.8](https://github.com/usepresencia/api-kontal/compare/v0.0.7...v0.0.8) (2026-11-13)
 
 ### Features
