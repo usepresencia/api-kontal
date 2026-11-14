@@ -1,5 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import type { IClock } from '@/domain/clock.js';
+import { SystemClock } from '@/infrastructure/time/system-clock.js';
+import { CLOCK } from '@/infrastructure/time/time.tokens.js';
 import type {
     AsaasBillingType,
     AsaasCredentials,
@@ -23,6 +26,11 @@ const round = (value: number) => Math.round(value * 100) / 100;
 @Injectable()
 export class AsaasSimulatedGateway implements IAsaasGateway {
     private readonly payments = new Map<string, AsaasPayment>();
+    private readonly clock: IClock;
+
+    constructor(@Optional() @Inject(CLOCK) clock?: IClock) {
+        this.clock = clock ?? new SystemClock();
+    }
 
     validate(credentials: AsaasCredentials) {
         if (!credentials.apiKey.trim()) return Promise.reject(new Error('Chave inválida.'));
@@ -114,7 +122,7 @@ export class AsaasSimulatedGateway implements IAsaasGateway {
             fineValue,
             discountValue,
             value: round(payment.originalValue + interestValue + fineValue - discountValue),
-            paymentDate: new Date().toISOString().slice(0, 10),
+            paymentDate: this.clock.today().toISOString().slice(0, 10),
         };
         this.payments.set(id, paid);
         return paid;

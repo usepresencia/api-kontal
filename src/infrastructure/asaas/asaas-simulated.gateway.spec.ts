@@ -10,6 +10,17 @@ const input = {
     externalReference: 'title-1',
 } as const;
 
+describe('AsaasSimulatedGateway: data do pagamento', () => {
+    it('usa o dia do fuso de negócio, não o dia UTC, mesmo à noite em Brasília', async () => {
+        // 22h de 13/11 em Brasília já é 14/11 em UTC; o pagamento simulado ainda é do dia 13.
+        const gateway = new AsaasSimulatedGateway({
+            today: () => new Date('2026-11-13T00:00:00.000Z'),
+        });
+        const { id } = await gateway.createPayment(credentials, input);
+        expect(gateway.simulatePayment(id, { billingType: 'PIX' }).paymentDate).toBe('2026-11-13');
+    });
+});
+
 describe('AsaasSimulatedGateway', () => {
     it('aceita qualquer chave não vazia e recusa chave vazia', async () => {
         const gateway = new AsaasSimulatedGateway();
