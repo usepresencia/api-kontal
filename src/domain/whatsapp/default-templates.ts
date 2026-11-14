@@ -16,18 +16,18 @@ export const DEFAULT_TEMPLATES: DefaultTemplate[] = [
             language: LANGUAGE,
             category: 'UTILITY',
             bodyText:
-                'Olá, {{1}}! Você foi convidado para acessar {{2}} no Kontal. Entre com o e-mail {{3}} e aceite em {{4}}.',
-            bodyExamples: [
-                'João Silva',
-                'Empresa Exemplo Ltda',
-                'joao@empresa.com.br',
-                'https://app.kontal.com.br/convites',
+                'Olá, {{1}}! Você foi convidado para acessar {{2}} no Kontal. Entre com o e-mail {{3}} e clique no botão abaixo para aceitar.',
+            bodyExamples: ['João Silva', 'Empresa Exemplo Ltda', 'joao@empresa.com.br'],
+            buttons: [
+                {
+                    type: 'URL',
+                    text: 'Aceitar convite',
+                    url: 'https://app.kontal.com.br/convites',
+                },
             ],
-            buttons: [],
             variables: [
                 { source: 'RECIPIENT_NAME' },
                 { source: 'COMPANY_NAME' },
-                { source: 'MANUAL' },
                 { source: 'MANUAL' },
             ],
         },
@@ -129,21 +129,20 @@ export const DEFAULT_TEMPLATES: DefaultTemplate[] = [
             language: LANGUAGE,
             category: 'UTILITY',
             bodyText:
-                'Olá, {{1}}! Segue o link para pagar {{2}}, no valor de {{3}}, com vencimento em {{4}}: {{5}} . Qualquer dúvida, é só responder esta mensagem.',
-            bodyExamples: [
-                'Maria',
-                'Mensalidade de novembro',
-                'R$ 1.250,00',
-                '15/11/2026',
-                'https://app.kontal.com.br/pagar/exemplo',
+                'Olá, {{1}}! Segue o aviso de {{2}}, no valor de {{3}}, com vencimento em {{4}}. Clique no botão abaixo para pagar.',
+            bodyExamples: ['Maria', 'Mensalidade de novembro', 'R$ 1.250,00', '15/11/2026'],
+            buttons: [
+                {
+                    type: 'URL',
+                    text: 'Pagar agora',
+                    url: 'https://app.kontal.com.br/pagar/{{1}}',
+                },
             ],
-            buttons: [],
             variables: [
                 { source: 'RECIPIENT_NAME' },
                 { source: 'TITLE_DESCRIPTION' },
                 { source: 'TITLE_AMOUNT' },
                 { source: 'TITLE_DUE_DATE' },
-                { source: 'PAYMENT_LINK' },
             ],
         },
     },

@@ -383,10 +383,13 @@ describe('link de pagamento nos avisos à contraparte', () => {
     it('WhatsApp com cobrança ativa usa o template de cobrança, com o link', async () => {
         whatsappParty({ chargeToken: 'token-publico' });
         await service.deliver(row.id);
-        expect(whatsapp.sendPurpose).toHaveBeenCalledWith('company', '(11) 98888-7777', 'charge', [
-            ...parameters,
-            link,
-        ]);
+        expect(whatsapp.sendPurpose).toHaveBeenCalledWith(
+            'company',
+            '(11) 98888-7777',
+            'charge',
+            parameters,
+            ['token-publico'],
+        );
         expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
     });
 
@@ -399,7 +402,8 @@ describe('link de pagamento nos avisos à contraparte', () => {
                 'company',
                 '(11) 98888-7777',
                 'charge',
-                [...parameters, link],
+                parameters,
+                ['token-publico'],
             );
         }
     });

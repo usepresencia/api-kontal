@@ -123,6 +123,7 @@ export class WhatsAppSenderService {
         phone: string,
         purpose: TemplatePurpose,
         parameters: string[],
+        buttonUrlSuffixes?: string[],
     ) {
         const recipient = normalizeWhatsAppPhone(phone);
         if (!recipient)
@@ -138,6 +139,7 @@ export class WhatsAppSenderService {
                 companyId,
                 purpose,
                 parameters,
+                buttonUrlSuffixes,
             );
             if (!template) throw notConfigured();
             await this.evolution.sendTemplate(row.instanceName!, recipient, {
@@ -157,6 +159,7 @@ export class WhatsAppSenderService {
             template.language,
             parameters,
             buttonIds,
+            buttonUrlSuffixes,
         );
     }
 

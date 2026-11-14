@@ -6,6 +6,7 @@ import { validationError } from '@/domain/whatsapp/whatsapp-errors.js';
 import {
     WHATSAPP_TEMPLATE_REPOSITORY,
     compatibleTemplate,
+    PURPOSE_VARIABLE_COUNT,
     templateNamespace,
     templateVariables,
     validateEvolutionDraft,
@@ -188,7 +189,7 @@ export class WhatsAppTemplatesService {
         if (!template) throw new DomainError(ErrorCode.NOT_FOUND, 'Template não encontrado.');
         if (!compatibleTemplate(template, purpose, row.provider))
             throw validationError(
-                `Escolha um template de utilidade ${row.provider === 'EVOLUTION' ? 'pronto para uso' : 'aprovado, sem mídia'}, sem variáveis no cabeçalho, com ${purpose === 'invitation' ? 4 : 3} variáveis no corpo.`,
+                `Escolha um template de utilidade ${row.provider === 'EVOLUTION' ? 'pronto para uso' : 'aprovado, sem mídia'}, sem variáveis no cabeçalho, com ${PURPOSE_VARIABLE_COUNT[purpose]} variáveis no corpo.`,
             );
         await this.repository.bind(row.id, {
             purpose,

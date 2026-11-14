@@ -134,7 +134,9 @@ export class MessageDeliveryService {
         link: string,
     ) {
         try {
-            await this.whatsapp.sendPurpose(row.companyId, phone, 'charge', [...parameters, link]);
+            await this.whatsapp.sendPurpose(row.companyId, phone, 'charge', parameters, [
+                row.chargeToken!,
+            ]);
         } catch (error) {
             if (!(error instanceof DomainError) || error.code !== ErrorCode.WHATSAPP_NOT_CONFIGURED)
                 throw error;

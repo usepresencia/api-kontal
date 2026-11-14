@@ -86,6 +86,7 @@ export class WhatsAppTemplateDeliveryService {
         companyId: string,
         purpose: TemplatePurpose,
         parameters: string[],
+        buttonUrlSuffixes?: string[],
     ) {
         const { row } = await this.catalog.context(companyId);
         if (row.provider !== 'EVOLUTION') return null;
@@ -98,7 +99,7 @@ export class WhatsAppTemplateDeliveryService {
                 'O template selecionado está indisponível ou incompatível. Atualize os templates no perfil.',
             );
         try {
-            return renderEvolutionTemplate(template, parameters);
+            return renderEvolutionTemplate(template, parameters, buttonUrlSuffixes);
         } catch {
             throw validationError('Não foi possível preencher os dados do template selecionado.');
         }
