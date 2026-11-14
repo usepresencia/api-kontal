@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.10](https://github.com/usepresencia/api-kontal/compare/v0.0.9...v0.0.10) (2026-11-14)
+
+### Features
+
+- **prisma:** adiciona migration para atualizar templates com botões de URL ([944fe98](https://github.com/usepresencia/api-kontal/commit/944fe980cbb2750ab0b3afee96d78e42e1688ebb))
+- **whatsapp:** adiciona suporte e obrigatoriedade de botões URL em convites e cobranças ([3f28ec4](https://github.com/usepresencia/api-kontal/commit/3f28ec4cdfe56693454f7007d7530648e9a1a642))
+
+### Bug Fixes
+
+- **notifications:** remove parâmetro não utilizado em sendWithLink ([63d6d70](https://github.com/usepresencia/api-kontal/commit/63d6d701ce6b5cf5042ae9b85cebfb8e4e30a876))
+- **test:** adiciona retry com backoff contra deadlock no resetDatabase do e2e ([e100b2d](https://github.com/usepresencia/api-kontal/commit/e100b2d095cdfefbfcb081ec99f0beed8ec7016b))
+- **whatsapp:** adiciona template padrão de convite de usuário ([c71af76](https://github.com/usepresencia/api-kontal/commit/c71af7657db04087745b9613cf938da5693a583a))
+
 ### [0.0.9](https://github.com/usepresencia/api-kontal/compare/v0.0.8...v0.0.9) (2026-11-14)
 
 ### Features
