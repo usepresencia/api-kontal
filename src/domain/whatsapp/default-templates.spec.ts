@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_AUTO_REPLIES, DEFAULT_TEMPLATES } from './default-templates.js';
+import { DEFAULT_AUTO_REPLIES, defaultTemplates } from './default-templates.js';
 import {
     VARIABLE_SOURCES,
     compatibleTemplate,
@@ -7,6 +7,8 @@ import {
     type MessageTemplate,
     type TemplatePurpose,
 } from './whatsapp-template.js';
+
+const DEFAULT_TEMPLATES = defaultTemplates('https://kontal.test');
 
 function asMessageTemplate(index: number, status: string): MessageTemplate {
     const draft = DEFAULT_TEMPLATES[index].draft;
@@ -21,6 +23,7 @@ function asMessageTemplate(index: number, status: string): MessageTemplate {
         headerText: null,
         footerText: draft.footerText ?? null,
         buttons: draft.buttons,
+        variables: draft.variables,
     };
 }
 
@@ -54,6 +57,25 @@ describe('templates padrão', () => {
         const buttons = consent.buttons;
         expect(buttons.map(b => b.text)).toEqual(['Aceito', 'Não quero']);
         expect(buttons.every(b => b.type === 'QUICK_REPLY' && b.text.length <= 25)).toBe(true);
+    });
+    it('os botões apontam para o endereço do app configurado', () => {
+        const byPurpose = (purpose: TemplatePurpose) =>
+            DEFAULT_TEMPLATES.find(t => t.purpose === purpose)!.draft.buttons[0].url;
+        expect(byPurpose('invitation')).toBe('https://kontal.test/convites');
+        expect(byPurpose('charge')).toBe('https://kontal.test/pagar/{{1}}');
+    });
+    it('sem o endereço do app, não cria os templates que dependem de link', () => {
+        expect(defaultTemplates(undefined).map(t => t.purpose)).toEqual([
+            'consent',
+            'reminder_due',
+            'reminder_overdue',
+            'title_created',
+            'title_settled',
+        ]);
+    });
+    it('o convite mapeia o e-mail do convidado', () => {
+        const invitation = DEFAULT_TEMPLATES.find(t => t.purpose === 'invitation')!.draft;
+        expect(invitation.variables?.[2]).toEqual({ source: 'RECIPIENT_EMAIL' });
     });
     it('o convite tem um botão de URL para a página de convites', () => {
         const invitation = DEFAULT_TEMPLATES.find(t => t.purpose === 'invitation')!.draft;

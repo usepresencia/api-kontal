@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_TEMPLATES } from '@/domain/whatsapp/default-templates.js';
+import { defaultTemplates } from '@/domain/whatsapp/default-templates.js';
 import type { IWhatsAppAutoReplyRepository } from '@/domain/whatsapp/whatsapp-auto-reply.repository.interface.js';
 import {
     templateNamespace,
@@ -11,6 +11,8 @@ import { WhatsAppDefaultTemplatesService } from './whatsapp-default-templates.se
 
 const COMPANY = '11111111-1111-4111-8111-111111111111';
 const NS = templateNamespace(COMPANY);
+const WEB_URL = 'https://kontal.test';
+const DEFAULT_TEMPLATES = defaultTemplates(WEB_URL);
 
 function remote(draft: TemplateDraft, status: string, namespaced: boolean): MessageTemplate {
     return {
@@ -24,6 +26,7 @@ function remote(draft: TemplateDraft, status: string, namespaced: boolean): Mess
         headerText: null,
         footerText: null,
         buttons: draft.buttons,
+        variables: draft.variables,
     };
 }
 
@@ -70,6 +73,7 @@ function setup(options: {
         templates as never,
         repository as never,
         replies,
+        { get: () => WEB_URL } as never,
     );
     return { service, templates, replies, saved, bound, catalog };
 }
