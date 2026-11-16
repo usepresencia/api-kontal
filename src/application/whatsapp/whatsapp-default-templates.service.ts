@@ -1,5 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { DEFAULT_AUTO_REPLIES, DEFAULT_TEMPLATES } from '@/domain/whatsapp/default-templates.js';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '@/config/env.schema.js';
+import { DEFAULT_AUTO_REPLIES, defaultTemplates } from '@/domain/whatsapp/default-templates.js';
 import {
     WHATSAPP_AUTO_REPLY_REPOSITORY,
     type IWhatsAppAutoReplyRepository,
@@ -25,13 +27,19 @@ export class WhatsAppDefaultTemplatesService {
         private readonly repository: IWhatsAppTemplateRepository,
         @Inject(WHATSAPP_AUTO_REPLY_REPOSITORY)
         private readonly replies: IWhatsAppAutoReplyRepository,
+        private readonly config: ConfigService<Env, true>,
     ) {}
+
+    /** Templates padrão com os links do app configurado. */
+    private defaults() {
+        return defaultTemplates(this.config.get('KONTAL_WEB_URL', { infer: true }));
+    }
 
     /** Idempotente: o que a empresa já tem, inclusive editado, não é recriado nem sobrescrito. */
     async provision(companyId: string): Promise<void> {
         const { templates: existing } = await this.catalogs.catalog(companyId);
         const names = new Set(existing.map(template => this.plainName(companyId, template.name)));
-        for (const { draft } of DEFAULT_TEMPLATES) {
+        for (const { draft } of this.defaults()) {
             if (names.has(draft.name)) continue;
             try {
                 await this.templates.save(companyId, draft);
@@ -47,7 +55,7 @@ export class WhatsAppDefaultTemplatesService {
     async bindApproved(companyId: string): Promise<void> {
         const { row, templates } = await this.catalogs.catalog(companyId);
         const bound = await this.repository.bindings(row.id);
-        for (const { purpose, draft } of DEFAULT_TEMPLATES) {
+        for (const { purpose, draft } of this.defaults()) {
             if (bound.some(binding => binding.purpose === purpose)) continue;
             const template = templates.find(
                 candidate => this.plainName(companyId, candidate.name) === draft.name,

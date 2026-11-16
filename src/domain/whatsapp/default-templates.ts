@@ -7,31 +7,47 @@ export interface DefaultTemplate {
 
 const LANGUAGE = 'pt_BR';
 
-/** Templates criados ao conectar o WhatsApp: pedido de consentimento e lembretes de vencimento. */
-export const DEFAULT_TEMPLATES: DefaultTemplate[] = [
-    {
-        purpose: 'invitation',
-        draft: {
-            name: 'kontal_convite_usuario',
-            language: LANGUAGE,
-            category: 'UTILITY',
-            bodyText:
-                'Olá, {{1}}! Você foi convidado para acessar {{2}} no Kontal. Entre com o e-mail {{3}} e clique no botão abaixo para aceitar.',
-            bodyExamples: ['João Silva', 'Empresa Exemplo Ltda', 'joao@empresa.com.br'],
-            buttons: [
-                {
-                    type: 'URL',
-                    text: 'Aceitar convite',
-                    url: 'https://app.kontal.com.br/convites',
-                },
-            ],
-            variables: [
-                { source: 'RECIPIENT_NAME' },
-                { source: 'COMPANY_NAME' },
-                { source: 'MANUAL' },
-            ],
-        },
+/**
+ * Templates criados ao conectar o WhatsApp, com os botões apontando para o endereço do app.
+ * Sem o endereço, ficam de fora o convite e a cobrança, que dependem de link.
+ */
+export function defaultTemplates(webUrl: string | undefined): DefaultTemplate[] {
+    const link = (path: string) => (webUrl ? new URL(path, webUrl).toString() : null);
+    const invitationUrl = link('/convites');
+    const chargeUrl = link('/pagar/');
+    return [
+        ...(invitationUrl ? [invitationTemplate(invitationUrl)] : []),
+        ...DEFAULT_REMINDERS,
+        ...(chargeUrl ? [chargeTemplate(`${chargeUrl}{{1}}`)] : []),
+    ];
+}
+
+const invitationTemplate = (url: string): DefaultTemplate => ({
+    purpose: 'invitation',
+    draft: {
+        name: 'kontal_convite_usuario',
+        language: LANGUAGE,
+        category: 'UTILITY',
+        bodyText:
+            'Olá, {{1}}! Você foi convidado para acessar {{2}} no Kontal. Entre com o e-mail {{3}} e clique no botão abaixo para aceitar.',
+        bodyExamples: ['João Silva', 'Empresa Exemplo Ltda', 'joao@empresa.com.br'],
+        buttons: [
+            {
+                type: 'URL',
+                text: 'Aceitar convite',
+                url,
+            },
+        ],
+        variables: [
+            { source: 'RECIPIENT_NAME' },
+            { source: 'COMPANY_NAME' },
+            { source: 'RECIPIENT_EMAIL' },
+        ],
     },
+});
+
+/** Consentimento e avisos de título, que não dependem de link. */
+const DEFAULT_REMINDERS: DefaultTemplate[] = [
     {
         purpose: 'consent',
         draft: {
@@ -122,31 +138,32 @@ export const DEFAULT_TEMPLATES: DefaultTemplate[] = [
             ],
         },
     },
-    {
-        purpose: 'charge',
-        draft: {
-            name: 'kontal_cobranca',
-            language: LANGUAGE,
-            category: 'UTILITY',
-            bodyText:
-                'Olá, {{1}}! Segue o aviso de {{2}}, no valor de {{3}}, com vencimento em {{4}}. Clique no botão abaixo para pagar.',
-            bodyExamples: ['Maria', 'Mensalidade de novembro', 'R$ 1.250,00', '15/11/2026'],
-            buttons: [
-                {
-                    type: 'URL',
-                    text: 'Pagar agora',
-                    url: 'https://app.kontal.com.br/pagar/{{1}}',
-                },
-            ],
-            variables: [
-                { source: 'RECIPIENT_NAME' },
-                { source: 'TITLE_DESCRIPTION' },
-                { source: 'TITLE_AMOUNT' },
-                { source: 'TITLE_DUE_DATE' },
-            ],
-        },
-    },
 ];
+
+const chargeTemplate = (url: string): DefaultTemplate => ({
+    purpose: 'charge',
+    draft: {
+        name: 'kontal_cobranca',
+        language: LANGUAGE,
+        category: 'UTILITY',
+        bodyText:
+            'Olá, {{1}}! Segue o aviso de {{2}}, no valor de {{3}}, com vencimento em {{4}}. Clique no botão abaixo para pagar.',
+        bodyExamples: ['Maria', 'Mensalidade de novembro', 'R$ 1.250,00', '15/11/2026'],
+        buttons: [
+            {
+                type: 'URL',
+                text: 'Pagar agora',
+                url,
+            },
+        ],
+        variables: [
+            { source: 'RECIPIENT_NAME' },
+            { source: 'TITLE_DESCRIPTION' },
+            { source: 'TITLE_AMOUNT' },
+            { source: 'TITLE_DUE_DATE' },
+        ],
+    },
+});
 
 export type AutoReplyKind = 'ACCEPTED' | 'REFUSED';
 

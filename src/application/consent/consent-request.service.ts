@@ -6,7 +6,6 @@ import {
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { normalizeWhatsAppPhone } from '@/domain/whatsapp/whatsapp.ports.js';
-import { WhatsAppDefaultTemplatesService } from '@/application/whatsapp/whatsapp-default-templates.service.js';
 import { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
 import { PartyConsentService } from './party-consent.service.js';
 
@@ -22,7 +21,6 @@ export class ConsentRequestService {
         @Inject(PARTY_CONSENT_REPOSITORY) private readonly repository: IPartyConsentRepository,
         private readonly consent: PartyConsentService,
         private readonly sender: WhatsAppSenderService,
-        private readonly defaults: WhatsAppDefaultTemplatesService,
     ) {}
 
     /**
@@ -43,12 +41,11 @@ export class ConsentRequestService {
                 'Limite de pedidos atingido. Tente novamente amanhã.',
             );
         try {
-            await this.defaults.bindApproved(companyId).catch(() => undefined);
-            await this.sender.sendPurpose(companyId, context.phone, 'consent', [
-                context.partyName,
-                context.ownerFirstName,
-                context.companyName,
-            ]);
+            await this.sender.sendPurpose(companyId, context.phone, 'consent', {
+                RECIPIENT_NAME: context.partyName,
+                OWNER_FIRST_NAME: context.ownerFirstName,
+                COMPANY_NAME: context.companyName,
+            });
         } catch (error) {
             if (error instanceof DomainError && error.code === ErrorCode.WHATSAPP_UNAVAILABLE)
                 return 'SKIPPED';

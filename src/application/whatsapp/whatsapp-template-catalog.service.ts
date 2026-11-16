@@ -48,7 +48,7 @@ export class WhatsAppTemplateCatalogService {
                     : '',
         };
     }
-    /** Templates da empresa no provedor ativo. */
+    /** Templates da empresa no provedor ativo, cada um com o mapeamento das variáveis. */
     async catalog(companyId: string) {
         const context = await this.context(companyId);
         const templates =
@@ -57,7 +57,14 @@ export class WhatsAppTemplateCatalogService {
                 : (await this.meta.templates(context.wabaId, context.token)).filter(t =>
                       t.name.startsWith(templateNamespace(companyId)),
                   );
-        return { ...context, templates };
+        const mappings = await this.repository.variables(companyId);
+        return {
+            ...context,
+            templates: templates.map(template => ({
+                ...template,
+                variables: mappings[template.id],
+            })),
+        };
     }
     /** Token da Meta da conexão, decifrado. */
     tokenOf(row: { id: string; companyId: string; tokenCiphertext: string | null }) {

@@ -304,7 +304,7 @@ export class MetaClient implements IMetaClient {
         language: string,
         parameters: string[],
         buttonPayloads: string[] = [],
-        buttonUrlSuffixes: string[] = [],
+        urlButtons: { index: number; text: string }[] = [],
     ): Promise<void> {
         const raw = await this.request(`${phoneId}/messages`, token, 'POST', {
             messaging_product: 'whatsapp',
@@ -321,10 +321,10 @@ export class MetaClient implements IMetaClient {
                         index: String(index),
                         parameters: [{ type: 'payload', payload }],
                     })),
-                    ...buttonUrlSuffixes.map((text, index) => ({
+                    ...urlButtons.map(({ index, text }) => ({
                         type: 'button',
                         sub_type: 'url',
-                        index: String(buttonPayloads.length + index),
+                        index: String(index),
                         parameters: [{ type: 'text', text }],
                     })),
                 ],

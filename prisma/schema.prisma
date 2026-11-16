@@ -978,6 +978,8 @@ enum WhatsAppVariableSource {
   TITLE_AMOUNT
   TITLE_DUE_DATE
   PAYMENT_LINK
+  RECIPIENT_EMAIL
+  ACTION_LINK
 }
 
 model WhatsAppTemplateVariable {

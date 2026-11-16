@@ -34,6 +34,7 @@ const service = new WhatsAppSenderService(
         deliveryTemplate: async () => null,
         deliveryEvolutionTemplate,
     } as unknown as WhatsAppTemplateDeliveryService,
+    { bindApproved: async () => undefined } as never,
 );
 const connections = new WhatsAppService(
     repo as unknown as IWhatsAppRepository,

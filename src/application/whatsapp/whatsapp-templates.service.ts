@@ -6,8 +6,9 @@ import { validationError } from '@/domain/whatsapp/whatsapp-errors.js';
 import {
     WHATSAPP_TEMPLATE_REPOSITORY,
     compatibleTemplate,
-    PURPOSE_VARIABLE_COUNT,
+    isDynamicUrl,
     templateNamespace,
+    templatePurposes,
     templateVariables,
     validateEvolutionDraft,
     type IWhatsAppTemplateRepository,
@@ -23,6 +24,13 @@ import { WhatsAppTemplateCatalogService } from './whatsapp-template-catalog.serv
 const variablesFor = (bodyText: string, variables: TemplateVariable[] = []): TemplateVariable[] =>
     templateVariables(bodyText).map((_, index) => variables[index] ?? { source: 'MANUAL' });
 
+/** O que a finalidade exige além das variáveis mapeadas. */
+const LINK_REQUIREMENT: Partial<Record<TemplatePurpose, string>> = {
+    invitation:
+        ' O convite precisa levar o link: um botão de URL ou uma variável com o link do convite.',
+    charge: ' A cobrança precisa levar o link: um botão de URL com variável ou uma variável com o link de pagamento.',
+};
+
 /** Lista, cria, edita, remove e escolhe os templates da empresa. */
 @Injectable()
 export class WhatsAppTemplatesService {
@@ -37,7 +45,6 @@ export class WhatsAppTemplatesService {
     }
     async list(companyId: string, page: PageRequest, search = '', status = 'ALL') {
         const { row, templates } = await this.catalogs.catalog(companyId);
-        const mappings = await this.repository.variables(companyId);
         const items = templates
             .filter(
                 t =>
@@ -48,7 +55,8 @@ export class WhatsAppTemplatesService {
         return {
             items: items.slice(pageOffset(page), pageOffset(page) + page.pageSize).map(t => ({
                 ...(row.provider === 'META' ? this.view(companyId, t) : t),
-                variables: variablesFor(t.bodyText, mappings[t.id]),
+                variables: variablesFor(t.bodyText, t.variables),
+                purposes: templatePurposes(t, row.provider),
             })),
             ...page,
             total: items.length,
@@ -101,6 +109,9 @@ export class WhatsAppTemplatesService {
                     type: b.type,
                     text: b.text,
                     ...(b.type === 'URL' ? { url: b.url } : {}),
+                    ...(isDynamicUrl(b)
+                        ? { example: [b.url!.replace(/\{\{\d+\}\}/, 'exemplo')] }
+                        : {}),
                     ...(b.type === 'PHONE_NUMBER' ? { phone_number: b.phoneNumber } : {}),
                 })),
             });
@@ -189,7 +200,7 @@ export class WhatsAppTemplatesService {
         if (!template) throw new DomainError(ErrorCode.NOT_FOUND, 'Template não encontrado.');
         if (!compatibleTemplate(template, purpose, row.provider))
             throw validationError(
-                `Escolha um template de utilidade ${row.provider === 'EVOLUTION' ? 'pronto para uso' : 'aprovado, sem mídia'}, sem variáveis no cabeçalho, com ${PURPOSE_VARIABLE_COUNT[purpose]} variáveis no corpo.`,
+                `Escolha um template de utilidade ${row.provider === 'EVOLUTION' ? 'pronto para uso' : 'aprovado, sem mídia'}, sem variáveis no cabeçalho e com todas as variáveis do corpo mapeadas para campos deste envio.${LINK_REQUIREMENT[purpose] ?? ''}`,
             );
         await this.repository.bind(row.id, {
             purpose,

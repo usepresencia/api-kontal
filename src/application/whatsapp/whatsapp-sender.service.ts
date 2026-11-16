@@ -20,7 +20,13 @@ import {
     type WhatsAppConnection,
 } from '@/domain/whatsapp/whatsapp.ports.js';
 import { CONSENT_BUTTON_IDS } from '@/domain/consent/parse-consent-reply.js';
-import type { TemplatePurpose } from '@/domain/whatsapp/whatsapp-template.js';
+import {
+    PURPOSE_FIELDS,
+    urlButtonParameters,
+    type TemplateFields,
+    type TemplatePurpose,
+} from '@/domain/whatsapp/whatsapp-template.js';
+import { WhatsAppDefaultTemplatesService } from './whatsapp-default-templates.service.js';
 import { WhatsAppTemplateDeliveryService } from './whatsapp-template-delivery.service.js';
 
 const CONSENT_REQUEST_BUTTON_IDS = [CONSENT_BUTTON_IDS.accept, CONSENT_BUTTON_IDS.refuse];
@@ -35,16 +41,28 @@ export class WhatsAppSenderService {
         @Inject(CREDENTIAL_CIPHER) private readonly cipher: ICredentialCipher,
         private readonly config: ConfigService<Env, true>,
         private readonly templates: WhatsAppTemplateDeliveryService,
+        private readonly defaults: WhatsAppDefaultTemplatesService,
     ) {}
+    /**
+     * Template da Meta vinculado à finalidade. Sem vínculo, vincula os padrões que a Meta
+     * já aprovou depois da conexão e procura de novo.
+     */
+    private async metaTemplate(companyId: string, purpose: TemplatePurpose) {
+        const bound = await this.templates.deliveryTemplate(companyId, purpose);
+        if (bound) return bound;
+        await this.defaults.bindApproved(companyId).catch(() => undefined);
+        return this.templates.deliveryTemplate(companyId, purpose);
+    }
     private async windowOpen(row: WhatsAppConnection, phone: string | null): Promise<boolean> {
         return (
             !!phone &&
             isCustomerServiceWindowOpen(await this.repo.lastInboundAt(row.companyId, row.id, phone))
         );
     }
+    /** Template da Meta para o envio: o vinculado ou o configurado no ambiente, que não tem mapeamento. */
     private async selectedTemplate(companyId: string, kind: 'invitation' | 'notification') {
-        const selected = await this.templates.deliveryTemplate(companyId, kind);
-        if (selected) return selected;
+        const selected = await this.metaTemplate(companyId, kind);
+        if (selected) return { name: selected.name, language: selected.language, selected };
         const name = this.config.get(
             kind === 'invitation'
                 ? 'WHATSAPP_INVITATION_TEMPLATE_NAME'
@@ -75,7 +93,7 @@ export class WhatsAppSenderService {
         phone: string,
         kind: 'invitation' | 'notification',
         text: string,
-        parameters: string[],
+        fields: TemplateFields,
     ) {
         const recipient = normalizeWhatsAppPhone(phone);
         if (!recipient)
@@ -88,7 +106,7 @@ export class WhatsAppSenderService {
             const template = await this.templates.deliveryEvolutionTemplate(
                 companyId,
                 kind,
-                parameters,
+                fields,
             );
             if (template) await this.evolution.sendTemplate(row.instanceName!, recipient, template);
             else await this.evolution.send(row.instanceName!, recipient, text);
@@ -105,14 +123,15 @@ export class WhatsAppSenderService {
             }
             const template = await this.selectedTemplate(companyId, kind);
             if (!template) throw notConfigured();
-
             await this.meta.send(
                 row.phoneNumberId!,
                 token,
                 recipient,
                 template.name,
                 template.language,
-                parameters,
+                template.selected
+                    ? this.templates.parametersFor(template.selected, kind, fields)
+                    : PURPOSE_FIELDS[kind].map(field => fields[field] ?? ''),
             );
         }
     }
@@ -122,8 +141,8 @@ export class WhatsAppSenderService {
         companyId: string,
         phone: string,
         purpose: TemplatePurpose,
-        parameters: string[],
-        buttonUrlSuffixes?: string[],
+        fields: TemplateFields,
+        buttonUrlSuffix?: string,
     ) {
         const recipient = normalizeWhatsAppPhone(phone);
         if (!recipient)
@@ -138,8 +157,8 @@ export class WhatsAppSenderService {
             const template = await this.templates.deliveryEvolutionTemplate(
                 companyId,
                 purpose,
-                parameters,
-                buttonUrlSuffixes,
+                fields,
+                buttonUrlSuffix,
             );
             if (!template) throw notConfigured();
             await this.evolution.sendTemplate(row.instanceName!, recipient, {
@@ -148,8 +167,9 @@ export class WhatsAppSenderService {
             });
             return;
         }
-        const template = await this.templates.deliveryTemplate(companyId, purpose);
+        const template = await this.metaTemplate(companyId, purpose);
         if (!template) throw notConfigured();
+        const parameters = this.templates.parametersFor(template, purpose, fields);
         const token = this.cipher.decrypt(row.tokenCiphertext!, `${companyId}:${row.id}`);
         await this.meta.send(
             row.phoneNumberId!,
@@ -159,7 +179,7 @@ export class WhatsAppSenderService {
             template.language,
             parameters,
             buttonIds,
-            buttonUrlSuffixes,
+            urlButtonParameters(template.buttons, buttonUrlSuffix),
         );
     }
 
@@ -193,7 +213,8 @@ export class WhatsAppSenderService {
         companyId: string,
         phone: string,
         templateId: string,
-        parameters: string[],
+        purpose: TemplatePurpose,
+        fields: TemplateFields,
     ) {
         const recipient = normalizeWhatsAppPhone(phone);
         if (!recipient)
@@ -203,7 +224,12 @@ export class WhatsAppSenderService {
             );
         const row = await this.repo.find(companyId);
         if (!row || row.status !== 'CONNECTED' || !row.canSend) throw unavailable();
-        const resolved = await this.templates.resolveForSend(companyId, templateId, parameters);
+        const resolved = await this.templates.resolveForPurpose(
+            companyId,
+            templateId,
+            purpose,
+            fields,
+        );
         if (resolved.kind === 'EVOLUTION') {
             await this.evolution.sendTemplate(row.instanceName!, recipient, resolved.message);
             return;
@@ -215,7 +241,7 @@ export class WhatsAppSenderService {
             recipient,
             resolved.name,
             resolved.language,
-            parameters,
+            resolved.parameters,
         );
     }
 }

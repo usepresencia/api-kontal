@@ -11,6 +11,12 @@ import type { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-send
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { MessageDeliveryService } from './message-delivery.service.js';
+const titleFields = (name: string, description: string, amount: string, dueDate: string) => ({
+    RECIPIENT_NAME: name,
+    TITLE_DESCRIPTION: description,
+    TITLE_AMOUNT: amount,
+    TITLE_DUE_DATE: dueDate,
+});
 const repository = { claim: vi.fn(), preference: vi.fn(), finish: vi.fn(), consent: vi.fn() };
 const mail = { assertReady: vi.fn(), send: vi.fn() },
     whatsapp = { send: vi.fn(), sendPurpose: vi.fn(), sendTemplateById: vi.fn() },
@@ -104,7 +110,10 @@ it('entrega somente depois de consultar a preferência atual', async () => {
         '11999999999',
         'notification',
         expect.stringContaining('https://app.kontal.test/meu-perfil?secao=notificacoes'),
-        expect.any(Array),
+        expect.objectContaining({
+            REQUEST_TITLE: expect.any(String),
+            ACTION_LINK: 'https://app.kontal.test/meu-perfil?secao=notificacoes',
+        }),
     );
     expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
 });
@@ -243,7 +252,8 @@ describe('lembretes de vencimento', () => {
             'company',
             '11999999999',
             'template-1',
-            ['Maria', 'Aluguel', 'R$ 1.500,00', '15/11/2026'],
+            'reminder_due',
+            titleFields('Maria', 'Aluguel', 'R$ 1.500,00', '15/11/2026'),
         );
         expect(whatsapp.send).not.toHaveBeenCalled();
         expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
@@ -311,7 +321,7 @@ describe('lembretes para a contraparte', () => {
             'company',
             '(11) 98888-7777',
             'reminder_due',
-            ['Acme Comércio', 'Mensalidade de novembro', 'R$ 1.250,00', '15/11/2026'],
+            titleFields('Acme Comércio', 'Mensalidade de novembro', 'R$ 1.250,00', '15/11/2026'),
         );
         expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
     });
@@ -324,7 +334,7 @@ describe('lembretes para a contraparte', () => {
             'company',
             expect.any(String),
             'reminder_overdue',
-            expect.any(Array),
+            expect.any(Object),
         );
     });
 
@@ -366,7 +376,8 @@ describe('lembrete com o template escolhido na regra', () => {
             'company',
             '(11) 98888-7777',
             'tpl-9',
-            ['Acme Comércio', 'Mensalidade de novembro', 'R$ 1.250,00', '15/11/2026'],
+            'reminder_due',
+            titleFields('Acme Comércio', 'Mensalidade de novembro', 'R$ 1.250,00', '15/11/2026'),
         );
         expect(whatsapp.sendPurpose).not.toHaveBeenCalled();
     });
@@ -374,7 +385,12 @@ describe('lembrete com o template escolhido na regra', () => {
 
 describe('link de pagamento nos avisos à contraparte', () => {
     const link = 'https://app.kontal.test/pagar/token-publico';
-    const parameters = ['Acme Comércio', 'Mensalidade de novembro', 'R$ 1.250,00', '15/11/2026'];
+    const parameters = titleFields(
+        'Acme Comércio',
+        'Mensalidade de novembro',
+        'R$ 1.250,00',
+        '15/11/2026',
+    );
     const whatsappParty = (overrides: Partial<MessageDelivery>) => {
         toParty(overrides);
         repository.consent.mockResolvedValue('ACCEPTED');
@@ -387,8 +403,8 @@ describe('link de pagamento nos avisos à contraparte', () => {
             'company',
             '(11) 98888-7777',
             'charge',
-            parameters,
-            ['token-publico'],
+            { ...parameters, PAYMENT_LINK: link },
+            'token-publico',
         );
         expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
     });
@@ -402,8 +418,8 @@ describe('link de pagamento nos avisos à contraparte', () => {
                 'company',
                 '(11) 98888-7777',
                 'charge',
-                parameters,
-                ['token-publico'],
+                expect.objectContaining({ PAYMENT_LINK: link }),
+                'token-publico',
             );
         }
     });
@@ -418,6 +434,7 @@ describe('link de pagamento nos avisos à contraparte', () => {
             'company',
             '(11) 98888-7777',
             'tpl-1',
+            'reminder_due',
             parameters,
         );
         expect(whatsapp.sendPurpose).not.toHaveBeenCalled();
@@ -524,7 +541,7 @@ describe('avisos de movimentação', () => {
             'company',
             '(11) 98888-7777',
             'title_settled',
-            ['Acme Comércio', 'Mensalidade de novembro', 'R$ 600,00', '13/11/2026'],
+            titleFields('Acme Comércio', 'Mensalidade de novembro', 'R$ 600,00', '13/11/2026'),
         );
         expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
     });
@@ -543,7 +560,7 @@ describe('avisos de movimentação', () => {
             'company',
             expect.any(String),
             'title_created',
-            expect.arrayContaining(['R$ 1.250,00', '20/11/2026']),
+            expect.objectContaining({ TITLE_AMOUNT: 'R$ 1.250,00', TITLE_DUE_DATE: '20/11/2026' }),
         );
     });
 
@@ -562,7 +579,8 @@ describe('avisos de movimentação', () => {
             'company',
             expect.any(String),
             'tpl-3',
-            expect.any(Array),
+            expect.any(String),
+            expect.any(Object),
         );
         expect(whatsapp.sendPurpose).not.toHaveBeenCalled();
     });

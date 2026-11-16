@@ -19,6 +19,7 @@ import { isEventType } from '@/domain/reminders/event-rule.js';
 import { PartyConsentService } from '@/application/consent/party-consent.service.js';
 import { InvitationDeliveryService } from '@/application/invitations/invitation-delivery.service.js';
 import { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
+import type { TemplateFields } from '@/domain/whatsapp/whatsapp-template.js';
 
 const PARTY_PURPOSE: Record<
     string,
@@ -65,19 +66,19 @@ export class MessageDeliveryService {
         private readonly config: ConfigService<Env, true>,
         private readonly partyConsent: PartyConsentService,
     ) {}
-    /** Os quatro valores de um aviso de título: nome, descrição, valor e data. */
-    private templateParameters(row: MessageDelivery, recipientName: string): string[] {
+    /** Campos de um aviso de título: nome, descrição, valor e data. */
+    private titleFields(row: MessageDelivery, recipientName: string): TemplateFields {
         const title = row.titleRecord!;
-        return [
-            recipientName,
-            title.description,
-            `R$ ${money.format(row.amount ?? title.amount)}`,
-            brDate(
+        return {
+            RECIPIENT_NAME: recipientName,
+            TITLE_DESCRIPTION: title.description,
+            TITLE_AMOUNT: `R$ ${money.format(row.amount ?? title.amount)}`,
+            TITLE_DUE_DATE: brDate(
                 isEventType(row.type) && row.expirationSnapshot
                     ? row.expirationSnapshot
                     : title.expirationDate,
             ),
-        ];
+        };
     }
     /** Envia o lembrete à contraparte: e-mail com link de descadastro ou WhatsApp por template. */
     private paymentLink(row: MessageDelivery): string | null {
@@ -108,30 +109,37 @@ export class MessageDeliveryService {
             });
             return;
         }
-        const parameters = this.templateParameters(row, party.name);
+        const fields = this.titleFields(row, party.name);
+        const purpose = PARTY_PURPOSE[row.type] ?? 'reminder_due';
         const templateId = row.templateId ?? row.rule?.templateId;
         if (templateId)
             await this.whatsapp.sendTemplateById(
                 row.companyId,
                 party.phone,
                 templateId,
-                parameters,
+                purpose,
+                fields,
             );
-        else if (payment) await this.sendWithLink(row, party.phone, parameters);
-        else
-            await this.whatsapp.sendPurpose(
-                row.companyId,
-                party.phone,
-                PARTY_PURPOSE[row.type] ?? 'reminder_due',
-                parameters,
-            );
+        else if (payment && row.chargeToken)
+            await this.sendWithLink(row, party.phone, fields, payment, row.chargeToken);
+        else await this.whatsapp.sendPurpose(row.companyId, party.phone, purpose, fields);
     }
     /** Usa o template de cobrança; se a conexão ainda não o tem, cai no aviso comum, sem o link. */
-    private async sendWithLink(row: MessageDelivery, phone: string, parameters: string[]) {
+    private async sendWithLink(
+        row: MessageDelivery,
+        phone: string,
+        fields: TemplateFields,
+        link: string,
+        token: string,
+    ) {
         try {
-            await this.whatsapp.sendPurpose(row.companyId, phone, 'charge', parameters, [
-                row.chargeToken!,
-            ]);
+            await this.whatsapp.sendPurpose(
+                row.companyId,
+                phone,
+                'charge',
+                { ...fields, PAYMENT_LINK: link },
+                token,
+            );
         } catch (error) {
             if (!(error instanceof DomainError) || error.code !== ErrorCode.WHATSAPP_NOT_CONFIGURED)
                 throw error;
@@ -139,7 +147,7 @@ export class MessageDeliveryService {
                 row.companyId,
                 phone,
                 PARTY_PURPOSE[row.type] ?? 'reminder_due',
-                parameters,
+                fields,
             );
         }
     }
@@ -220,7 +228,8 @@ export class MessageDeliveryService {
                             row.companyId,
                             row.user.phone,
                             ownerTemplateId(row)!,
-                            this.templateParameters(row, row.user.name.split(' ')[0]),
+                            PARTY_PURPOSE[row.type] ?? 'reminder_due',
+                            this.titleFields(row, row.user.name.split(' ')[0]),
                         );
                     } else {
                         if (!row.user.phone) throw new Error('Phone missing');
@@ -229,7 +238,11 @@ export class MessageDeliveryService {
                             row.user.phone,
                             'notification',
                             text,
-                            [row.title, row.description, link],
+                            {
+                                REQUEST_TITLE: row.title,
+                                REQUEST_DETAIL: row.description,
+                                ACTION_LINK: link,
+                            },
                         );
                     }
                     status = 'SENT';

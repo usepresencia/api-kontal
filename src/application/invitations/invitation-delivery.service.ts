@@ -63,11 +63,12 @@ export class InvitationDeliveryService {
         ).toString();
         const text = `Olá, ${invite.name ?? 'você'}!\n\nVocê foi convidado para acessar ${invite.company.name} no Kontal. Entre com o e-mail ${invite.email} e aceite em ${actionUrl}.\n\nO convite é válido por sete dias. Se não reconhece esta empresa, ignore a mensagem.`;
         if (channel === 'WHATSAPP')
-            return this.whatsapp.send(invite.companyId, invite.phone!, 'invitation', text, [
-                invite.name ?? 'você',
-                invite.company.name,
-                invite.email,
-            ]);
+            return this.whatsapp.send(invite.companyId, invite.phone!, 'invitation', text, {
+                RECIPIENT_NAME: invite.name ?? 'você',
+                COMPANY_NAME: invite.company.name,
+                RECIPIENT_EMAIL: invite.email,
+                ACTION_LINK: actionUrl,
+            });
         await this.mail.send({
             to: invite.email,
             subject: `Convite para acessar ${invite.company.name} no Kontal`,
