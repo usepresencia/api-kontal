@@ -73,7 +73,12 @@ describe('send', () => {
             '5511900000000',
             'invitation',
             expect.stringContaining('Empresa'),
-            ['Ana', 'Empresa', 'ana@example.com'],
+            {
+                RECIPIENT_NAME: 'Ana',
+                COMPANY_NAME: 'Empresa',
+                RECIPIENT_EMAIL: 'ana@example.com',
+                ACTION_LINK: expect.stringMatching(/\/convites$/),
+            },
         );
         expect(mail.send).not.toHaveBeenCalled();
     });

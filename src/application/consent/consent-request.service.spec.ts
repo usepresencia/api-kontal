@@ -72,11 +72,11 @@ describe('ConsentRequestService.request', () => {
     it('envia o pedido com nome, dono e empresa e marca como aguardando', async () => {
         const { service, sender, repository, status } = setup();
         expect(await service.request('c1', 'p1')).toBe('SENT');
-        expect(sender.sendPurpose).toHaveBeenCalledWith('c1', '(11) 98888-7777', 'consent', [
-            'Acme Comércio',
-            'Carlos',
-            'Kontal Demo',
-        ]);
+        expect(sender.sendPurpose).toHaveBeenCalledWith('c1', '(11) 98888-7777', 'consent', {
+            RECIPIENT_NAME: 'Acme Comércio',
+            OWNER_FIRST_NAME: 'Carlos',
+            COMPANY_NAME: 'Kontal Demo',
+        });
         expect(repository.recordRequest).toHaveBeenCalledWith('p1');
         expect(status()).toBe('PENDING');
     });

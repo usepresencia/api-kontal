@@ -8,17 +8,16 @@ export type TemplatePurpose =
     | 'title_settled'
     | 'charge';
 
-/** Quantidade de variáveis do corpo que cada finalidade espera. */
-export const PURPOSE_VARIABLE_COUNT: Record<TemplatePurpose, number> = {
-    invitation: 3,
-    notification: 3,
-    consent: 3,
-    reminder_due: 4,
-    reminder_overdue: 4,
-    title_created: 4,
-    title_settled: 4,
-    charge: 4,
-};
+export const TEMPLATE_PURPOSES: TemplatePurpose[] = [
+    'invitation',
+    'notification',
+    'consent',
+    'reminder_due',
+    'reminder_overdue',
+    'title_created',
+    'title_settled',
+    'charge',
+];
 export type TemplateCategory = 'UTILITY' | 'MARKETING' | 'AUTHENTICATION';
 export const VARIABLE_SOURCES = [
     'MANUAL',
@@ -33,9 +32,35 @@ export const VARIABLE_SOURCES = [
     'TITLE_AMOUNT',
     'TITLE_DUE_DATE',
     'PAYMENT_LINK',
+    'RECIPIENT_EMAIL',
+    'ACTION_LINK',
 ] as const;
 /** De onde vem o valor de uma variável do template ao montar uma mensagem. */
 export type VariableSource = (typeof VARIABLE_SOURCES)[number];
+/** Campo do Kontal que pode preencher uma variável. */
+export type VariableField = Exclude<VariableSource, 'MANUAL' | 'FIXED'>;
+/** Valores dos campos do Kontal disponíveis em um envio. */
+export type TemplateFields = Partial<Record<VariableField, string>>;
+const TITLE_FIELDS: VariableField[] = [
+    'RECIPIENT_NAME',
+    'TITLE_DESCRIPTION',
+    'TITLE_AMOUNT',
+    'TITLE_DUE_DATE',
+];
+/**
+ * Campos que cada finalidade preenche. A ordem é a usada pelas variáveis sem mapeamento,
+ * a mesma dos templates criados antes da tela de mapeamento.
+ */
+export const PURPOSE_FIELDS: Record<TemplatePurpose, VariableField[]> = {
+    invitation: ['RECIPIENT_NAME', 'COMPANY_NAME', 'RECIPIENT_EMAIL', 'ACTION_LINK'],
+    notification: ['REQUEST_TITLE', 'REQUEST_DETAIL', 'ACTION_LINK'],
+    consent: ['RECIPIENT_NAME', 'OWNER_FIRST_NAME', 'COMPANY_NAME'],
+    reminder_due: TITLE_FIELDS,
+    reminder_overdue: TITLE_FIELDS,
+    title_created: TITLE_FIELDS,
+    title_settled: TITLE_FIELDS,
+    charge: [...TITLE_FIELDS, 'PAYMENT_LINK'],
+};
 /** Mapeamento de uma variável: campo do Kontal ou valor fixo, com valor alternativo para campo vazio. */
 export interface TemplateVariable {
     source: VariableSource;
@@ -75,6 +100,8 @@ export interface MessageTemplate {
     headerText: string | null;
     footerText: string | null;
     buttons: TemplateButton[];
+    /** Mapeamento de cada variável do corpo, na ordem {{1}}, {{2}}... */
+    variables?: TemplateVariable[];
 }
 export interface TemplateBinding {
     purpose: TemplatePurpose;
@@ -132,38 +159,79 @@ export function templateVariables(body: string): number[] {
         (a, b) => a - b,
     );
 }
+/** Indica se o botão é de URL com variável, preenchida no envio. */
+export const isDynamicUrl = (button: TemplateButton) =>
+    button.type === 'URL' && /\{\{\d+\}\}/.test(button.url ?? '');
+
+/** Origem de cada variável do corpo para a finalidade: o campo, o texto fixo ou null se não há de onde vir. */
+function variableOrigins(
+    template: MessageTemplate,
+    purpose: TemplatePurpose,
+): (VariableField | { fixed: string } | null)[] {
+    const fields = PURPOSE_FIELDS[purpose];
+    return templateVariables(template.bodyText).map((_, index) => {
+        const variable = template.variables?.[index];
+        if (variable?.source === 'FIXED') {
+            const fixed = variable.value?.trim();
+            return fixed ? { fixed } : null;
+        }
+        const field = !variable || variable.source === 'MANUAL' ? fields[index] : variable.source;
+        return field && fields.includes(field) ? field : null;
+    });
+}
+
+/** Valores das variáveis do corpo para o envio, ou null se alguma ficar sem valor. */
+export function resolveTemplateParameters(
+    template: MessageTemplate,
+    purpose: TemplatePurpose,
+    values: TemplateFields,
+): string[] | null {
+    const parameters: string[] = [];
+    for (const [index, origin] of variableOrigins(template, purpose).entries()) {
+        if (!origin) return null;
+        const value =
+            typeof origin === 'string'
+                ? values[origin]?.trim() || template.variables?.[index]?.fallback?.trim()
+                : origin.fixed;
+        if (!value) return null;
+        parameters.push(value);
+    }
+    return parameters;
+}
+
 export function compatibleTemplate(
     template: MessageTemplate,
     purpose: TemplatePurpose,
     provider: 'META' | 'EVOLUTION' = 'META',
 ): boolean {
-    const expected = PURPOSE_VARIABLE_COUNT[purpose];
-    const hasDynamicUrlButton = template.buttons.some(
-        b => b.type === 'URL' && /\{\{/.test(b.url ?? ''),
-    );
-    const hasUrlButton = template.buttons.some(b => b.type === 'URL');
-
-    if (purpose === 'charge') {
-        if (!hasDynamicUrlButton) return false;
-    } else if (hasDynamicUrlButton) {
-        return false;
-    }
-
-    if (purpose === 'invitation') {
-        if (!hasUrlButton) return false;
-    } else if (purpose === 'notification') {
-        if (hasUrlButton) return false;
-    }
-
+    const origins = variableOrigins(template, purpose);
+    const urlButtons = template.buttons.filter(b => b.type === 'URL');
+    const dynamicUrl = urlButtons.some(isDynamicUrl);
+    const carriesLink =
+        purpose === 'charge'
+            ? dynamicUrl || origins.includes('PAYMENT_LINK')
+            : purpose === 'invitation'
+              ? urlButtons.length > 0 || origins.includes('ACTION_LINK')
+              : true;
     return (
+        carriesLink &&
+        (purpose === 'charge' || !dynamicUrl) &&
+        origins.every(origin => origin !== null) &&
         !template.requiresExtraParameters &&
         template.status === (provider === 'EVOLUTION' ? 'READY' : 'APPROVED') &&
         template.category === 'UTILITY' &&
-        templateVariables(template.bodyText).length === expected &&
         templateVariables(template.bodyText).every((n, i) => n === i + 1) &&
         (provider === 'EVOLUTION' || !template.headerFormat || template.headerFormat === 'TEXT') &&
         !templateVariables(template.headerText ?? '').length
     );
+}
+
+/** Finalidades que o template atende na conexão. */
+export function templatePurposes(
+    template: MessageTemplate,
+    provider: 'META' | 'EVOLUTION',
+): TemplatePurpose[] {
+    return TEMPLATE_PURPOSES.filter(purpose => compatibleTemplate(template, purpose, provider));
 }
 
 /** Valida as combinações aceitas pelo endpoint interativo da Evolution. */
@@ -182,22 +250,30 @@ export function validateEvolutionDraft(draft: TemplateDraft): string | null {
     return null;
 }
 
+/** Parâmetro de cada botão de URL dinâmica, pela posição do botão no template. */
+export function urlButtonParameters(
+    buttons: TemplateButton[],
+    suffix: string | undefined,
+): { index: number; text: string }[] | undefined {
+    if (!suffix) return undefined;
+    return buttons.flatMap((button, index) =>
+        isDynamicUrl(button) ? [{ index, text: suffix }] : [],
+    );
+}
+
 export function renderEvolutionTemplate(
     template: LocalMessageTemplate,
     parameters: string[],
-    buttonUrlSuffixes?: string[],
+    buttonUrlSuffix?: string,
 ): EvolutionTemplateMessage {
     const variables = templateVariables(template.bodyText);
     if (variables.some(number => typeof parameters[number - 1] !== 'string'))
         throw new Error('Parâmetros do template incompletos.');
-    let urlButtonIndex = 0;
-    const buttons = template.buttons.map(b => {
-        if (b.type === 'URL' && b.url && buttonUrlSuffixes) {
-            const suffix = buttonUrlSuffixes[urlButtonIndex++];
-            if (suffix !== undefined) return { ...b, url: b.url.replace(/\{\{\d+\}\}/, suffix) };
-        }
-        return b;
-    });
+    const buttons = template.buttons.map(button =>
+        buttonUrlSuffix && isDynamicUrl(button)
+            ? { ...button, url: button.url!.replace(/\{\{\d+\}\}/, () => buttonUrlSuffix) }
+            : button,
+    );
     const message: EvolutionTemplateMessage = {
         templateId: template.id,
         body: template.bodyText.replace(

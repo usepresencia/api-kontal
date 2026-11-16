@@ -507,7 +507,7 @@ it('janela de outro tenant não autoriza texto livre e desconectar remove seu hi
             lastInboundAt: new Date(),
         },
     });
-    await resolve(WhatsAppSenderService).send(C, '11988887777', 'notification', 'Isolado', []);
+    await resolve(WhatsAppSenderService).send(C, '11988887777', 'notification', 'Isolado', {});
     expect(meta.sendText).not.toHaveBeenCalled();
     expect(meta.send).toHaveBeenCalledOnce();
     await db().whatsAppConnection.delete({ where: { id: other.id } });
@@ -675,12 +675,12 @@ it('usa seleção por empresa nos envios e bloqueia template pausado após a sel
         .set('X-Tenant-Id', C)
         .send({ templateId: '123456789' })
         .expect(204);
-    await resolve(WhatsAppSenderService).send(C, '11988887777', 'invitation', 'Texto', [
-        'Ana',
-        'Empresa',
-        'ana@example.test',
-        'https://app.test',
-    ]);
+    await resolve(WhatsAppSenderService).send(C, '11988887777', 'invitation', 'Texto', {
+        RECIPIENT_NAME: 'Ana',
+        COMPANY_NAME: 'Empresa',
+        RECIPIENT_EMAIL: 'ana@example.test',
+        ACTION_LINK: 'https://app.test',
+    });
     expect(meta.send).toHaveBeenCalledWith(
         '123456',
         'secret-token',
@@ -692,7 +692,7 @@ it('usa seleção por empresa nos envios e bloqueia template pausado após a sel
     meta.send.mockClear();
     meta.templates.mockResolvedValue([templateFixture({ status: 'PAUSED' })]);
     await expect(
-        resolve(WhatsAppSenderService).send(C, '11988887777', 'invitation', 'Texto', []),
+        resolve(WhatsAppSenderService).send(C, '11988887777', 'invitation', 'Texto', {}),
     ).rejects.toMatchObject({ code: 'WHATSAPP_UNAVAILABLE' });
     expect(meta.send).not.toHaveBeenCalled();
 });
@@ -834,12 +834,12 @@ it('Evolution preenche variáveis e envia botões do modelo salvo mesmo sem jane
         .set('X-Tenant-Id', C)
         .send({ templateId: created.body.id })
         .expect(204);
-    await resolve(WhatsAppSenderService).send(C, '11988887777', 'invitation', 'Texto padrão', [
-        'Ana',
-        'Empresa',
-        'ana@example.test',
-        'https://app.test',
-    ]);
+    await resolve(WhatsAppSenderService).send(C, '11988887777', 'invitation', 'Texto padrão', {
+        RECIPIENT_NAME: 'Ana',
+        COMPANY_NAME: 'Empresa',
+        RECIPIENT_EMAIL: 'ana@example.test',
+        ACTION_LINK: 'https://app.test',
+    });
     expect(evolution.sendTemplate).toHaveBeenCalledWith(
         row.instanceName,
         '5511988887777',
@@ -930,12 +930,12 @@ it('Evolution conserva mídia do modelo após expirar o upload e não retorna o 
         .set('X-Tenant-Id', C)
         .send({ templateId: created.body.id })
         .expect(204);
-    await resolve(WhatsAppSenderService).send(C, '11988887777', 'invitation', 'Texto', [
-        'Ana',
-        'Empresa',
-        'a@b.test',
-        'https://app.test',
-    ]);
+    await resolve(WhatsAppSenderService).send(C, '11988887777', 'invitation', 'Texto', {
+        RECIPIENT_NAME: 'Ana',
+        COMPANY_NAME: 'Empresa',
+        RECIPIENT_EMAIL: 'a@b.test',
+        ACTION_LINK: 'https://app.test',
+    });
     expect(evolution.sendTemplate).toHaveBeenCalledWith(
         expect.any(String),
         expect.any(String),

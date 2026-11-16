@@ -110,6 +110,24 @@ it('monta exemplos e restringe o namespace na criação', async () => {
         [{ type: 'BODY', text: draft().bodyText, example: { body_text: [draft().bodyExamples] } }],
     );
 });
+it('botão de URL com variável vai à Meta com um exemplo da URL completa', async () => {
+    await service.save(company, {
+        ...draft(),
+        buttons: [{ type: 'URL', text: 'Pagar', url: 'https://kontal.test/pagar/{{1}}' }],
+    });
+    const components = meta.createTemplate.mock.calls[0][5] as Record<string, unknown>[];
+    expect(components.find(c => c.type === 'BUTTONS')).toEqual({
+        type: 'BUTTONS',
+        buttons: [
+            {
+                type: 'URL',
+                text: 'Pagar',
+                url: 'https://kontal.test/pagar/{{1}}',
+                example: ['https://kontal.test/pagar/exemplo'],
+            },
+        ],
+    });
+});
 it('edição usa o ID validado e conserva vínculos se o provedor falhar', async () => {
     meta.updateTemplate.mockRejectedValue(new Error('failed'));
     await expect(service.save(company, draft(), template.id)).rejects.toThrow();
@@ -132,13 +150,35 @@ it('seleciona apenas template aprovado e compatível com a finalidade', async ()
         'conn',
         expect.objectContaining({ name: template.name }),
     );
-    await expect(service.bind(company, 'notification', template.id)).rejects.toMatchObject({
+    await expect(service.bind(company, 'charge', template.id)).rejects.toMatchObject({
         code: 'VALIDATION_ERROR',
     });
     template.status = 'PAUSED';
     await expect(service.bind(company, 'invitation', template.id)).rejects.toMatchObject({
         code: 'VALIDATION_ERROR',
     });
+});
+it('vincula template com qualquer quantidade de variáveis quando todas estão mapeadas', async () => {
+    template = { ...template, bodyText: '{{1}} {{2}} {{3}} {{4}} {{5}}', buttons: [] };
+    repo.variables.mockResolvedValue({
+        [template.id]: [
+            { source: 'REQUEST_TITLE' },
+            { source: 'FIXED', value: 'Kontal' },
+            { source: 'REQUEST_DETAIL' },
+            { source: 'ACTION_LINK' },
+            { source: 'REQUEST_TITLE' },
+        ],
+    });
+    await service.bind(company, 'notification', template.id);
+    expect(repo.bind).toHaveBeenCalledWith(
+        'conn',
+        expect.objectContaining({ purpose: 'notification', templateId: template.id }),
+    );
+});
+it('a listagem diz para quais finalidades cada template serve', async () => {
+    const page = await service.list(company, { page: 1, pageSize: 10 });
+    expect(page.items[0].purposes).toEqual(expect.arrayContaining(['invitation', 'notification']));
+    expect(page.items[0].purposes).not.toContain('charge');
 });
 it('revalida o status ao disparar e permite limpar a seleção', async () => {
     repo.bindings.mockResolvedValue([

@@ -6,10 +6,12 @@ import {
     WHATSAPP_TEMPLATE_REPOSITORY,
     compatibleTemplate,
     renderEvolutionTemplate,
+    resolveTemplateParameters,
     templateNamespace,
     templateVariables,
     type IWhatsAppTemplateRepository,
     type MessageTemplate,
+    type TemplateFields,
     type TemplatePurpose,
 } from '@/domain/whatsapp/whatsapp-template.js';
 import {
@@ -19,6 +21,9 @@ import {
     type IWhatsAppRepository,
 } from '@/domain/whatsapp/whatsapp.ports.js';
 import { WhatsAppTemplateCatalogService } from './whatsapp-template-catalog.service.js';
+
+const unfilled = () =>
+    validationError('Não foi possível preencher os dados do template selecionado.');
 
 /** Escolhe, valida e prepara os templates usados nos envios de convites, notificações e conversas. */
 @Injectable()
@@ -46,12 +51,10 @@ export class WhatsAppTemplateDeliveryService {
                 provider: row.provider,
                 canSend: row.provider === 'EVOLUTION',
             };
-        const template =
-            row.provider === 'EVOLUTION'
-                ? await this.repository.localTemplate(companyId, binding.templateId)
-                : (await this.meta.templates(row.wabaId ?? '', this.catalog.tokenOf(row))).find(
-                      t => t.id === binding.templateId && t.name === binding.name,
-                  );
+        const { templates } = await this.catalog.catalog(companyId);
+        const template = templates.find(
+            t => t.id === binding.templateId && t.name === binding.name,
+        );
         const ready = !!template && compatibleTemplate(template, purpose, row.provider);
         return {
             state: ready ? ('READY' as const) : ('INVALID' as const),
@@ -62,14 +65,17 @@ export class WhatsAppTemplateDeliveryService {
             canSend: ready,
         };
     }
-    async deliveryTemplate(companyId: string, purpose: TemplatePurpose) {
-        const context = await this.catalog.context(companyId);
-        if (context.row.provider !== 'META') return null;
-        const binding = (await this.repository.bindings(context.row.id)).find(
-            b => b.purpose === purpose,
-        );
+    /** Template da Meta vinculado à finalidade, com o mapeamento; null se não há vínculo. */
+    async deliveryTemplate(
+        companyId: string,
+        purpose: TemplatePurpose,
+    ): Promise<MessageTemplate | null> {
+        const { row } = await this.catalog.context(companyId);
+        if (row.provider !== 'META') return null;
+        const binding = (await this.repository.bindings(row.id)).find(b => b.purpose === purpose);
         if (!binding) return null;
-        const template = (await this.meta.templates(context.wabaId, context.token)).find(
+        const { templates } = await this.catalog.catalog(companyId);
+        const template = templates.find(
             t =>
                 t.id === binding.templateId &&
                 t.name === binding.name &&
@@ -80,29 +86,58 @@ export class WhatsAppTemplateDeliveryService {
                 ErrorCode.WHATSAPP_UNAVAILABLE,
                 'O template selecionado não está aprovado ou está incompatível. Atualize os templates no perfil.',
             );
-        return binding;
+        return template;
     }
+    /** Mensagem da Evolution montada com o template vinculado à finalidade; null se não há vínculo. */
     async deliveryEvolutionTemplate(
         companyId: string,
         purpose: TemplatePurpose,
-        parameters: string[],
-        buttonUrlSuffixes?: string[],
+        fields: TemplateFields,
+        buttonUrlSuffix?: string,
     ) {
         const { row } = await this.catalog.context(companyId);
         if (row.provider !== 'EVOLUTION') return null;
         const binding = (await this.repository.bindings(row.id)).find(b => b.purpose === purpose);
         if (!binding) return null;
-        const template = await this.repository.localTemplate(companyId, binding.templateId);
+        const local = await this.repository.localTemplate(companyId, binding.templateId);
+        const template = local && {
+            ...local,
+            variables: (await this.repository.variables(companyId))[local.id],
+        };
         if (!template || !compatibleTemplate(template, purpose, 'EVOLUTION'))
             throw new DomainError(
                 ErrorCode.WHATSAPP_UNAVAILABLE,
                 'O template selecionado está indisponível ou incompatível. Atualize os templates no perfil.',
             );
+        const parameters = this.parametersFor(template, purpose, fields);
         try {
-            return renderEvolutionTemplate(template, parameters, buttonUrlSuffixes);
+            return renderEvolutionTemplate(template, parameters, buttonUrlSuffix);
         } catch {
-            throw validationError('Não foi possível preencher os dados do template selecionado.');
+            throw unfilled();
         }
+    }
+    /** Valores das variáveis do template pelo mapeamento, com os campos do envio. */
+    parametersFor(template: MessageTemplate, purpose: TemplatePurpose, fields: TemplateFields) {
+        const parameters = resolveTemplateParameters(template, purpose, fields);
+        if (!parameters) throw unfilled();
+        return parameters;
+    }
+    /** Prepara um template escolhido pelo id para a finalidade, preenchendo pelo mapeamento. */
+    async resolveForPurpose(
+        companyId: string,
+        templateId: string,
+        purpose: TemplatePurpose,
+        fields: TemplateFields,
+    ) {
+        const { templates } = await this.catalog.catalog(companyId);
+        const template = templates.find(t => t.id === templateId);
+        if (!template)
+            throw new DomainError(
+                ErrorCode.WHATSAPP_UNAVAILABLE,
+                'O template está indisponível ou ainda não foi aprovado.',
+            );
+        const parameters = this.parametersFor(template, purpose, fields);
+        return { ...(await this.resolveForSend(companyId, templateId, parameters)), parameters };
     }
     /** Valida o template e os parâmetros para um envio manual e devolve o conteúdo pronto para o provedor. */
     async resolveForSend(companyId: string, templateId: string, parameters: string[]) {
@@ -120,9 +155,7 @@ export class WhatsAppTemplateDeliveryService {
                 const message = renderEvolutionTemplate(template, parameters);
                 return { kind: 'EVOLUTION' as const, message, preview: message.body };
             } catch {
-                throw validationError(
-                    'Não foi possível preencher os dados do template selecionado.',
-                );
+                throw unfilled();
             }
         }
         const template = (await this.meta.templates(wabaId, token)).find(

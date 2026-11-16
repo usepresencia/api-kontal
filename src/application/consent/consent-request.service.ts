@@ -44,11 +44,11 @@ export class ConsentRequestService {
             );
         try {
             await this.defaults.bindApproved(companyId).catch(() => undefined);
-            await this.sender.sendPurpose(companyId, context.phone, 'consent', [
-                context.partyName,
-                context.ownerFirstName,
-                context.companyName,
-            ]);
+            await this.sender.sendPurpose(companyId, context.phone, 'consent', {
+                RECIPIENT_NAME: context.partyName,
+                OWNER_FIRST_NAME: context.ownerFirstName,
+                COMPANY_NAME: context.companyName,
+            });
         } catch (error) {
             if (error instanceof DomainError && error.code === ErrorCode.WHATSAPP_UNAVAILABLE)
                 return 'SKIPPED';
