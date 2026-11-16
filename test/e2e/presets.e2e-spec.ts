@@ -1,9 +1,5 @@
 import { bearer, useTestApp } from '@test/e2e/support/app.js';
-import {
-    createAccountFixture,
-    createCompanyFixture,
-    createPlanFixture,
-} from '@test/e2e/support/fixtures.js';
+import { createAccountFixture, createPlanFixture } from '@test/e2e/support/fixtures.js';
 import { seedLedger, titleBody } from '@test/e2e/support/ledger-fixtures.js';
 
 const { api, db } = useTestApp();

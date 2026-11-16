@@ -1,5 +1,4 @@
 import { bearer, useTestApp } from '@test/e2e/support/app.js';
-import { isoDay } from '@test/e2e/support/dates.js';
 import {
     c,
     d,

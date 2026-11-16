@@ -36,7 +36,7 @@ describe('POST /companies', () => {
     });
 
     it('400 sem endereço', async () => {
-        const { address: _address, ...withoutAddress } = companyPayload();
+        const withoutAddress = { ...companyPayload(), address: undefined };
         await api()
             .post('/api/v1/companies')
             .set(await bearer('admin'))
