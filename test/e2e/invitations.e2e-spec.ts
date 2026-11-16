@@ -382,9 +382,7 @@ it('recusa criação para acesso gerenciado pela plataforma', async () => {
         .set(await bearer('billing'))
         .expect(200);
     const recipient = await db().user.findUniqueOrThrow({ where: { firebaseUid: 'uid-billing' } });
-    await (
-        await invite(recipient.email)
-    ).status;
+    await invite(recipient.email);
     expect((await invite(recipient.email)).status).toBe(409);
     expect(sendMail).not.toHaveBeenCalled();
 });
