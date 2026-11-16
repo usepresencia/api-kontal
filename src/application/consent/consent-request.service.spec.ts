@@ -55,17 +55,11 @@ function setup(
             if (options.sendError) throw options.sendError;
         }),
     };
-    const defaults = { bindApproved: vi.fn(async () => undefined) };
     const consent = new PartyConsentService(repository, {
         get: () => undefined,
     } as never);
-    const service = new ConsentRequestService(
-        repository,
-        consent,
-        sender as never,
-        defaults as never,
-    );
-    return { service, repository, sender, defaults, status: () => status };
+    const service = new ConsentRequestService(repository, consent, sender as never);
+    return { service, repository, sender, status: () => status };
 }
 
 describe('ConsentRequestService.request', () => {
@@ -79,12 +73,6 @@ describe('ConsentRequestService.request', () => {
         });
         expect(repository.recordRequest).toHaveBeenCalledWith('p1');
         expect(status()).toBe('PENDING');
-    });
-
-    it('tenta vincular o template aprovado antes de enviar', async () => {
-        const { service, defaults } = setup();
-        await service.request('c1', 'p1');
-        expect(defaults.bindApproved).toHaveBeenCalledWith('c1');
     });
 
     it('sem conexão ou sem template pronto, pula sem erro e não marca aguardando', async () => {

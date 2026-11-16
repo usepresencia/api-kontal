@@ -15,6 +15,7 @@ import type {
 import { WhatsAppSenderService } from './whatsapp-sender.service.js';
 import { WhatsAppTemplateCatalogService } from './whatsapp-template-catalog.service.js';
 import { WhatsAppTemplateDeliveryService } from './whatsapp-template-delivery.service.js';
+import type { WhatsAppDefaultTemplatesService } from './whatsapp-default-templates.service.js';
 
 const company = '11111111-1111-4111-8111-111111111111';
 const connections = { find: vi.fn(), lastInboundAt: vi.fn() };
@@ -27,6 +28,7 @@ const repo = {
     localTemplates: vi.fn(),
 };
 const cipher = { decrypt: () => 'token' } as unknown as ICredentialCipher;
+const defaults = { bindApproved: vi.fn() };
 const catalog = new WhatsAppTemplateCatalogService(
     connections as unknown as IWhatsAppRepository,
     meta as unknown as IMetaClient,
@@ -46,6 +48,7 @@ const sender = new WhatsAppSenderService(
     cipher,
     { get: () => undefined } as unknown as ConfigService<Env, true>,
     delivery,
+    defaults as unknown as WhatsAppDefaultTemplatesService,
 );
 
 const fields = {
@@ -181,4 +184,27 @@ it('conferir se dá para enviar não depende dos dados do envio', async () => {
     connections.lastInboundAt.mockResolvedValue(null);
 
     await expect(sender.assertCanSend(company, 'invitation', '11988887777')).resolves.toBeDefined();
+});
+
+it('Meta sem template vinculado vincula os padrões já aprovados e envia', async () => {
+    const binding = {
+        purpose: 'charge',
+        templateId: charge.id,
+        name: charge.name,
+        language: 'pt_BR',
+    };
+    repo.bindings.mockResolvedValue([]);
+    defaults.bindApproved.mockImplementation(async () => {
+        repo.bindings.mockResolvedValue([binding]);
+    });
+
+    await sender.sendPurpose(company, '11988887777', 'charge', fields, 'token-123');
+
+    expect(defaults.bindApproved).toHaveBeenCalledWith(company);
+    expect(meta.send).toHaveBeenCalledOnce();
+});
+
+it('com template vinculado, não tenta vincular de novo', async () => {
+    await sender.sendPurpose(company, '11988887777', 'charge', fields, 'token-123');
+    expect(defaults.bindApproved).not.toHaveBeenCalled();
 });
