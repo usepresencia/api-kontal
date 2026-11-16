@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.11](https://github.com/usepresencia/api-kontal/compare/v0.0.10...v0.0.11) (2026-11-16)
+
+### Features
+
+- **whatsapp:** monta os envios automáticos pelo mapeamento das variáveis ([e19e346](https://github.com/usepresencia/api-kontal/commit/e19e346ef0746f49bd8df2a964d9ef11d5040501))
+
+### Bug Fixes
+
+- **whatsapp:** aponta os botões dos templates padrão para o endereço do app ([b5f50e4](https://github.com/usepresencia/api-kontal/commit/b5f50e485cd56fee87823cca0f1f817269392dba))
+- **whatsapp:** vincula os templates padrão aprovados pela Meta no primeiro envio ([6e7e047](https://github.com/usepresencia/api-kontal/commit/6e7e047c52501d98cfd9e306c1983b60dc8d90f2))
+
 ### [0.0.10](https://github.com/usepresencia/api-kontal/compare/v0.0.9...v0.0.10) (2026-11-14)
 
 ### Features
