@@ -25,6 +25,8 @@ import { TemplateFillError, type TemplateUse } from '@/domain/whatsapp/whatsapp-
 import type { NotificationType } from '@/domain/notifications/notification.repository.interface.js';
 import { deliveryFieldValues } from './delivery-fields.js';
 import { appUrl } from '@/domain/web/app-url.js';
+import { notificationEmailVariables } from './notification-email-variables.js';
+import { EmailAccessService } from '@/application/auth/email-access.service.js';
 
 /** Uso do template para cada tipo de aviso de título. */
 const USE_BY_TYPE: Partial<Record<NotificationType, TemplateUse>> = {
@@ -71,6 +73,7 @@ export class MessageDeliveryService {
         private readonly partyConsent: PartyConsentService,
         private readonly consentRequests: ConsentRequestService,
         private readonly memberConsents: MemberConsentService,
+        private readonly emailAccess: EmailAccessService,
     ) {}
     /** Envia o lembrete à contraparte: e-mail com link de descadastro ou WhatsApp por template. */
     private paymentLink(row: MessageDelivery): string | null {
@@ -89,11 +92,13 @@ export class MessageDeliveryService {
                 subject: row.title,
                 text: `${row.title}\n\n${row.description}\n\n${payment ? `Para pagar: ${payment}\n\n` : ''}Para deixar de receber estes avisos: ${links.page}`,
                 category: 'notification',
-                variables: {
-                    title: row.title,
-                    description: row.description,
-                    action_url: payment ?? links.page,
-                },
+                variables: notificationEmailVariables(row, {
+                    name: party.name,
+                    audience: 'client',
+                    actionUrl: payment ?? links.page,
+                    actionText: payment ? 'Ver pagamento' : 'Gerenciar avisos',
+                    preferencesUrl: links.page,
+                }),
                 headers: {
                     'List-Unsubscribe': `<${links.oneClick}>`,
                     'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
@@ -188,16 +193,34 @@ export class MessageDeliveryService {
                     const text = `${row.title}\n\n${row.description}\n\n${link}`;
                     if (row.channel === 'EMAIL') {
                         this.mail.assertReady();
+                        const accessPath =
+                            row.type === 'SETTLEMENT_PENDING' && row.titleId
+                                ? `/operacoes/titulos/${row.titleId}`
+                                : '/home';
+                        const actionUrl = await this.emailAccess.link(
+                            row.userId!,
+                            row.user.email,
+                            row.companyId,
+                            accessPath,
+                        );
+                        const preferencesUrl = await this.emailAccess.link(
+                            row.userId!,
+                            row.user.email,
+                            row.companyId,
+                            '/meu-perfil?secao=notificacoes&painel=preferencias',
+                        );
                         await this.mail.send({
                             to: row.user.email,
                             subject: row.title,
-                            text,
+                            text: `${row.title}\n\n${row.description}\n\nAcessar o Kontal: ${actionUrl}\n\nPreferências de notificação: ${preferencesUrl}`,
                             category: 'notification',
-                            variables: {
-                                title: row.title,
-                                description: row.description,
-                                action_url: link,
-                            },
+                            variables: notificationEmailVariables(row, {
+                                name: row.user.name.split(' ')[0],
+                                audience: 'member',
+                                actionUrl,
+                                actionText: 'Acessar o Kontal',
+                                preferencesUrl,
+                            }),
                         });
                     } else if (row.user.phone && row.titleRecord && ownerTemplateId(row)) {
                         const phone = row.user.phone;

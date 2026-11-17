@@ -43,6 +43,7 @@ const partyConsent = {
 };
 const consentRequests = { deliver: vi.fn() };
 const memberConsents = { deliver: vi.fn(), canReceive: vi.fn() };
+const emailAccess = { link: vi.fn() };
 const service = new MessageDeliveryService(
     repository as IMessageDeliveryRepository,
     mail as IEmailTransport,
@@ -53,10 +54,16 @@ const service = new MessageDeliveryService(
     partyConsent as never,
     consentRequests as never,
     memberConsents as never,
+    emailAccess as never,
 );
 let row: MessageDelivery;
 beforeEach(() => {
     vi.resetAllMocks();
+    emailAccess.link.mockImplementation(async (_user, _email, _company, path: string) =>
+        path.includes('painel=preferencias')
+            ? 'https://app.kontal.test/acesso-email#token=preferences'
+            : 'https://app.kontal.test/acesso-email#token=access',
+    );
     row = {
         id: 'delivery',
         userId: 'user',
@@ -152,6 +159,47 @@ it('reutiliza o transporte de e-mail para eventos automáticos', async () => {
         expect.objectContaining({ to: 'user@example.test', category: 'notification' }),
     );
     expect(whatsapp.send).not.toHaveBeenCalled();
+});
+it('não envia e-mail nem emite links quando o usuário desabilitou esse aviso', async () => {
+    row.channel = 'EMAIL';
+    repository.preference.mockResolvedValue({ inApp: true, email: false, whatsapp: true });
+    await service.deliver(row.id);
+    expect(mail.send).not.toHaveBeenCalled();
+    expect(emailAccess.link).not.toHaveBeenCalled();
+    expect(repository.finish).toHaveBeenCalledWith(row, 'CANCELLED');
+});
+it('envia as 17 variáveis do template com os dados da notificação e do destinatário', async () => {
+    row.channel = 'EMAIL';
+    await service.deliver(row.id);
+    expect(mail.send.mock.calls[0][0].variables).toEqual({
+        titulo_email: 'Lançamento',
+        preheader: 'Descrição',
+        categoria_notificacao: 'ATUALIZAÇÃO',
+        id_notificacao: 'delivery',
+        titulo_notificacao: 'Lançamento',
+        resumo_notificacao: 'Descrição',
+        status_notificacao: 'DISPONÍVEL',
+        greeting: expect.stringMatching(/^(Bom dia|Boa tarde|Boa noite)$/),
+        nome: 'Maria',
+        mensagem: 'Descrição',
+        titulo_detalhes: 'DETALHES',
+        detalhes: 'Empresa: Presencia',
+        detalhes_html: '<span style="color:#5b6650;">Empresa:</span> Presencia',
+        url_acao: 'https://app.kontal.test/acesso-email#token=access',
+        texto_botao: 'Acessar o Kontal',
+        url_preferencias: 'https://app.kontal.test/acesso-email#token=preferences',
+        ano: new Intl.DateTimeFormat('pt-BR', {
+            year: 'numeric',
+            timeZone: 'America/Sao_Paulo',
+        }).format(new Date()),
+    });
+    expect(emailAccess.link).toHaveBeenCalledWith('user', 'user@example.test', 'company', '/home');
+    expect(emailAccess.link).toHaveBeenCalledWith(
+        'user',
+        'user@example.test',
+        'company',
+        '/meu-perfil?secao=notificacoes&painel=preferencias',
+    );
 });
 it.each([1, 3])(
     'registra falha segura na tentativa %s sem vazar dados no Redis',
@@ -326,6 +374,14 @@ describe('lembretes para a contraparte', () => {
             expect.objectContaining({
                 to: 'financeiro@acme.example',
                 subject: 'Conta a receber vence em 3 dias',
+                variables: expect.objectContaining({
+                    nome: 'Acme Comércio',
+                    categoria_notificacao: 'CONTA A RECEBER',
+                    status_notificacao: 'A VENCER',
+                    url_acao: 'https://app.kontal.test/descadastro?token=abc.def',
+                    texto_botao: 'Gerenciar avisos',
+                    url_preferencias: 'https://app.kontal.test/descadastro?token=abc.def',
+                }),
                 text: expect.stringContaining('https://app.kontal.test/descadastro?token=abc.def'),
                 headers: {
                     'List-Unsubscribe':
@@ -490,7 +546,11 @@ describe('link de pagamento nos avisos à contraparte', () => {
         expect(mail.send).toHaveBeenCalledWith(
             expect.objectContaining({
                 text: expect.stringContaining(link),
-                variables: expect.objectContaining({ action_url: link }),
+                variables: expect.objectContaining({
+                    url_acao: link,
+                    texto_botao: 'Ver pagamento',
+                    url_preferencias: 'https://app.kontal.test/descadastro?token=abc.def',
+                }),
                 headers: expect.objectContaining({
                     'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
                 }),
@@ -523,8 +583,19 @@ describe('pendência de baixa do Asaas', () => {
         await service.deliver(row.id);
         expect(mail.send).toHaveBeenCalledWith(
             expect.objectContaining({
-                text: expect.stringContaining('https://app.kontal.test/operacoes/titulos/title-9'),
+                text: expect.stringContaining('https://app.kontal.test/acesso-email#token=access'),
+                variables: expect.objectContaining({
+                    url_acao: 'https://app.kontal.test/acesso-email#token=access',
+                    url_preferencias: 'https://app.kontal.test/acesso-email#token=preferences',
+                    status_notificacao: 'BAIXA PENDENTE',
+                }),
             }),
+        );
+        expect(emailAccess.link).toHaveBeenCalledWith(
+            'user',
+            'user@example.test',
+            'company',
+            '/operacoes/titulos/title-9',
         );
         expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
     });

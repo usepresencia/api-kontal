@@ -186,6 +186,7 @@ enum JournalRefType {
 
 model User {
   memberConsents          MemberConsent[]
+  emailAccessGrants       EmailAccessGrant[]
   notificationPreferences NotificationPreference[]
   notificationDeliveries  NotificationDelivery[]
   invitationSendAttempts  InvitationSendAttempt[]  @relation("InvitationSendActor")
@@ -201,6 +202,19 @@ model User {
   invitationsSent         CompanyInvitation[]      @relation("InvitationSender")
   notifications           Notification[]
   platformAccess          PlatformAccess?
+}
+
+model EmailAccessGrant {
+  tokenHash String    @id
+  userId    String
+  email     String
+  companyId String
+  path      String
+  expiresAt DateTime
+  usedAt    DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
 }
 
 model Company {

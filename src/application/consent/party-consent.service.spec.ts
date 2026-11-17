@@ -9,7 +9,7 @@ const config = {
     get: (key: string) =>
         ({
             ENCRYPTION_KEY: 'c'.repeat(64),
-            KONTAL_WEB_URL: 'https://app.kontal.test',
+            KONTAL_WEB_URL: 'https://kontal.web.presencia.com.br',
             API_PUBLIC_URL: 'https://api.kontal.test/api/v1',
         })[key],
 } as unknown as ConfigService<Env, true>;
@@ -43,7 +43,9 @@ describe('PartyConsentService', () => {
     it('o link de um clique aponta para a API e o da página para a web', () => {
         const { service } = setup();
         const links = service.unsubscribeLinks('party-1', 'company-1');
-        expect(links.page.startsWith('https://app.kontal.test/descadastro?token=')).toBe(true);
+        expect(
+            links.page.startsWith('https://kontal.web.presencia.com.br/descadastro?token='),
+        ).toBe(true);
         expect(
             links.oneClick.startsWith('https://api.kontal.test/api/v1/public/consent/unsubscribe/'),
         ).toBe(true);
