@@ -9,12 +9,13 @@ import {
 } from '@/domain/reminders/reminder-template-compat.port.js';
 import {
     compatibleTemplate,
-    templateNamespace,
+    fieldWarnings,
+    templateDisplayName,
     type TemplatePurpose,
 } from '@/domain/whatsapp/whatsapp-template.js';
 import { WhatsAppTemplateCatalogService } from './whatsapp-template-catalog.service.js';
 
-/** Lista os templates da conexão que servem a um momento de lembrete. */
+/** Lista os templates da conexão que servem a um uso, com os avisos de cada um. */
 @Injectable()
 export class ReminderTemplateCatalogService implements IReminderTemplateCompat {
     constructor(private readonly catalogs: WhatsAppTemplateCatalogService) {}
@@ -37,13 +38,13 @@ export class ReminderTemplateCatalogService implements IReminderTemplateCompat {
     ): Promise<CompatibleTemplate[]> {
         try {
             const { row, templates } = await this.catalogs.catalog(companyId);
-            const prefix = templateNamespace(companyId);
             return templates
                 .filter(t => compatibleTemplate(t, purpose, row.provider))
                 .map(t => ({
                     id: t.id,
-                    name: t.name.startsWith(prefix) ? t.name.slice(prefix.length) : t.name,
+                    name: templateDisplayName(t.name),
                     bodyText: t.bodyText,
+                    warnings: fieldWarnings(t, purpose),
                 }));
         } catch (error) {
             if (error instanceof DomainError && error.code === ErrorCode.WHATSAPP_UNAVAILABLE)

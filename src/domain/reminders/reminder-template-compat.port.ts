@@ -5,6 +5,8 @@ export interface CompatibleTemplate {
     id: string;
     name: string;
     bodyText: string;
+    /** Campos que o template pede e que podem faltar neste uso. */
+    warnings: string[];
 }
 
 /** Templates de WhatsApp aceitos por uma regra de lembrete, conforme o momento. */
