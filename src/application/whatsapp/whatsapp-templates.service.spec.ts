@@ -230,12 +230,12 @@ it('revalida o status ao disparar e permite limpar a seleção', async () => {
     repo.bindings.mockResolvedValue([
         { purpose: 'invitation', templateId: template.id, name: template.name, language: 'pt_BR' },
     ]);
-    expect(await delivery.deliveryTemplate(company, 'invitation')).toMatchObject({
+    expect(await delivery.templateFor(company, 'invitation', null)).toMatchObject({
         name: template.name,
     });
     template.status = 'REJECTED';
-    await expect(delivery.deliveryTemplate(company, 'invitation')).rejects.toMatchObject({
-        code: 'WHATSAPP_UNAVAILABLE',
+    await expect(delivery.templateFor(company, 'invitation', null)).rejects.toMatchObject({
+        code: 'TEMPLATE_UNFILLED',
     });
     await service.bind(company, 'invitation', null);
     expect(repo.unbind).toHaveBeenCalledWith('conn', 'invitation');

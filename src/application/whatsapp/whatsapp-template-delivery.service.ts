@@ -12,10 +12,16 @@ import {
     resolveTemplateParameters,
     templateNamespace,
     templateVariables,
+    TemplateFillError,
+    templateDisplayName,
+    useLabel,
+    type EvolutionTemplateMessage,
     type IWhatsAppTemplateRepository,
+    type LocalMessageTemplate,
     type MessageTemplate,
     type TemplateFields,
     type TemplatePurpose,
+    type TemplateUse,
 } from '@/domain/whatsapp/whatsapp-template.js';
 import {
     META_CLIENT,
@@ -24,6 +30,17 @@ import {
     type IWhatsAppRepository,
 } from '@/domain/whatsapp/whatsapp.ports.js';
 import { WhatsAppTemplateCatalogService } from './whatsapp-template-catalog.service.js';
+
+/** Template pronto para o provedor. */
+export type PreparedTemplate =
+    | { kind: 'EVOLUTION'; message: EvolutionTemplateMessage }
+    | {
+          kind: 'META';
+          name: string;
+          language: string;
+          parameters: string[];
+          urlButtons: { index: number; text: string }[];
+      };
 
 const unfilled = () =>
     validationError('Não foi possível preencher os dados do template selecionado.');
@@ -69,83 +86,82 @@ export class WhatsAppTemplateDeliveryService {
             canSend: ready,
         };
     }
-    /** Template da Meta vinculado à finalidade, com o mapeamento; null se não há vínculo. */
-    async deliveryTemplate(
+    /**
+     * Template do envio: o escolhido, se houver, ou o vinculado ao uso; null sem nenhum dos dois.
+     * Na Evolution, vem com a mídia do cabeçalho.
+     * @throws TemplateFillError template escolhido ou vinculado que não atende ao uso
+     */
+    async templateFor(
         companyId: string,
-        purpose: TemplatePurpose,
-    ): Promise<MessageTemplate | null> {
-        const { row } = await this.catalog.context(companyId);
-        if (row.provider !== 'META') return null;
-        const binding = (await this.repository.bindings(row.id)).find(b => b.purpose === purpose);
-        if (!binding) return null;
-        const { templates } = await this.catalog.catalog(companyId);
-        const template = templates.find(
-            t =>
-                t.id === binding.templateId &&
-                t.name === binding.name &&
-                t.language === binding.language,
-        );
-        if (!template || !compatibleTemplate(template, purpose))
-            throw new DomainError(
-                ErrorCode.WHATSAPP_UNAVAILABLE,
-                'O template selecionado não está aprovado ou está incompatível. Atualize os templates no perfil.',
+        use: TemplateUse,
+        templateId: string | null,
+    ): Promise<LocalMessageTemplate | null> {
+        const { row, templates } = await this.catalog.catalog(companyId);
+        let template: MessageTemplate | undefined;
+        if (templateId) {
+            template = templates.find(t => t.id === templateId);
+            if (!template || !compatibleTemplate(template, use, row.provider))
+                throw new TemplateFillError(
+                    `O template escolhido não está pronto ou não atende a "${useLabel(use)}".`,
+                );
+        } else {
+            const binding = (await this.repository.bindings(row.id)).find(b => b.purpose === use);
+            if (!binding) return null;
+            template = templates.find(
+                t =>
+                    t.id === binding.templateId &&
+                    (row.provider === 'EVOLUTION' ||
+                        (t.name === binding.name && t.language === binding.language)),
             );
-        return template;
+            if (!template || !compatibleTemplate(template, use, row.provider))
+                throw new TemplateFillError(
+                    `O template vinculado a "${useLabel(use)}" está indisponível ou deixou de atender ao uso. Atualize os templates no perfil.`,
+                );
+        }
+        if (row.provider !== 'EVOLUTION') return { ...template, headerMedia: null };
+        const local = await this.repository.localTemplate(companyId, template.id);
+        if (!local)
+            throw new TemplateFillError(
+                `O template ${templateDisplayName(template.name)} não existe mais.`,
+            );
+        return { ...template, headerMedia: local.headerMedia };
     }
-    /** Mensagem da Evolution montada com o template vinculado à finalidade; null se não há vínculo. */
-    async deliveryEvolutionTemplate(
-        companyId: string,
-        purpose: TemplatePurpose,
-        fields: TemplateFields,
-    ) {
-        const { row } = await this.catalog.context(companyId);
-        if (row.provider !== 'EVOLUTION') return null;
-        const binding = (await this.repository.bindings(row.id)).find(b => b.purpose === purpose);
-        if (!binding) return null;
-        const { templates } = await this.catalog.catalog(companyId);
-        const mapped = templates.find(t => t.id === binding.templateId);
-        const local = mapped && (await this.repository.localTemplate(companyId, mapped.id));
-        const template = mapped && local && { ...mapped, headerMedia: local.headerMedia };
-        if (!template || !compatibleTemplate(template, purpose, 'EVOLUTION'))
-            throw new DomainError(
-                ErrorCode.WHATSAPP_UNAVAILABLE,
-                'O template selecionado está indisponível ou incompatível. Atualize os templates no perfil.',
-            );
-        const parameters = this.parametersFor(template, purpose, fields);
-        const buttonLinks = this.urlButtonsFor(template, purpose, fields);
+    /**
+     * Monta corpo e botões de site do template com os valores do envio, para o provedor da conexão.
+     * @throws TemplateFillError campo sem valor ou link de botão ausente
+     */
+    prepare(
+        provider: 'META' | 'EVOLUTION',
+        template: LocalMessageTemplate,
+        values: TemplateFields,
+    ): PreparedTemplate {
+        const parameters = resolveTemplateParameters(template, values);
+        const urlButtons = this.urlButtons(template, values);
+        if (provider === 'META')
+            return {
+                kind: 'META',
+                name: template.name,
+                language: template.language,
+                parameters,
+                urlButtons,
+            };
         try {
-            return renderEvolutionTemplate(template, parameters, buttonLinks);
+            return {
+                kind: 'EVOLUTION',
+                message: renderEvolutionTemplate(template, parameters, urlButtons),
+            };
         } catch {
-            throw unfilled();
+            throw new TemplateFillError(
+                `A mídia do cabeçalho do template ${templateDisplayName(template.name)} está indisponível.`,
+            );
         }
     }
     /** Parâmetro de cada botão de site, pelo link mapeado; vazio sem botão de site. */
-    urlButtonsFor(template: MessageTemplate, _purpose: TemplatePurpose, fields: TemplateFields) {
+    private urlButtons(template: MessageTemplate, values: TemplateFields) {
         if (!template.buttons.some(b => b.type === 'URL')) return [];
         const webUrl = this.config.get('KONTAL_WEB_URL', { infer: true });
         if (!webUrl) throw unfilled();
-        return buttonLinkParameters(template, fields, webUrl);
-    }
-    /** Valores das variáveis do template pelo mapeamento, com os campos do envio. */
-    parametersFor(template: MessageTemplate, _purpose: TemplatePurpose, fields: TemplateFields) {
-        return resolveTemplateParameters(template, fields);
-    }
-    /** Prepara um template escolhido pelo id para a finalidade, preenchendo pelo mapeamento. */
-    async resolveForPurpose(
-        companyId: string,
-        templateId: string,
-        purpose: TemplatePurpose,
-        fields: TemplateFields,
-    ) {
-        const { templates } = await this.catalog.catalog(companyId);
-        const template = templates.find(t => t.id === templateId);
-        if (!template)
-            throw new DomainError(
-                ErrorCode.WHATSAPP_UNAVAILABLE,
-                'O template está indisponível ou ainda não foi aprovado.',
-            );
-        const parameters = this.parametersFor(template, purpose, fields);
-        return { ...(await this.resolveForSend(companyId, templateId, parameters)), parameters };
+        return buttonLinkParameters(template, values, webUrl);
     }
     /** Valida o template e os parâmetros para um envio manual e devolve o conteúdo pronto para o provedor. */
     async resolveForSend(companyId: string, templateId: string, parameters: string[]) {

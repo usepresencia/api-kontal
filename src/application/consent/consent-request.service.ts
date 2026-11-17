@@ -41,7 +41,7 @@ export class ConsentRequestService {
                 'Limite de pedidos atingido. Tente novamente amanhã.',
             );
         try {
-            await this.sender.sendPurpose(companyId, context.phone, 'consent', {
+            await this.sender.sendTemplate(companyId, context.phone, 'consent', null, {
                 RECIPIENT_NAME: context.partyName,
                 OWNER_FIRST_NAME: context.ownerFirstName,
                 COMPANY_NAME: context.companyName,

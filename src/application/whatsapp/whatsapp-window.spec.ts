@@ -22,7 +22,8 @@ const repo = {
     },
     meta = { sendText: vi.fn(), send: vi.fn(), identify: vi.fn(), activate: vi.fn() },
     evolution = { send: vi.fn(), sendTemplate: vi.fn() };
-const deliveryEvolutionTemplate = vi.fn();
+const templateFor = vi.fn();
+const prepare = vi.fn();
 const values: Record<string, unknown> = {};
 /** Template vinculado à notificação; null simula a conexão sem template escolhido. */
 let bound: { name: string; language: string; buttons: [] } | null;
@@ -31,12 +32,7 @@ const service = new WhatsAppSenderService(
     evolution as unknown as IEvolutionClient,
     meta as unknown as IMetaClient,
     { decrypt: () => 'token' } as unknown as ICredentialCipher,
-    {
-        deliveryTemplate: async () => bound,
-        deliveryEvolutionTemplate,
-        parametersFor: () => ['Título', 'Detalhes', 'https://app.test'],
-        urlButtonsFor: () => [],
-    } as unknown as WhatsAppTemplateDeliveryService,
+    { templateFor, prepare } as unknown as WhatsAppTemplateDeliveryService,
     { bindApproved: async () => undefined } as never,
 );
 const connections = new WhatsAppService(
@@ -51,8 +47,15 @@ const connections = new WhatsAppService(
 let row: WhatsAppConnection;
 beforeEach(() => {
     vi.resetAllMocks();
-    deliveryEvolutionTemplate.mockResolvedValue(null);
     bound = { name: 'notification', language: 'pt_BR', buttons: [] };
+    templateFor.mockImplementation(async () => bound);
+    prepare.mockImplementation((_provider: string, template: { name: string }) => ({
+        kind: 'META',
+        name: template.name,
+        language: 'pt_BR',
+        parameters: ['Título', 'Detalhes', 'https://app.test'],
+        urlButtons: [],
+    }));
     row = {
         id: 'conn',
         companyId: 'company',
@@ -138,6 +141,7 @@ it('não dispara segunda mensagem em falha de rede de resultado incerto', async 
     expect(meta.send).not.toHaveBeenCalled();
 });
 it('mantém o transporte Evolution sem consulta à janela Meta', async () => {
+    bound = null;
     row.provider = 'EVOLUTION';
     row.instanceName = 'kontal-instance';
     await send();
@@ -174,7 +178,7 @@ it('envia o template Evolution selecionado sem consultar janela ou fallback Meta
         footer: null,
         buttons: [{ type: 'URL', text: 'Abrir', url: 'https://app.test' }],
     };
-    deliveryEvolutionTemplate.mockResolvedValue(rendered);
+    prepare.mockReturnValue({ kind: 'EVOLUTION', message: rendered });
     await send();
     expect(evolution.sendTemplate).toHaveBeenCalledWith(
         'kontal-instance',
@@ -188,7 +192,7 @@ it('envia o template Evolution selecionado sem consultar janela ou fallback Meta
 it('não repete em texto quando o envio interativo tem resultado incerto', async () => {
     row.provider = 'EVOLUTION';
     row.instanceName = 'kontal-instance';
-    deliveryEvolutionTemplate.mockResolvedValue({ body: 'Olá' });
+    prepare.mockReturnValue({ kind: 'EVOLUTION', message: { body: 'Olá' } });
     evolution.sendTemplate.mockRejectedValue(new Error('timeout'));
     await expect(send()).rejects.toThrow('timeout');
     expect(evolution.send).not.toHaveBeenCalled();

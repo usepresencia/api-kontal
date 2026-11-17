@@ -114,15 +114,15 @@ export class MessageDeliveryService {
         const purpose = PARTY_PURPOSE[row.type] ?? 'reminder_due';
         const templateId = row.templateId ?? row.rule?.templateId;
         if (templateId)
-            await this.whatsapp.sendTemplateById(
+            await this.whatsapp.sendTemplate(
                 row.companyId,
                 party.phone,
-                templateId,
                 purpose,
+                templateId,
                 fields,
             );
         else if (payment) await this.sendWithLink(row, party.phone, fields, payment);
-        else await this.whatsapp.sendPurpose(row.companyId, party.phone, purpose, fields);
+        else await this.whatsapp.sendTemplate(row.companyId, party.phone, purpose, null, fields);
     }
     /** Usa o template de cobrança; se a conexão ainda não o tem, cai no aviso comum, sem o link. */
     private async sendWithLink(
@@ -132,17 +132,18 @@ export class MessageDeliveryService {
         link: string,
     ) {
         try {
-            await this.whatsapp.sendPurpose(row.companyId, phone, 'charge', {
+            await this.whatsapp.sendTemplate(row.companyId, phone, 'charge', null, {
                 ...fields,
                 PAYMENT_LINK: link,
             });
         } catch (error) {
             if (!(error instanceof DomainError) || error.code !== ErrorCode.WHATSAPP_NOT_CONFIGURED)
                 throw error;
-            await this.whatsapp.sendPurpose(
+            await this.whatsapp.sendTemplate(
                 row.companyId,
                 phone,
                 PARTY_PURPOSE[row.type] ?? 'reminder_due',
+                null,
                 fields,
             );
         }
@@ -220,11 +221,11 @@ export class MessageDeliveryService {
                             },
                         });
                     } else if (row.user.phone && row.titleRecord && ownerTemplateId(row)) {
-                        await this.whatsapp.sendTemplateById(
+                        await this.whatsapp.sendTemplate(
                             row.companyId,
                             row.user.phone,
-                            ownerTemplateId(row)!,
                             PARTY_PURPOSE[row.type] ?? 'reminder_due',
+                            ownerTemplateId(row),
                             this.titleFields(row, row.user.name.split(' ')[0]),
                         );
                     } else {

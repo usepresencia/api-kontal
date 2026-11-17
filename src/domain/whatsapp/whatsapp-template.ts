@@ -93,6 +93,21 @@ const USE_FIELDS: Record<TemplateUse, { always: VariableField[]; sometimes: Vari
     title_settled: { always: TITLE_FIELDS, sometimes: [] },
     charge: { always: [...TITLE_FIELDS, 'PAYMENT_LINK'], sometimes: [] },
 };
+/** Nome de cada uso, como a tela o mostra. */
+const USE_LABELS: Record<TemplateUse, string> = {
+    invitation: 'Convite de usuário',
+    notification: 'Notificação contábil',
+    consent: 'Pedido de consentimento',
+    reminder_due: 'Lembrete de vencimento',
+    reminder_overdue: 'Aviso de atraso',
+    title_created: 'Título criado',
+    title_settled: 'Pagamento confirmado',
+    charge: 'Cobrança',
+};
+/** Nome do uso, como a tela o mostra. */
+export function useLabel(use: TemplateUse): string {
+    return USE_LABELS[use];
+}
 /** Nome de cada campo no meio de uma frase. */
 const FIELD_LABELS: Record<VariableField, string> = {
     RECIPIENT_NAME: 'o nome do destinatário',

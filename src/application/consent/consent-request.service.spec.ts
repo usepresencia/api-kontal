@@ -54,6 +54,8 @@ function setup(
         sendPurpose: vi.fn(async () => {
             if (options.sendError) throw options.sendError;
         }),
+        // Adaptador temporário para as asserções antigas; a Task 6 reescreve este spec.
+        sendTemplate: (...[c, p, use, , f]: unknown[]): unknown => sender.sendPurpose(c, p, use, f),
     };
     const consent = new PartyConsentService(repository, {
         get: () => undefined,

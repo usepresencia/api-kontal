@@ -19,7 +19,14 @@ const titleFields = (name: string, description: string, amount: string, dueDate:
 });
 const repository = { claim: vi.fn(), preference: vi.fn(), finish: vi.fn(), consent: vi.fn() };
 const mail = { assertReady: vi.fn(), send: vi.fn() },
-    whatsapp = { send: vi.fn(), sendPurpose: vi.fn(), sendTemplateById: vi.fn() },
+    whatsapp = {
+        send: vi.fn(),
+        sendPurpose: vi.fn(),
+        sendTemplateById: vi.fn(),
+        // Adaptador temporário para as asserções antigas; a Task 4 reescreve este spec.
+        sendTemplate: (...[c, p, use, id, f]: unknown[]): unknown =>
+            id ? whatsapp.sendTemplateById(c, p, id, use, f) : whatsapp.sendPurpose(c, p, use, f),
+    },
     invitations = { send: vi.fn() };
 const tx = { sendCounts: vi.fn(), recordSend: vi.fn() };
 const work = { transaction: vi.fn() };
