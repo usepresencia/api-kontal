@@ -168,7 +168,7 @@ it('não envia e-mail nem emite links quando o usuário desabilitou esse aviso',
     expect(emailAccess.link).not.toHaveBeenCalled();
     expect(repository.finish).toHaveBeenCalledWith(row, 'CANCELLED');
 });
-it('envia as 16 variáveis do template com os dados da notificação e do destinatário', async () => {
+it('envia as 17 variáveis do template com os dados da notificação e do destinatário', async () => {
     row.channel = 'EMAIL';
     await service.deliver(row.id);
     expect(mail.send.mock.calls[0][0].variables).toEqual({
@@ -184,6 +184,7 @@ it('envia as 16 variáveis do template com os dados da notificação e do destin
         mensagem: 'Descrição',
         titulo_detalhes: 'DETALHES',
         detalhes: 'Empresa: Presencia',
+        detalhes_html: '<span style="color:#5b6650;">Empresa:</span> Presencia',
         url_acao: 'https://app.kontal.test/acesso-email#token=access',
         texto_botao: 'Acessar o Kontal',
         url_preferencias: 'https://app.kontal.test/acesso-email#token=preferences',

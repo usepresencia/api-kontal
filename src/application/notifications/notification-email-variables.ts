@@ -17,6 +17,16 @@ const labels: Record<NotificationType, [category: string, status: string]> = {
     CONSENT_REQUEST: ['CONSENTIMENTO', 'PENDENTE'],
 };
 
+/** Escapa o texto que vai dentro do HTML do e-mail: cadastros de usuários não podem injetar marcação. */
+function escapeHtml(text: string): string {
+    return text
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+}
+
 const SAO_PAULO = 'America/Sao_Paulo';
 const MORNING_START = 6 * 60;
 const MORNING_END = 12 * 60;
@@ -47,12 +57,15 @@ export interface EmailRecipient {
     preferencesUrl: string;
 }
 
+type Detail = [label: string, value: string];
+
 /** Textos do aviso: o resumo do topo, a mensagem, os detalhes e a prévia da caixa de entrada. */
 interface Copy {
     resumo: string;
     mensagem: string;
     tituloDetalhes: string;
-    detalhes: string;
+    /** Pares rótulo e valor do card de detalhes, na ordem em que aparecem. */
+    detalhes: Detail[];
     preheader: string;
 }
 
@@ -96,7 +109,7 @@ function genericCopy(row: MessageDelivery): Copy {
         resumo: row.description,
         mensagem: row.description,
         tituloDetalhes: 'DETALHES',
-        detalhes: `Empresa: ${row.company.name}`,
+        detalhes: [['Empresa', row.company.name]],
         preheader: row.description,
     };
 }
@@ -110,16 +123,15 @@ function memberCopy(row: MessageDelivery, now: Date): Copy {
     const due = title.expirationDate;
     const eventDate =
         EVENT_TYPES.has(row.type) && row.expirationSnapshot ? row.expirationSnapshot : due;
-    const partyLine = title.partyName
-        ? [`${payable ? 'Fornecedor' : 'Cliente'}: ${title.partyName}`]
+    const partyLine: Detail[] = title.partyName
+        ? [[payable ? 'Fornecedor' : 'Cliente', title.partyName]]
         : [];
-    const details = (dateLabel: string, date: Date) =>
-        [
-            ...partyLine,
-            `Valor: ${value}`,
-            `${dateLabel}: ${brDate(date)}`,
-            `Empresa: ${row.company.name}`,
-        ].join(' · ');
+    const details = (dateLabel: string, date: Date): Detail[] => [
+        ...partyLine,
+        ['Valor', value],
+        [dateLabel, brDate(date)],
+        ['Empresa', row.company.name],
+    ];
     const base = { tituloDetalhes: 'DETALHES DO TÍTULO', detalhes: details('Vencimento', due) };
     switch (row.type) {
         case 'PAYABLE_DUE':
@@ -197,13 +209,12 @@ function clientCopy(row: MessageDelivery, now: Date): Copy {
     const company = row.company.name;
     const due = title.expirationDate;
     const eventDate = row.expirationSnapshot ?? due;
-    const details = (dateLabel: string, date: Date) =>
-        [
-            `Referente a: ${title.description}`,
-            `Valor: ${value}`,
-            `${dateLabel}: ${brDate(date)}`,
-            `Empresa: ${company}`,
-        ].join(' · ');
+    const details = (dateLabel: string, date: Date): Detail[] => [
+        ['Referente a', title.description],
+        ['Valor', value],
+        [dateLabel, brDate(date)],
+        ['Empresa', company],
+    ];
     const base = { tituloDetalhes: 'DETALHES DO PAGAMENTO', detalhes: details('Vencimento', due) };
     switch (row.type) {
         case 'RECEIVABLE_DUE':
@@ -264,7 +275,13 @@ export function notificationEmailVariables(
         nome: recipient.name,
         mensagem: copy.mensagem,
         titulo_detalhes: copy.tituloDetalhes,
-        detalhes: copy.detalhes,
+        detalhes: copy.detalhes.map(([label, value]) => `${label}: ${value}`).join(' · '),
+        detalhes_html: copy.detalhes
+            .map(
+                ([label, value]) =>
+                    `<span style="color:#5b6650;">${escapeHtml(label)}:</span> ${escapeHtml(value)}`,
+            )
+            .join('<br>'),
         url_acao: recipient.actionUrl,
         texto_botao: recipient.actionText,
         url_preferencias: recipient.preferencesUrl,

@@ -180,3 +180,44 @@ describe('saudação por horário de São Paulo', () => {
         expect(evening.greeting).toBe('Boa noite');
     });
 });
+
+describe('detalhes em uma informação por linha', () => {
+    const label = (text: string) => `<span style="color:#5b6650;">${text}:</span>`;
+
+    it('detalhes_html separa cada informação com quebra de linha e destaca o rótulo', () => {
+        expect(member({}).detalhes_html).toBe(
+            [
+                `${label('Fornecedor')} DAS MEI`,
+                `${label('Valor')} R$ 86,05`,
+                `${label('Vencimento')} 20/11/2026`,
+                `${label('Empresa')} Presencia Ltda`,
+            ].join('<br>'),
+        );
+    });
+
+    it('detalhes continua numa linha só, para o template que ainda usa {{detalhes}}', () => {
+        expect(member({}).detalhes).toBe(
+            'Fornecedor: DAS MEI · Valor: R$ 86,05 · Vencimento: 20/11/2026 · Empresa: Presencia Ltda',
+        );
+    });
+
+    it('escapa HTML vindo de cadastros, nos dois formatos', () => {
+        const vars = member({
+            titleRecord: { ...row({}).titleRecord!, partyName: 'Loja <b>"X"</b> & Cia' },
+        });
+        expect(vars.detalhes_html).toContain('Loja &lt;b&gt;&quot;X&quot;&lt;/b&gt; &amp; Cia');
+        expect(vars.detalhes_html).not.toContain('<b>');
+    });
+
+    it('aviso sem título também tem a versão em linhas', () => {
+        const vars = member({ type: 'INFO', titleRecord: null });
+        expect(vars.detalhes_html).toBe(`${label('Empresa')} Presencia Ltda`);
+    });
+
+    it('o cliente vê "Referente a" no lugar do fornecedor', () => {
+        const vars = client({ type: 'RECEIVABLE_DUE' });
+        expect(vars.detalhes_html?.split('<br>')[0]).toBe(
+            `${label('Referente a')} DARF - SIMPLES NACIONAL Ref.: nov/2026`,
+        );
+    });
+});
