@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.14](https://github.com/usepresencia/api-kontal/compare/v0.0.13...v0.0.14) (2026-11-17)
+
+### Features
+
+- **provisionamento:** cria a empresa de um cliente do console com o dono ([6837c1c](https://github.com/usepresencia/api-kontal/commit/6837c1c2d7a942ce2ee92aae61b18d7e7401c21e))
+
 ### [0.0.13](https://github.com/usepresencia/api-kontal/compare/v0.0.12...v0.0.13) (2026-11-17)
 
 ### Bug Fixes
