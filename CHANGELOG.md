@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.20](https://github.com/usepresencia/api-kontal/compare/v0.0.19...v0.0.20) (2026-11-17)
+
+### Features
+
+- **whatsapp:** envia a imagem de prévia do link junto do botão de site ([022f648](https://github.com/usepresencia/api-kontal/commit/022f6484910dac6b40d1767f5084f6dc1cf73549))
+
 ### [0.0.19](https://github.com/usepresencia/api-kontal/compare/v0.0.18...v0.0.19) (2026-11-17)
 
 ### Features
