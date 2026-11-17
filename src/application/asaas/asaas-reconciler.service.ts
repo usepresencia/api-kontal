@@ -19,7 +19,7 @@ import { AutoSettlementService } from './auto-settlement.service.js';
 /** Cobranças mais novas que isso ainda podem estar a caminho pelo webhook. */
 const GRACE_MS = 15 * 60_000;
 const BATCH = 200;
-/** Teto de cobranças conferidas por empresa em cada rodada, para não segurar a fila. */
+/** Teto de cobranças conferidas por empresa em cada rodada. */
 const MAX_PER_RUN = 2000;
 const STATUS: Record<string, ChargeStatus> = {
     PENDING: 'PENDING',

@@ -48,7 +48,6 @@ const dayOf = (date: Date) => date.toISOString().slice(0, 10);
 /** Um lembrete só vale se o título segue em aberto, com o mesmo vencimento, e a regra segue ativa. */
 function reminderStillValid(row: MessageDelivery): boolean {
     if (!row.titleId) return true;
-    // Aviso de movimentação (título criado ou baixa): vale enquanto o título existir, em qualquer status.
     if (isEventType(row.type) || row.type === 'SETTLEMENT_PENDING') return row.titleRecord !== null;
     return (
         row.titleRecord?.status === 'OPEN' &&
@@ -266,7 +265,6 @@ export class MessageDeliveryService {
         }
         if (reason) await this.repository.finish(row, status, reason);
         else await this.repository.finish(row, status);
-        // Propaga só o erro seguro para o Redis.
         if (failure) throw new Error('Falha temporária no envio da mensagem.');
     }
 }

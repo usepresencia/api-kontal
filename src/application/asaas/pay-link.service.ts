@@ -88,7 +88,6 @@ export class PayLinkService {
             });
             return { url: updated.invoiceUrl };
         } catch {
-            // Se o Asaas não troca o meio, a página dele mostra os meios da conta.
             return { url: charge.invoiceUrl };
         }
     }

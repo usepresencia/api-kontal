@@ -95,7 +95,6 @@ export class CreateTitleService {
             await tx.journal.writeAll([creationJournal(title)]);
             return { title, presetName: preset.name, partyName: party.name };
         });
-        // Título de implantação é saldo inicial, não uma operação nova: não avisa.
         let chargeWarning: string | null = null;
         if (!input.isOpening) {
             chargeWarning =

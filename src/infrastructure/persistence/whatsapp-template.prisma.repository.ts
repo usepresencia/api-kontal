@@ -8,35 +8,14 @@ import type {
     TemplateBinding,
     TemplatePurpose,
     TemplateDraft,
-    MessageTemplate,
     TemplateVariable,
     LinkField,
 } from '@/domain/whatsapp/whatsapp-template.js';
+import { localTemplateView } from './whatsapp-template.local-view.js';
 import { PrismaService } from './prisma.service.js';
 @Injectable()
 export class WhatsAppTemplatePrismaRepository implements IWhatsAppTemplateRepository {
     constructor(private readonly db: PrismaService) {}
-    private localView(row: {
-        id: string;
-        name: string;
-        language: string;
-        content: Prisma.JsonValue;
-    }): MessageTemplate {
-        const content = row.content as unknown as TemplateDraft;
-        return {
-            id: row.id,
-            name: row.name,
-            language: row.language,
-            category: content.category,
-            status: 'READY',
-            bodyText: content.bodyText,
-            headerFormat: content.header?.format ?? null,
-            headerText: content.header?.text ?? null,
-            footerText: content.footerText ?? null,
-            ...(content.linkPreview === undefined ? {} : { linkPreview: content.linkPreview }),
-            buttons: content.buttons,
-        };
-    }
     async variables(companyId: string) {
         const rows = await this.db.whatsAppTemplateVariable.findMany({
             where: { companyId },
@@ -97,13 +76,13 @@ export class WhatsAppTemplatePrismaRepository implements IWhatsAppTemplateReposi
             select: { id: true, name: true, language: true, content: true },
             orderBy: { name: 'asc' },
         });
-        return rows.map(row => this.localView(row));
+        return rows.map(row => localTemplateView(row));
     }
     async localTemplate(companyId: string, id: string) {
         const row = await this.db.whatsAppLocalTemplate.findFirst({
             where: { companyId, id, company: { isActive: true } },
         });
-        return row ? { ...this.localView(row), headerMedia: row.headerMedia } : null;
+        return row ? { ...localTemplateView(row), headerMedia: row.headerMedia } : null;
     }
     async saveLocal(companyId: string, draft: TemplateDraft, id?: string, media?: string | null) {
         try {
@@ -124,9 +103,9 @@ export class WhatsAppTemplatePrismaRepository implements IWhatsAppTemplateReposi
                     const row = await tx.whatsAppLocalTemplate.findFirstOrThrow({
                         where: { companyId, id },
                     });
-                    return this.localView(row);
+                    return localTemplateView(row);
                 }
-                return this.localView(
+                return localTemplateView(
                     await tx.whatsAppLocalTemplate.create({ data: { companyId, ...data } }),
                 );
             });

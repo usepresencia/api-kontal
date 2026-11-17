@@ -121,7 +121,6 @@ export class ChargeService {
         try {
             await this.gateway.cancelPayment(credentials, existing.asaasPaymentId);
         } catch (error) {
-            // Só segue se o Asaas já não conhece a cobrança antiga; senão ela ficaria pagável sem dono.
             if ((error as { status?: number }).status !== 404) {
                 await this.charges.update(existing.id, { lastError: this.reason(error) });
                 throw failure();

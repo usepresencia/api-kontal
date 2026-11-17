@@ -239,7 +239,6 @@ export class WhatsAppService {
                 tokenCiphertext: this.cipher.encrypt(identity.token, context),
                 pinCiphertext: this.cipher.encrypt(pin, context),
             });
-            // Reserva o número no roteador compartilhado.
             await this.router.claim(row.id, companyId, identity.phoneId, identity.wabaId);
             const health = await this.meta.activate(identity, pin);
             const activated = await this.repo.update(companyId, row.id, {
@@ -306,7 +305,6 @@ export class WhatsAppService {
         try {
             if (row.provider === 'EVOLUTION') await this.evolution.disconnect(row.instanceName!);
             else if (row.phoneNumberId) await this.router.release(row.id, row.phoneNumberId);
-            // Remove só a conexão local; a assinatura do WABA e os tokens ficam intactos.
             await this.repo.remove(companyId, id);
         } finally {
             await this.repo.release(companyId, id);

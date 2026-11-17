@@ -38,7 +38,6 @@ export class KontalAccessGuard implements CanActivate {
                     .hasPending(user.authenticatedEmail ?? user.email)
                     .then(async pending => {
                         if (pending) return true;
-                        // Revalida o vínculo quando o convite foi substituído após a autenticação.
                         user.memberships = await this.assembler.loadMemberships(user.userId);
                         if (!hasKontalAccess(user))
                             throw new CodedHttpException(

@@ -482,7 +482,6 @@ export function renderEvolutionTemplate(
             throw new Error('Mídia do template indisponível.');
         message.media = { format: template.headerFormat, mimetype: match[1], base64: match[2] };
     }
-    // A imagem do próprio template vale mais que a de prévia; sem botão de site não há link a mostrar.
     if (
         previewImageUrl &&
         !message.media &&

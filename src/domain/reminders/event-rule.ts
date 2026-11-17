@@ -9,7 +9,7 @@ export interface EventRuleSeed {
     isActive: boolean;
 }
 
-/** Padrão por empresa: aviso de criação a receber vem desligado, para não surpreender o cliente. */
+/** Padrão por empresa: o aviso de criação a receber vem desligado. */
 export const DEFAULT_EVENT_RULES: EventRuleSeed[] = [
     { kind: 'PAYABLE', event: 'CREATED', isActive: true },
     { kind: 'PAYABLE', event: 'SETTLED', isActive: true },

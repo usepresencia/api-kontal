@@ -12,7 +12,7 @@ import { AsaasModule } from '@/presentation/asaas/asaas.module.js';
 import { BillingModule } from '@/presentation/billing/billing.module.js';
 import { LedgerModule } from '@/presentation/ledger/ledger.module.js';
 
-/** Baixa automática dos pagamentos do Asaas; separado do AsaasModule porque depende do ledger. */
+/** Baixa automática dos pagamentos do Asaas. */
 @Module({
     imports: [AsaasModule, AsaasGatewayModule, LedgerModule, BillingModule],
     controllers: [PendingSettlementsController, AsaasDevController],

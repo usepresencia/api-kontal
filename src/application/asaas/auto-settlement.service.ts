@@ -200,7 +200,6 @@ export class AutoSettlementService {
         payment: AsaasPayment,
         blocker: Blocker,
     ): Promise<SettleResult> {
-        // O dinheiro já foi pago no Asaas: a cobrança deixa de aparecer como aberta.
         await this.charges.update(charge.id, {
             status: payment.status === 'RECEIVED' ? 'RECEIVED' : 'CONFIRMED',
         });

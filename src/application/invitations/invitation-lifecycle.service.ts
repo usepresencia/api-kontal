@@ -187,7 +187,6 @@ export class InvitationLifecycleService {
                 description: `${user.name} aceitou o convite para acessar a empresa.`,
                 type: NotificationType.INVITATION_ACCEPTED,
             });
-            // Vínculo ativo é mantido como está: vale o papel dele, não o do convite.
             return {
                 companyId: invite.companyId,
                 role: existing?.isActive ? existing.role : invite.role,

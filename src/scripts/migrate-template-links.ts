@@ -80,7 +80,6 @@ export async function migrateTemplateLinks(deps: {
                 }
                 return [{ ...button, url: appLinkUrl(webUrl), link }];
             });
-            // A posição do link é a do botão depois de remover os que ficaram sem link.
             const links: ButtonLink[] = buttons.flatMap((button, buttonIndex) =>
                 button.type === 'URL' && button.link ? [{ buttonIndex, source: button.link }] : [],
             );

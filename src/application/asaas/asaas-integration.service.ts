@@ -199,7 +199,7 @@ export class AsaasIntegrationService {
         try {
             await this.gateway.removeWebhook(this.decrypt(row), row.webhookId);
         } catch {
-            // O webhook antigo pode já não existir; seguir adiante não prejudica a empresa.
+            return;
         }
     }
 

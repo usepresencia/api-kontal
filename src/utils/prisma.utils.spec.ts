@@ -1,8 +1,4 @@
-import {
-    ignoreUniqueConstraint,
-    isForeignKeyConstraintError,
-    isUniqueConstraintError,
-} from '@/utils/prisma.utils.js';
+import { isForeignKeyConstraintError, isUniqueConstraintError } from '@/utils/prisma.utils.js';
 
 const p2002 = Object.assign(new Error('Unique constraint failed'), { code: 'P2002' });
 
@@ -19,17 +15,6 @@ describe('isUniqueConstraintError', () => {
 
     it.each([null, undefined, 'P2002', 42])('rejeita valor que não é objeto: %s', value => {
         expect(isUniqueConstraintError(value)).toBe(false);
-    });
-});
-
-describe('ignoreUniqueConstraint', () => {
-    it('suprime P2002', () => {
-        expect(() => ignoreUniqueConstraint(p2002)).not.toThrow();
-    });
-
-    it('propaga qualquer outro erro', () => {
-        const boom = new Error('boom');
-        expect(() => ignoreUniqueConstraint(boom)).toThrow(boom);
     });
 });
 

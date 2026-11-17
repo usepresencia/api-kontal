@@ -25,7 +25,6 @@ export class BillingPlanPrismaRepository implements IBillingPlanRepository {
             });
             return BillingPlanEntity.fromPersistence(row);
         } catch (error) {
-            // Em criações simultâneas, o índice único mantém um só plano padrão.
             if (
                 !isFirst ||
                 !(error instanceof Prisma.PrismaClientKnownRequestError) ||

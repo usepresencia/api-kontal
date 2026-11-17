@@ -238,7 +238,7 @@ export class WhatsAppWebhooksController {
         try {
             await this.consentReplies.handle(row, from, buttonId);
         } catch {
-            // O consentimento não pode impedir o registro da mensagem.
+            return;
         }
     }
 }
