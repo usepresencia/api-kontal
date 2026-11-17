@@ -79,6 +79,19 @@ describe('preview', () => {
     });
 });
 
+describe('conta que já existe', () => {
+    it('mesmo sem senha, entra pelo login e nunca abre sessão pelo link', async () => {
+        accounts.findByEmail.mockResolvedValue({ uid: 'fb-existente', memberships: [] });
+        accounts.hasPassword.mockResolvedValue(false);
+        expect((await service.preview(token)).account).toBe('PASSWORD');
+        await expect(service.session(token)).rejects.toMatchObject({
+            code: 'INVITATION_CONFLICT',
+        });
+        expect(accounts.verifyEmail).not.toHaveBeenCalled();
+        expect(accounts.customToken).not.toHaveBeenCalled();
+    });
+});
+
 describe('session', () => {
     it('cria a conta quando não existe e devolve o ID token', async () => {
         expect(await service.session(token)).toEqual({ idToken: 'id-token' });
@@ -121,7 +134,10 @@ describe('session', () => {
         });
     });
     it('muitos convidados entrando pelo servidor do web não se barram entre si', async () => {
-        tx.invitationByTokenHash.mockResolvedValue(invite);
+        tx.invitationByTokenHash.mockImplementation(async (hash: string) => ({
+            ...invite,
+            id: `convite-${hash}`,
+        }));
         for (let i = 0; i < 40; i++)
             await expect(service.session(`tok-${i}`)).resolves.toEqual({ idToken: 'id-token' });
     });

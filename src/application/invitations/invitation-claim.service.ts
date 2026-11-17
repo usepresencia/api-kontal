@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { MembershipRole } from '@/domain/auth/membership-role.js';
-import type { FirebaseAccount, IFirebaseAccounts } from '@/domain/auth/firebase-accounts.port.js';
+import type { IFirebaseAccounts } from '@/domain/auth/firebase-accounts.port.js';
 import { IDENTITY_TOOLKIT, type IIdentityToolkit } from '@/domain/auth/identity-toolkit.port.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
@@ -20,7 +20,7 @@ export interface InvitationPreview {
     companyName: string;
     invitedEmail: string;
     role: MembershipRole;
-    /** NEW: entra pelo link e define a senha; PASSWORD: entra pelo login. */
+    /** NEW: ainda não tem conta, entra pelo link e define a senha; PASSWORD: já tem conta, entra pelo login. */
     account: 'NEW' | 'PASSWORD';
 }
 
@@ -58,7 +58,7 @@ export class InvitationClaimService {
             companyName: invite.company.name,
             invitedEmail: maskEmail(invite.email),
             role: invite.role,
-            account: (await this.withPassword(account)) ? 'PASSWORD' : 'NEW',
+            account: account ? 'PASSWORD' : 'NEW',
         };
     }
 
@@ -68,25 +68,23 @@ export class InvitationClaimService {
      *   INVITATION_COOLDOWN (tentativas), INVITATION_LINK_DISABLED (sem chave web do Firebase)
      */
     async session(token: string): Promise<{ idToken: string }> {
-        if (!this.byToken.hit(hashInvitationToken(token))) throw tooManyAttempts();
         if (!this.toolkit.configured())
             throw new DomainError(
                 ErrorCode.INVITATION_LINK_DISABLED,
                 'Entrar pelo link do convite não está disponível. Entre pelo login.',
             );
         const invite = await this.pending(token);
-        const existing = await this.accounts.findByEmail(invite.email);
-        if (await this.withPassword(existing))
+        if (!this.byToken.hit(invite.id)) throw tooManyAttempts();
+        // Conta que já existe, com ou sem senha, só entra pelo login: o link não abre sessão nela.
+        if (await this.accounts.findByEmail(invite.email))
             throw new DomainError(
                 ErrorCode.INVITATION_CONFLICT,
-                'Este e-mail já tem senha. Entre pelo login para aceitar o convite.',
+                'Este e-mail já tem conta. Entre pelo login para aceitar o convite.',
             );
-        const account =
-            existing ??
-            (await this.accounts.create({
-                email: invite.email,
-                ...(invite.name ? { name: invite.name } : {}),
-            }));
+        const account = await this.accounts.create({
+            email: invite.email,
+            ...(invite.name ? { name: invite.name } : {}),
+        });
         // O dono indicou este e-mail no convite e o link só chega por ele: vale como verificação.
         await this.accounts.verifyEmail(account.uid);
         return this.toolkit.signInWithCustomToken(await this.accounts.customToken(account.uid));
@@ -99,9 +97,5 @@ export class InvitationClaimService {
         if (!invite || invite.status !== 'PENDING' || invite.expiresAt <= new Date())
             throw unavailable();
         return invite;
-    }
-
-    private async withPassword(account: FirebaseAccount | null): Promise<boolean> {
-        return !!account && (await this.accounts.hasPassword(account.uid));
     }
 }
