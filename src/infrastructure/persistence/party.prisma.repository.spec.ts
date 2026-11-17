@@ -91,10 +91,12 @@ describe('PartyPrismaRepository', () => {
         expect(page).toMatchObject({ page: 2, pageSize: 10, total: 1 });
     });
 
-    it('documentTaken consulta o tenant e ignora o próprio id na edição', async () => {
+    it('documentOwnerKind consulta o tenant, ignora o próprio id e devolve o papel de quem tem o documento', async () => {
         const { repo, partyModel } = makeRepo();
-        partyModel.findFirst.mockResolvedValue({ id: 'x' });
-        expect(await repo.documentTaken('c1', '11222333000181', 'pt1')).toBe(true);
+        partyModel.findFirst.mockResolvedValue({ kind: 'CLIENT' });
+        expect(await repo.documentOwnerKind('c1', '11222333000181', 'pt1')).toBe('CLIENT');
+        partyModel.findFirst.mockResolvedValueOnce(null);
+        expect(await repo.documentOwnerKind('c1', '00000000000')).toBeNull();
         expect(partyModel.findFirst.mock.calls[0][0].where).toEqual({
             companyId: 'c1',
             document: '11222333000181',
@@ -102,12 +104,16 @@ describe('PartyPrismaRepository', () => {
         });
     });
 
-    it('isInUse conta os títulos e presetInUse conta as contrapartes que usam o preset', async () => {
+    it('isInUse conta os títulos e presetDefaultKinds lista os papéis de quem usa o preset', async () => {
         const { repo, title, partyModel } = makeRepo();
         title.count.mockResolvedValue(1);
-        partyModel.count.mockResolvedValue(0);
+        partyModel.findMany.mockResolvedValue([{ kind: 'CLIENT' }, { kind: 'SUPPLIER' }]);
         expect(await repo.isInUse('pt1')).toBe(true);
-        expect(await repo.presetInUse('pr1')).toBe(false);
+        expect(await repo.presetDefaultKinds('pr1')).toEqual(['CLIENT', 'SUPPLIER']);
+        expect(partyModel.findMany.mock.calls[0][0]).toMatchObject({
+            where: { defaultPresetId: 'pr1' },
+            distinct: ['kind'],
+        });
     });
 
     it('create grava o endereço em colunas e delete escopa pelo tenant', async () => {
@@ -124,10 +130,14 @@ describe('PartyPrismaRepository', () => {
         });
     });
 
-    it('create converte a violação do índice único em PARTY_DOCUMENT_TAKEN', async () => {
+    it('create converte a violação do índice único em PARTY_DOCUMENT_TAKEN com o papel de quem gravou antes', async () => {
         const { repo, partyModel } = makeRepo();
         partyModel.create.mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' }));
-        await expect(repo.create(party)).rejects.toMatchObject({ code: 'PARTY_DOCUMENT_TAKEN' });
+        partyModel.findFirst.mockResolvedValue({ kind: 'CLIENT' });
+        await expect(repo.create(party)).rejects.toMatchObject({
+            code: 'PARTY_DOCUMENT_TAKEN',
+            message: 'Já existe um cliente com este documento',
+        });
     });
 
     it('a busca só procura no documento quando o termo é numérico', async () => {

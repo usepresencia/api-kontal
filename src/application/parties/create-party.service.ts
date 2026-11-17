@@ -4,8 +4,7 @@ import { ConsentRequestService } from '@/application/consent/consent-request.ser
 import { requirePreset } from '@/application/ledger/require-preset.js';
 import { requireParty } from '@/application/parties/require-party.js';
 import { PartyEntity, type PartyInput } from '@/domain/entities/party.entity.js';
-import { DomainError } from '@/domain/errors/domain-error.js';
-import { ErrorCode } from '@/domain/errors/error-codes.js';
+import { partyDocumentTaken } from '@/domain/parties/party-document-taken.js';
 import type {
     IPartyRepository,
     PartyView,
@@ -30,12 +29,8 @@ export class CreatePartyService {
      */
     async execute(companyId: string, input: PartyInput): Promise<PartyView> {
         const party = PartyEntity.create({ id: randomUUID(), companyId, ...input });
-        if (await this.parties.documentTaken(companyId, party.document)) {
-            throw new DomainError(
-                ErrorCode.PARTY_DOCUMENT_TAKEN,
-                'Já existe um cliente ou fornecedor com este documento',
-            );
-        }
+        const owner = await this.parties.documentOwnerKind(companyId, party.document);
+        if (owner) throw partyDocumentTaken(owner);
         if (party.defaultPresetId) {
             await requirePreset(this.presets, companyId, party.defaultPresetId);
         }

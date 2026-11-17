@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { requirePreset } from '@/application/ledger/require-preset.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
+import { mergePartyKinds, partyNoun } from '@/domain/parties/party-kind.js';
 import type { IPartyRepository } from '@/domain/repositories/party.repository.interface.js';
 import type { IPresetRepository } from '@/domain/repositories/preset.repository.interface.js';
 import {
@@ -28,10 +29,11 @@ export class DeletePresetService {
                 'Exclusão bloqueada: o preset está em uso',
             );
         }
-        if (await this.parties.presetInUse(id)) {
+        const kind = mergePartyKinds(await this.parties.presetDefaultKinds(id));
+        if (kind) {
             throw new DomainError(
                 ErrorCode.PRESET_IN_USE,
-                'Exclusão bloqueada: o preset é padrão de um cliente ou fornecedor',
+                `Exclusão bloqueada: o preset é padrão de um ${partyNoun(kind)}`,
             );
         }
         await this.presets.delete(companyId, id);

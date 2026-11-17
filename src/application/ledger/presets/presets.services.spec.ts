@@ -154,7 +154,7 @@ describe('UpdatePresetService', () => {
 });
 
 describe('DeletePresetService', () => {
-    const parties = { presetInUse: vi.fn().mockResolvedValue(false) };
+    const parties = { presetDefaultKinds: vi.fn().mockResolvedValue([]) };
     const service = new DeletePresetService(presets, parties as never);
 
     it('exclui o preset sem títulos', async () => {
@@ -169,10 +169,17 @@ describe('DeletePresetService', () => {
         expect(presets.delete).not.toHaveBeenCalled();
     });
 
-    it('preset padrão de uma contraparte lança PRESET_IN_USE', async () => {
+    it('preset padrão de um cadastro lança PRESET_IN_USE com o papel de quem o usa', async () => {
         presets.isInUse.mockResolvedValue(false);
-        parties.presetInUse.mockResolvedValueOnce(true);
-        await expect(service.execute('c1', 'pr1')).rejects.toMatchObject({ code: 'PRESET_IN_USE' });
+        parties.presetDefaultKinds.mockResolvedValueOnce(['CLIENT']);
+        await expect(service.execute('c1', 'pr1')).rejects.toMatchObject({
+            code: 'PRESET_IN_USE',
+            message: 'Exclusão bloqueada: o preset é padrão de um cliente',
+        });
+        parties.presetDefaultKinds.mockResolvedValueOnce(['CLIENT', 'SUPPLIER']);
+        await expect(service.execute('c1', 'pr1')).rejects.toMatchObject({
+            message: 'Exclusão bloqueada: o preset é padrão de um cliente ou fornecedor',
+        });
         expect(presets.delete).not.toHaveBeenCalled();
     });
 

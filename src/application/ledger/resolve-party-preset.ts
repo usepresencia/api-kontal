@@ -3,6 +3,7 @@ import type { PresetEntity } from '@/domain/entities/preset.entity.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import type { TitleType } from '@/domain/ledger/title-type.js';
+import { partyNoun } from '@/domain/parties/party-kind.js';
 import type { ILedgerTx } from '@/domain/repositories/ledger.unit-of-work.interface.js';
 
 /**
@@ -16,15 +17,19 @@ export async function requireUsableParty(
     type: TitleType,
 ): Promise<PartyEntity> {
     const party = await tx.parties.find(companyId, partyId);
-    if (!party)
-        throw new DomainError(ErrorCode.PARTY_NOT_FOUND, 'Cliente ou fornecedor não encontrado');
+    if (!party) {
+        throw new DomainError(
+            ErrorCode.PARTY_NOT_FOUND,
+            type === 'EXPENSE' ? 'Fornecedor não encontrado' : 'Cliente não encontrado',
+        );
+    }
     if (!party.isActive) {
-        throw new DomainError(ErrorCode.PARTY_INACTIVE, 'O cliente ou fornecedor está inativo');
+        throw new DomainError(ErrorCode.PARTY_INACTIVE, `O ${partyNoun(party.kind)} está inativo`);
     }
     if (!party.canTransact(type)) {
         throw new DomainError(
             ErrorCode.PARTY_KIND_MISMATCH,
-            'Este cliente ou fornecedor não permite este tipo de título',
+            `Este ${partyNoun(party.kind)} não aceita títulos a ${type === 'EXPENSE' ? 'pagar' : 'receber'}`,
         );
     }
     return party;
@@ -45,7 +50,7 @@ export async function resolvePartyPreset(
     if (!presetId) {
         throw new DomainError(
             ErrorCode.PARTY_PRESET_REQUIRED,
-            'Informe o preset ou defina um preset padrão para o cliente ou fornecedor',
+            `Informe o preset ou defina um preset padrão para o ${partyNoun(party.kind)}`,
         );
     }
     const preset = await tx.presets.find(companyId, presetId);
