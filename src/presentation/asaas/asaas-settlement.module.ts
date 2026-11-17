@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { AsaasEventProcessor } from '@/application/asaas/asaas-event.processor.js';
 import { AsaasDevSimulationService } from '@/application/asaas/asaas-dev-simulation.service.js';
 import { AsaasReconcilerService } from '@/application/asaas/asaas-reconciler.service.js';
+import { PendingRoleResolver } from '@/application/asaas/pending-role-resolver.service.js';
+import { PendingSettlementRetrier } from '@/application/asaas/pending-settlement-retrier.service.js';
 import { PendingSettlementsService } from '@/application/asaas/pending-settlements.service.js';
 import { AutoSettlementService } from '@/application/asaas/auto-settlement.service.js';
 import { SettlementPendingNotifierService } from '@/application/asaas/settlement-pending-notifier.service.js';
@@ -21,6 +23,8 @@ import { LedgerModule } from '@/presentation/ledger/ledger.module.js';
         SettlementPendingNotifierService,
         AsaasEventProcessor,
         PendingSettlementsService,
+        PendingRoleResolver,
+        PendingSettlementRetrier,
         AsaasReconcilerService,
         AsaasDevSimulationService,
     ],
