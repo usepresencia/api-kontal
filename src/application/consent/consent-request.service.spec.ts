@@ -6,6 +6,7 @@ import type {
 import type { ConsentStatus } from '@/domain/consent/party-consent.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
+import { TemplateFillError } from '@/domain/whatsapp/whatsapp-template.js';
 import { ConsentRequestService } from './consent-request.service.js';
 import { PartyConsentService } from './party-consent.service.js';
 
@@ -49,13 +50,12 @@ function setup(
         partiesByPhone: vi.fn(),
         requestsSince: vi.fn(async () => options.recentRequests ?? 0),
         recordRequest: vi.fn(async () => undefined),
+        enqueueRequest: vi.fn(async () => undefined),
     };
     const sender = {
-        sendPurpose: vi.fn(async () => {
+        sendTemplate: vi.fn(async () => {
             if (options.sendError) throw options.sendError;
         }),
-        // Adaptador temporário para as asserções antigas; a Task 6 reescreve este spec.
-        sendTemplate: (...[c, p, use, , f]: unknown[]): unknown => sender.sendPurpose(c, p, use, f),
     };
     const consent = new PartyConsentService(repository, {
         get: () => undefined,
@@ -65,23 +65,12 @@ function setup(
 }
 
 describe('ConsentRequestService.request', () => {
-    it('envia o pedido com nome, dono e empresa e marca como aguardando', async () => {
+    it('cadastrar cliente com telefone cria a entrega do pedido, sem enviar na hora', async () => {
         const { service, sender, repository, status } = setup();
-        expect(await service.request('c1', 'p1')).toBe('SENT');
-        expect(sender.sendPurpose).toHaveBeenCalledWith('c1', '(11) 98888-7777', 'consent', {
-            RECIPIENT_NAME: 'Acme Comércio',
-            OWNER_FIRST_NAME: 'Carlos',
-            COMPANY_NAME: 'Kontal Demo',
-        });
+        expect(await service.request('c1', 'p1')).toBe('QUEUED');
+        expect(repository.enqueueRequest).toHaveBeenCalledWith('c1', 'p1');
         expect(repository.recordRequest).toHaveBeenCalledWith('p1');
-        expect(status()).toBe('PENDING');
-    });
-
-    it('sem conexão ou sem template pronto, pula sem erro e não marca aguardando', async () => {
-        const { service, status } = setup({
-            sendError: new DomainError(ErrorCode.WHATSAPP_UNAVAILABLE, 'sem conexão'),
-        });
-        expect(await service.request('c1', 'p1')).toBe('SKIPPED');
+        expect(sender.sendTemplate).not.toHaveBeenCalled();
         expect(status()).toBeNull();
     });
 
@@ -90,18 +79,18 @@ describe('ConsentRequestService.request', () => {
         ['sem telefone', { context: context({ phone: '' }) }],
         ['telefone inválido', { context: context({ phone: '123' }) }],
         ['já aceitou', { status: 'ACCEPTED' as const }],
-    ])('pula sem enviar: %s', async (_name, options) => {
-        const { service, sender } = setup(options);
+    ])('não cria entrega: %s', async (_name, options) => {
+        const { service, repository } = setup(options);
         expect(await service.request('c1', 'p1')).toBe('SKIPPED');
-        expect(sender.sendPurpose).not.toHaveBeenCalled();
+        expect(repository.enqueueRequest).not.toHaveBeenCalled();
     });
 
     it('recusa o quarto pedido em 24 horas', async () => {
-        const { service, sender } = setup({ recentRequests: 3 });
+        const { service, repository } = setup({ recentRequests: 3 });
         await expect(service.request('c1', 'p1')).rejects.toMatchObject({
             code: ErrorCode.CONFLICT,
         });
-        expect(sender.sendPurpose).not.toHaveBeenCalled();
+        expect(repository.enqueueRequest).not.toHaveBeenCalled();
     });
 
     it('contraparte inexistente não é encontrada', async () => {
@@ -112,20 +101,56 @@ describe('ConsentRequestService.request', () => {
     });
 });
 
+describe('ConsentRequestService.deliver', () => {
+    it('envia o template de consentimento com nome, dono, empresa e telefone e marca aguardando', async () => {
+        const { service, sender, status } = setup();
+        expect(await service.deliver('c1', 'p1')).toBe('SENT');
+        expect(sender.sendTemplate).toHaveBeenCalledWith('c1', '(11) 98888-7777', 'consent', null, {
+            RECIPIENT_NAME: 'Acme Comércio',
+            RECIPIENT_PHONE: '(11) 98888-7777',
+            OWNER_FIRST_NAME: 'Carlos',
+            COMPANY_NAME: 'Kontal Demo',
+        });
+        expect(status()).toBe('PENDING');
+    });
+
+    it('sem conexão, não envia e não marca aguardando', async () => {
+        const { service, status } = setup({
+            sendError: new DomainError(ErrorCode.WHATSAPP_UNAVAILABLE, 'sem conexão'),
+        });
+        expect(await service.deliver('c1', 'p1')).toBe('SKIPPED');
+        expect(status()).toBeNull();
+    });
+
+    it('template de consentimento sem os botões falha com o motivo', async () => {
+        const { service, status } = setup({
+            sendError: new TemplateFillError('O pedido de consentimento precisa de dois botões.'),
+        });
+        await expect(service.deliver('c1', 'p1')).rejects.toBeInstanceOf(TemplateFillError);
+        expect(status()).toBeNull();
+    });
+
+    it('quem aceitou enquanto o pedido esperava não recebe de novo', async () => {
+        const { service, sender } = setup({ status: 'ACCEPTED' });
+        expect(await service.deliver('c1', 'p1')).toBe('SKIPPED');
+        expect(sender.sendTemplate).not.toHaveBeenCalled();
+    });
+});
+
 describe('ConsentRequestService.onPhoneChanged', () => {
     it('depois de aceitar, trocar o telefone volta a desconhecido e pede de novo', async () => {
-        const { service, sender, repository } = setup({ status: 'ACCEPTED' });
+        const { service, repository } = setup({ status: 'ACCEPTED' });
         await service.onPhoneChanged('c1', 'p1');
         expect(repository.set).toHaveBeenCalledWith(
             expect.objectContaining({ channel: 'WHATSAPP', status: 'UNKNOWN', source: 'SYSTEM' }),
         );
-        expect(sender.sendPurpose).toHaveBeenCalledTimes(1);
+        expect(repository.enqueueRequest).toHaveBeenCalledTimes(1);
     });
 });
 
 describe('ConsentRequestService.afterSave', () => {
     it('nunca propaga erro para quem cadastra a contraparte', async () => {
-        const { service } = setup({ sendError: new Error('falha qualquer') });
+        const { service } = setup({ recentRequests: 3 });
         await expect(service.afterCreate('c1', 'p1')).resolves.toBeUndefined();
     });
 });

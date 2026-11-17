@@ -12,7 +12,7 @@ import { PartyConsentService } from './party-consent.service.js';
 const MAX_REQUESTS_PER_DAY = 3;
 const DAY_MS = 86_400_000;
 
-/** Envia o pedido de consentimento de WhatsApp à contraparte e guarda o estado "aguardando". */
+/** Agenda e envia o pedido de consentimento de WhatsApp à contraparte. */
 @Injectable()
 export class ConsentRequestService {
     private readonly logger = new Logger(ConsentRequestService.name);
@@ -24,11 +24,11 @@ export class ConsentRequestService {
     ) {}
 
     /**
-     * Pede o consentimento da contraparte. Pula (sem erro) quando não há como enviar:
-     * fornecedor, telefone ausente ou inválido, já aceito, ou WhatsApp/template indisponível.
+     * Agenda o pedido de consentimento da contraparte na fila de entregas. Pula (sem erro)
+     * fornecedor, telefone ausente ou inválido e quem já aceitou.
      * @throws DomainError NOT_FOUND, CONFLICT (limite de pedidos em 24 horas)
      */
-    async request(companyId: string, partyId: string): Promise<'SENT' | 'SKIPPED'> {
+    async request(companyId: string, partyId: string): Promise<'QUEUED' | 'SKIPPED'> {
         const context = await this.repository.requestContext(companyId, partyId);
         if (!context) throw new DomainError(ErrorCode.NOT_FOUND, 'Cadastro não encontrado.');
         if (context.kind === 'SUPPLIER' || !normalizeWhatsAppPhone(context.phone)) return 'SKIPPED';
@@ -40,9 +40,25 @@ export class ConsentRequestService {
                 ErrorCode.CONFLICT,
                 'Limite de pedidos atingido. Tente novamente amanhã.',
             );
+        await this.repository.recordRequest(partyId);
+        await this.repository.enqueueRequest(companyId, partyId);
+        return 'QUEUED';
+    }
+
+    /**
+     * Envia o pedido agendado pelo template de consentimento e marca "aguardando".
+     * Pula quem aceitou enquanto esperava, quem ficou sem telefone e a empresa sem WhatsApp.
+     * @throws TemplateFillError template de consentimento ausente ou incompleto
+     */
+    async deliver(companyId: string, partyId: string): Promise<'SENT' | 'SKIPPED'> {
+        const context = await this.repository.requestContext(companyId, partyId);
+        if (!context || !normalizeWhatsAppPhone(context.phone)) return 'SKIPPED';
+        const current = await this.repository.get(partyId, 'WHATSAPP');
+        if (current?.status === 'ACCEPTED') return 'SKIPPED';
         try {
             await this.sender.sendTemplate(companyId, context.phone, 'consent', null, {
                 RECIPIENT_NAME: context.partyName,
+                RECIPIENT_PHONE: context.phone,
                 OWNER_FIRST_NAME: context.ownerFirstName,
                 COMPANY_NAME: context.companyName,
             });
@@ -51,7 +67,6 @@ export class ConsentRequestService {
                 return 'SKIPPED';
             throw error;
         }
-        await this.repository.recordRequest(partyId);
         await this.consent.setStatus({
             partyId,
             channel: 'WHATSAPP',

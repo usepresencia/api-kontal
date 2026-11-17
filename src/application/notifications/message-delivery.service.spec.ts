@@ -41,6 +41,7 @@ const partyConsent = {
         oneClick: 'https://api.kontal.test/api/v1/public/consent/unsubscribe/abc.def',
     })),
 };
+const consentRequests = { deliver: vi.fn() };
 const service = new MessageDeliveryService(
     repository as IMessageDeliveryRepository,
     mail as IEmailTransport,
@@ -49,6 +50,7 @@ const service = new MessageDeliveryService(
     work as IInvitationUnitOfWork,
     { get: () => 'https://app.kontal.test' } as unknown as ConfigService<Env, true>,
     partyConsent as never,
+    consentRequests as never,
 );
 let row: MessageDelivery;
 beforeEach(() => {
@@ -683,5 +685,37 @@ describe('avisos a membros por WhatsApp', () => {
         } as Partial<MessageDelivery>);
         await service.deliver(row.id);
         expect(whatsapp.sendTemplate.mock.calls[0][2]).toBe('reminder_overdue');
+    });
+});
+
+describe('pedido de consentimento pela fila', () => {
+    beforeEach(() => {
+        Object.assign(row, {
+            userId: null,
+            user: null,
+            type: 'CONSENT_REQUEST',
+            partyId: 'party-1',
+            party: { name: 'Acme', email: '', phone: '(11) 98888-7777' },
+        });
+    });
+
+    it('entrega o pedido pelo serviço de consentimento, sem exigir consentimento antes', async () => {
+        consentRequests.deliver.mockResolvedValue('SENT');
+        await service.deliver(row.id);
+        expect(consentRequests.deliver).toHaveBeenCalledWith('company', 'party-1');
+        expect(repository.consent).not.toHaveBeenCalled();
+        expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
+    });
+
+    it('pedido que não tem mais como sair é cancelado', async () => {
+        consentRequests.deliver.mockResolvedValue('SKIPPED');
+        await service.deliver(row.id);
+        expect(repository.finish).toHaveBeenCalledWith(row, 'CANCELLED');
+    });
+
+    it('template sem os botões falha na hora com o motivo', async () => {
+        consentRequests.deliver.mockRejectedValue(new TemplateFillError('Sem os botões.'));
+        await service.deliver(row.id);
+        expect(repository.finish).toHaveBeenCalledWith(row, 'FAILED', 'Sem os botões.');
     });
 });

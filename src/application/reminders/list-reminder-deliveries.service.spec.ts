@@ -91,6 +91,16 @@ describe('ListReminderDeliveriesService', () => {
         );
     });
 
+    it('pedido de consentimento não tem tipo de conta', async () => {
+        const { service } = serviceWith([row({ type: 'CONSENT_REQUEST', eventId: 'consent:p:1' })]);
+        expect((await service.list('c1', null, { page: 1, pageSize: 10 })).items[0]).toMatchObject({
+            kind: null,
+            timing: null,
+            days: null,
+            label: 'Pedido de consentimento',
+        });
+    });
+
     it('aviso de movimentação não tem momento nem dias', async () => {
         const { service } = serviceWith([
             row({ type: 'RECEIVABLE_CREATED', eventId: 't:CREATED:p' }),

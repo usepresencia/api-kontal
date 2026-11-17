@@ -8,7 +8,7 @@ import type {
 } from '@/domain/reminders/reminder-delivery.read-repository.interface.js';
 import { PrismaService } from './prisma.service.js';
 
-/** Envios automáticos mostrados em "Envios recentes": lembretes e avisos de movimentação. */
+/** Envios automáticos mostrados em "Envios recentes": lembretes, avisos de movimentação e pedidos de consentimento. */
 const DELIVERY_TYPES = [
     'PAYABLE_DUE',
     'PAYABLE_OVERDUE',
@@ -18,6 +18,7 @@ const DELIVERY_TYPES = [
     'RECEIVABLE_CREATED',
     'PAYABLE_PAID',
     'RECEIVABLE_RECEIVED',
+    'CONSENT_REQUEST',
 ] as const;
 
 function statusFilter(status: ReminderDeliveryStatus | null) {

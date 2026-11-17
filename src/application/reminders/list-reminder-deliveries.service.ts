@@ -61,6 +61,8 @@ function timingLabel(timing: ReminderTiming, days: number): string {
 
 /** Tipo, momento, dias e rótulo do envio. */
 function summarize(row: ReminderDeliveryRow) {
+    if (row.type === 'CONSENT_REQUEST')
+        return { kind: null, timing: null, days: null, label: 'Pedido de consentimento' };
     const kind: ReminderKind = row.type.startsWith('PAYABLE') ? 'PAYABLE' : 'RECEIVABLE';
     const kindLabel = kind === 'PAYABLE' ? 'Conta a pagar' : 'Conta a receber';
     if (REMINDER_TYPES.has(row.type)) {

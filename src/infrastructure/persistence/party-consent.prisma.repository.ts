@@ -101,4 +101,17 @@ export class PartyConsentPrismaRepository implements IPartyConsentRepository {
     async recordRequest(partyId: string): Promise<void> {
         await this.db.partyConsentRequest.create({ data: { partyId } });
     }
+    async enqueueRequest(companyId: string, partyId: string): Promise<void> {
+        await this.db.notificationDelivery.create({
+            data: {
+                companyId,
+                partyId,
+                eventId: `consent:${partyId}:${Date.now()}`,
+                type: 'CONSENT_REQUEST',
+                channel: 'WHATSAPP',
+                title: 'Pedido de consentimento',
+                description: 'Pedido para enviar avisos por WhatsApp.',
+            },
+        });
+    }
 }

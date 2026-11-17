@@ -16,6 +16,7 @@ import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { canReceive } from '@/domain/consent/party-consent.js';
 import { isEventType } from '@/domain/reminders/event-rule.js';
+import { ConsentRequestService } from '@/application/consent/consent-request.service.js';
 import { PartyConsentService } from '@/application/consent/party-consent.service.js';
 import { InvitationDeliveryService } from '@/application/invitations/invitation-delivery.service.js';
 import { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
@@ -66,6 +67,7 @@ export class MessageDeliveryService {
         @Inject(INVITATION_UNIT_OF_WORK) private readonly work: IInvitationUnitOfWork,
         private readonly config: ConfigService<Env, true>,
         private readonly partyConsent: PartyConsentService,
+        private readonly consentRequests: ConsentRequestService,
     ) {}
     /** Envia o lembrete à contraparte: e-mail com link de descadastro ou WhatsApp por template. */
     private paymentLink(row: MessageDelivery): string | null {
@@ -145,6 +147,9 @@ export class MessageDeliveryService {
                     await this.invitations.send(invite, row.channel);
                     status = 'SENT';
                 }
+            } else if (row.company.isActive && row.type === 'CONSENT_REQUEST' && row.partyId) {
+                const result = await this.consentRequests.deliver(row.companyId, row.partyId);
+                status = result === 'SENT' ? 'SENT' : 'CANCELLED';
             } else if (row.company.isActive && row.party && row.partyId) {
                 const consent = await this.repository.consent(row.partyId, row.channel);
                 if (reminderStillValid(row) && canReceive(row.channel, consent)) {
