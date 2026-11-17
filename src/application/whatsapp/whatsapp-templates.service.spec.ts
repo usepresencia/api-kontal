@@ -21,6 +21,8 @@ const meta = {
 };
 const repo = {
     variables: vi.fn(),
+    buttonLinks: vi.fn(),
+    saveButtonLinks: vi.fn(),
     saveVariables: vi.fn(),
     removeVariables: vi.fn(),
     bindings: vi.fn(),
@@ -58,7 +60,17 @@ const draft = () =>
     });
 beforeEach(() => {
     vi.resetAllMocks();
-    repo.variables.mockResolvedValue({});
+    // Convite padrão: nome, empresa e e-mail no corpo; o botão leva o link de acesso.
+    repo.variables.mockResolvedValue({
+        '123456789': [
+            { source: 'RECIPIENT_NAME' },
+            { source: 'COMPANY_NAME' },
+            { source: 'RECIPIENT_EMAIL' },
+        ],
+    });
+    repo.buttonLinks.mockResolvedValue({
+        '123456789': [{ buttonIndex: 0, source: 'ACTION_LINK' }],
+    });
     meta.createTemplate.mockResolvedValue({ id: '555555', status: 'PENDING' });
     connections.find.mockResolvedValue({
         id: 'conn',
@@ -78,10 +90,21 @@ beforeEach(() => {
         headerFormat: null,
         headerText: null,
         footerText: null,
-        buttons: [{ type: 'URL', text: 'Aceitar', url: 'https://app.kontal.com.br/convites' }],
+        buttons: [{ type: 'URL', text: 'Aceitar', url: 'https://kontal.test/{{1}}' }],
     };
     meta.templates.mockImplementation(async () => [template]);
     repo.bindings.mockResolvedValue([]);
+});
+it('o catálogo traz o link mapeado em cada botão de site', async () => {
+    template = {
+        ...template,
+        buttons: [{ type: 'URL', text: 'Pagar', url: 'https://kontal.test/{{1}}' }],
+    };
+    repo.buttonLinks.mockResolvedValue({
+        [template.id]: [{ buttonIndex: 0, source: 'PAYMENT_LINK' }],
+    });
+    const { templates } = await catalog.catalog(company);
+    expect(templates[0].buttons[0].link).toBe('PAYMENT_LINK');
 });
 it('pagina somente templates do namespace da empresa', async () => {
     meta.templates.mockResolvedValue([
@@ -177,8 +200,8 @@ it('vincula template com qualquer quantidade de variáveis quando todas estão m
 });
 it('a listagem diz para quais finalidades cada template serve', async () => {
     const page = await service.list(company, { page: 1, pageSize: 10 });
-    expect(page.items[0].purposes).toEqual(expect.arrayContaining(['invitation', 'notification']));
-    expect(page.items[0].purposes).not.toContain('charge');
+    // O corpo usa nome, empresa e e-mail do convidado: campos que só o convite oferece.
+    expect(page.items[0].purposes).toEqual(['invitation']);
 });
 it('revalida o status ao disparar e permite limpar a seleção', async () => {
     repo.bindings.mockResolvedValue([

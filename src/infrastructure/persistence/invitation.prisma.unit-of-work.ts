@@ -39,6 +39,8 @@ function transactionAdapter(tx: Prisma.TransactionClient): InvitationTransaction
                 where: { companyId_email: { companyId, email } },
                 include,
             }),
+        invitationByTokenHash: hash =>
+            tx.companyInvitation.findUnique({ where: { claimTokenHash: hash }, include }),
         membership: (companyId, userId) =>
             tx.membership.findUnique({
                 where: { companyId_userId: { companyId, userId } },
@@ -64,6 +66,12 @@ function transactionAdapter(tx: Prisma.TransactionClient): InvitationTransaction
                 expiresAt: invitation.expiresAt,
                 lastSentAt: invitation.lastSentAt,
                 acceptedAt: invitation.acceptedAt,
+                ...(invitation.claimTokenHash !== undefined
+                    ? { claimTokenHash: invitation.claimTokenHash }
+                    : {}),
+                ...(invitation.claimTokenCiphertext !== undefined
+                    ? { claimTokenCiphertext: invitation.claimTokenCiphertext }
+                    : {}),
             };
             return tx.companyInvitation.upsert({
                 where: { id },

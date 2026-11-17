@@ -118,7 +118,16 @@ export interface IWhatsAppTemplateRepository {
         templateId: string,
         variables: TemplateVariable[],
     ): Promise<void>;
+    /** Apaga o mapeamento das variáveis e os links dos botões do template. */
     removeVariables(companyId: string, templateId: string): Promise<void>;
+    buttonLinks(
+        companyId: string,
+    ): Promise<Record<string, { buttonIndex: number; source: LinkField }[]>>;
+    saveButtonLinks(
+        companyId: string,
+        templateId: string,
+        links: { buttonIndex: number; source: LinkField }[],
+    ): Promise<void>;
     localTemplates(companyId: string): Promise<MessageTemplate[]>;
     localTemplate(companyId: string, id: string): Promise<LocalMessageTemplate | null>;
     saveLocal(
