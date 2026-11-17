@@ -52,6 +52,7 @@ afterEach(() => vi.useRealTimers());
 describe('preview', () => {
     it('mostra empresa, papel e o e-mail mascarado; conta inexistente é NEW', async () => {
         expect(await service.preview(token)).toEqual({
+            id: 'i1',
             companyName: 'Presencia Ltda',
             invitedEmail: 'na***@gmail.com',
             role: 'OPERATIONAL',
@@ -79,7 +80,7 @@ describe('preview', () => {
 
 describe('session', () => {
     it('cria a conta quando não existe e devolve o ID token', async () => {
-        expect(await service.session(token, '10.0.0.1')).toEqual({ idToken: 'id-token' });
+        expect(await service.session(token)).toEqual({ idToken: 'id-token' });
         expect(accounts.create).toHaveBeenCalledWith({
             email: 'natanfkainak@gmail.com',
             name: 'Natan',
@@ -89,30 +90,27 @@ describe('session', () => {
     it('conta com senha não abre sessão pelo link', async () => {
         accounts.findByEmail.mockResolvedValue({ uid: 'fb-1', memberships: [] });
         accounts.hasPassword.mockResolvedValue(true);
-        await expect(service.session(token, '10.0.0.1')).rejects.toMatchObject({
+        await expect(service.session(token)).rejects.toMatchObject({
             code: 'INVITATION_CONFLICT',
         });
         expect(accounts.customToken).not.toHaveBeenCalled();
     });
     it('sem a chave web do Firebase, o link fica desligado', async () => {
         toolkit.configured.mockReturnValue(false);
-        await expect(service.session(token, '10.0.0.1')).rejects.toMatchObject({
+        await expect(service.session(token)).rejects.toMatchObject({
             code: 'INVITATION_LINK_DISABLED',
         });
         expect(accounts.create).not.toHaveBeenCalled();
     });
     it('a 11ª tentativa no mesmo link dentro de uma hora é barrada', async () => {
-        for (let i = 0; i < 10; i++) await service.session(token, `10.0.0.${i}`);
-        await expect(service.session(token, '10.0.1.1')).rejects.toMatchObject({
+        for (let i = 0; i < 10; i++) await service.session(token);
+        await expect(service.session(token)).rejects.toMatchObject({
             code: 'INVITATION_COOLDOWN',
         });
     });
-    it('a 31ª tentativa do mesmo IP dentro de uma hora é barrada', async () => {
-        for (let i = 0; i < 30; i++)
-            await service.session(token, '10.9.9.9').catch(() => undefined);
-        tx.invitationByTokenHash.mockResolvedValue(null);
-        await expect(service.session('outro', '10.9.9.9')).rejects.toMatchObject({
-            code: 'INVITATION_COOLDOWN',
-        });
+    it('muitos convidados entrando pelo servidor do web não se barram entre si', async () => {
+        tx.invitationByTokenHash.mockResolvedValue(invite);
+        for (let i = 0; i < 40; i++)
+            await expect(service.session(`tok-${i}`)).resolves.toEqual({ idToken: 'id-token' });
     });
 });

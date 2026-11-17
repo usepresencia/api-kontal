@@ -16,6 +16,7 @@ import { AttemptLimiter } from './attempt-limiter.js';
 const HOUR_MS = 60 * 60_000;
 
 export interface InvitationPreview {
+    id: string;
     companyName: string;
     invitedEmail: string;
     role: MembershipRole;
@@ -41,7 +42,6 @@ const tooManyAttempts = () =>
 @Injectable()
 export class InvitationClaimService {
     private readonly byToken = new AttemptLimiter(10, HOUR_MS);
-    private readonly byIp = new AttemptLimiter(30, HOUR_MS);
 
     constructor(
         @Inject(INVITATION_UNIT_OF_WORK) private readonly work: IInvitationUnitOfWork,
@@ -54,6 +54,7 @@ export class InvitationClaimService {
         const invite = await this.pending(token);
         const account = await this.accounts.findByEmail(invite.email);
         return {
+            id: invite.id,
             companyName: invite.company.name,
             invitedEmail: maskEmail(invite.email),
             role: invite.role,
@@ -66,9 +67,8 @@ export class InvitationClaimService {
      * @throws DomainError INVITATION_UNAVAILABLE, INVITATION_CONFLICT (conta com senha),
      *   INVITATION_COOLDOWN (tentativas), INVITATION_LINK_DISABLED (sem chave web do Firebase)
      */
-    async session(token: string, ip: string): Promise<{ idToken: string }> {
-        if (!this.byIp.hit(ip) || !this.byToken.hit(hashInvitationToken(token)))
-            throw tooManyAttempts();
+    async session(token: string): Promise<{ idToken: string }> {
+        if (!this.byToken.hit(hashInvitationToken(token))) throw tooManyAttempts();
         if (!this.toolkit.configured())
             throw new DomainError(
                 ErrorCode.INVITATION_LINK_DISABLED,
