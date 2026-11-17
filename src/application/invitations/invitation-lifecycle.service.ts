@@ -172,7 +172,7 @@ export class InvitationLifecycleService {
             await this.activeCompany(tx, invite.companyId);
             const existing = await tx.membership(invite.companyId, user.userId);
             if (invite.status === 'ACCEPTED' && existing?.isActive)
-                return { companyId: invite.companyId, role: invite.role };
+                return { companyId: invite.companyId, role: existing.role };
             const now = new Date();
             requirePendingInvitation(invite, now);
             if (!existing?.isActive)
@@ -185,7 +185,11 @@ export class InvitationLifecycleService {
                 description: `${user.name} aceitou o convite para acessar a empresa.`,
                 type: NotificationType.INVITATION_ACCEPTED,
             });
-            return { companyId: invite.companyId, role: invite.role };
+            // Vínculo ativo é mantido como está: vale o papel dele, não o do convite.
+            return {
+                companyId: invite.companyId,
+                role: existing?.isActive ? existing.role : invite.role,
+            };
         });
     }
 }

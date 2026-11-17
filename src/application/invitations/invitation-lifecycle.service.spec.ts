@@ -130,10 +130,11 @@ describe('InvitationLifecycleService', () => {
         expect(tx.grant).not.toHaveBeenCalled();
     });
     it('aceita e notifica sem sobrescrever cargo ativo', async () => {
-        tx.membership.mockResolvedValue({ isActive: true });
+        tx.membership.mockResolvedValue({ isActive: true, role: 'OWNER' });
+        // O papel devolvido é o que continua valendo, não o do convite.
         await expect(service.accept('i1', user)).resolves.toEqual({
             companyId: 'c1',
-            role: invite.role,
+            role: 'OWNER',
         });
         expect(tx.grant).not.toHaveBeenCalled();
         expect(tx.notify).toHaveBeenCalledWith(

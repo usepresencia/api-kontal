@@ -44,7 +44,7 @@ function transactionAdapter(tx: Prisma.TransactionClient): InvitationTransaction
         membership: (companyId, userId) =>
             tx.membership.findUnique({
                 where: { companyId_userId: { companyId, userId } },
-                select: { isActive: true },
+                select: { isActive: true, role: true },
             }),
         grant: async (companyId, userId, role, joinedAt) => {
             await tx.membership.upsert({

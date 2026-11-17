@@ -8,7 +8,10 @@ export interface InvitationTransaction {
     invitation(id: string, companyId?: string): Promise<InvitationRecord | null>;
     invitationByEmail(companyId: string, email: string): Promise<InvitationRecord | null>;
     invitationByTokenHash(hash: string): Promise<InvitationRecord | null>;
-    membership(companyId: string, userId: string): Promise<{ isActive: boolean } | null>;
+    membership(
+        companyId: string,
+        userId: string,
+    ): Promise<{ isActive: boolean; role: MembershipRole } | null>;
     grant(companyId: string, userId: string, role: MembershipRole, joinedAt: Date): Promise<void>;
     save(invitation: InvitationRecord): Promise<InvitationRecord>;
     notify(input: NotificationInput): Promise<void>;

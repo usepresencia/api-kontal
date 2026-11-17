@@ -112,6 +112,14 @@ describe('session', () => {
         expect(accounts.verifyEmail).toHaveBeenCalledWith('fb-1');
         expect(order).toEqual(['verify', 'token']);
     });
+    it('dois cliques ao mesmo tempo: a segunda criação vira conflito, não erro 500', async () => {
+        accounts.create.mockRejectedValue(
+            Object.assign(new Error('exists'), { code: 'auth/email-already-exists' }),
+        );
+        await expect(service.session(token)).rejects.toMatchObject({
+            code: 'INVITATION_CONFLICT',
+        });
+    });
     it('conta com senha não abre sessão pelo link', async () => {
         accounts.findByEmail.mockResolvedValue({ uid: 'fb-1', memberships: [] });
         accounts.hasPassword.mockResolvedValue(true);

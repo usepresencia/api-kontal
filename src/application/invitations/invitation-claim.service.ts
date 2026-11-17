@@ -81,10 +81,17 @@ export class InvitationClaimService {
                 ErrorCode.INVITATION_CONFLICT,
                 'Este e-mail já tem conta. Entre pelo login para aceitar o convite.',
             );
-        const account = await this.accounts.create({
-            email: invite.email,
-            ...(invite.name ? { name: invite.name } : {}),
-        });
+        const account = await this.accounts
+            .create({ email: invite.email, ...(invite.name ? { name: invite.name } : {}) })
+            .catch((error: unknown) => {
+                // Outro clique criou a conta ao mesmo tempo: segue a mesma regra de conta existente.
+                if ((error as { code?: string }).code === 'auth/email-already-exists')
+                    throw new DomainError(
+                        ErrorCode.INVITATION_CONFLICT,
+                        'Este e-mail já tem conta. Entre pelo login para aceitar o convite.',
+                    );
+                throw error;
+            });
         // O dono indicou este e-mail no convite e o link só chega por ele: vale como verificação.
         await this.accounts.verifyEmail(account.uid);
         return this.toolkit.signInWithCustomToken(await this.accounts.customToken(account.uid));
