@@ -76,9 +76,8 @@ describe('link de pagamento no lembrete', () => {
         const sent = mail.send.mock.calls.find(call => call[0].to === 'cliente@example.test')![0];
         expect(sent.text).toContain(`https://app.kontal.test/pagar/${charge.publicToken}`);
         expect(sent.text).toContain('https://app.kontal.test/descadastro?token=');
-        expect(sent.variables.action_url).toBe(
-            `https://app.kontal.test/pagar/${charge.publicToken}`,
-        );
+        expect(sent.variables.url_acao).toBe(`https://app.kontal.test/pagar/${charge.publicToken}`);
+        expect(sent.variables.texto_botao).toBe('Ver pagamento');
         expect(sent.headers['List-Unsubscribe-Post']).toBeDefined();
     });
 
@@ -87,6 +86,7 @@ describe('link de pagamento no lembrete', () => {
         await sendReminder(title.id);
         const sent = mail.send.mock.calls.find(call => call[0].to === 'cliente@example.test')![0];
         expect(sent.text).not.toContain('/pagar/');
-        expect(sent.variables.action_url).toContain('/descadastro');
+        expect(sent.variables.url_acao).toContain('/descadastro');
+        expect(sent.variables.texto_botao).toBe('Gerenciar avisos');
     });
 });

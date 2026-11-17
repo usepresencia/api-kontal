@@ -40,7 +40,7 @@ export class MailtrapEmailTransport implements IEmailTransport {
         });
         const template =
             message.category === 'notification'
-                ? undefined
+                ? c.get('MAILTRAP_NOTIFICATION_TEMPLATE_UUID', { infer: true })
                 : c.get('MAILTRAP_INVITATION_TEMPLATE_UUID', { infer: true });
         const replyTo = c.get('EMAIL_REPLY_TO', { infer: true });
         const response = await client.send({
