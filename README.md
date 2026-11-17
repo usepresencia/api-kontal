@@ -164,9 +164,9 @@ docker compose up -d db && npm run prisma:deploy && npm run test:e2e
 Para usar o template de e-mail das notificações, configure
 `MAILTRAP_NOTIFICATION_TEMPLATE_UUID` com o UUID do template no Mailtrap. O template
 recebe `titulo_email`, `preheader`, `categoria_notificacao`, `id_notificacao`,
-`titulo_notificacao`, `resumo_notificacao`, `status_notificacao`, `nome`, `mensagem`,
+`titulo_notificacao`, `resumo_notificacao`, `status_notificacao`, `greeting`, `nome`, `mensagem`,
 `titulo_detalhes`, `detalhes`, `url_acao`, `texto_botao`, `url_preferencias` e `ano`.
-Os dados vêm da entrega: título e descrição do aviso, categoria e status do evento,
+`greeting` é "Bom dia" (06:00–12:00), "Boa tarde" (12:01–19:00) ou "Boa noite", pelo horário de Brasília no momento do envio. Os dados vêm da entrega: título e descrição do aviso, categoria e status do evento,
 ID da entrega, nome do destinatário e ano atual no fuso de São Paulo.
 Para usuários, os dois botões usam links pessoais de acesso em `/acesso-email`,
 com tokens independentes, de uso único e válidos por 24 horas. Só o hash fica no

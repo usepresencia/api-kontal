@@ -168,7 +168,7 @@ it('não envia e-mail nem emite links quando o usuário desabilitou esse aviso',
     expect(emailAccess.link).not.toHaveBeenCalled();
     expect(repository.finish).toHaveBeenCalledWith(row, 'CANCELLED');
 });
-it('envia as 15 variáveis do template com os dados da notificação e do destinatário', async () => {
+it('envia as 16 variáveis do template com os dados da notificação e do destinatário', async () => {
     row.channel = 'EMAIL';
     await service.deliver(row.id);
     expect(mail.send.mock.calls[0][0].variables).toEqual({
@@ -179,6 +179,7 @@ it('envia as 15 variáveis do template com os dados da notificação e do destin
         titulo_notificacao: 'Lançamento',
         resumo_notificacao: 'Descrição',
         status_notificacao: 'DISPONÍVEL',
+        greeting: expect.stringMatching(/^(Bom dia|Boa tarde|Boa noite)$/),
         nome: 'Maria',
         mensagem: 'Descrição',
         titulo_detalhes: 'DETALHES',

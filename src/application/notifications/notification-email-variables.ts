@@ -17,6 +17,25 @@ const labels: Record<NotificationType, [category: string, status: string]> = {
     CONSENT_REQUEST: ['CONSENTIMENTO', 'PENDENTE'],
 };
 
+const SAO_PAULO = 'America/Sao_Paulo';
+const MORNING_START = 6 * 60;
+const MORNING_END = 12 * 60;
+const AFTERNOON_END = 19 * 60;
+
+/** Bom dia das 06:00 às 12:00, boa tarde das 12:01 às 19:00 e boa noite no resto, em Brasília. */
+export function greetingFor(now: Date): string {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+        timeZone: SAO_PAULO,
+    }).formatToParts(now);
+    const part = (type: string) => Number(parts.find(p => p.type === type)?.value);
+    const minutes = part('hour') * 60 + part('minute');
+    if (minutes >= MORNING_START && minutes <= MORNING_END) return 'Bom dia';
+    return minutes > MORNING_END && minutes <= AFTERNOON_END ? 'Boa tarde' : 'Boa noite';
+}
+
 /** Quem recebe o e-mail: um membro da empresa ou o cliente dela. */
 export type EmailAudience = 'member' | 'client';
 
@@ -241,6 +260,7 @@ export function notificationEmailVariables(
         titulo_notificacao: row.title,
         resumo_notificacao: copy.resumo,
         status_notificacao: status,
+        greeting: greetingFor(now),
         nome: recipient.name,
         mensagem: copy.mensagem,
         titulo_detalhes: copy.tituloDetalhes,

@@ -1,5 +1,5 @@
 import type { MessageDelivery } from '@/domain/notifications/message-delivery.repository.interface.js';
-import { notificationEmailVariables } from './notification-email-variables.js';
+import { greetingFor, notificationEmailVariables } from './notification-email-variables.js';
 
 const now = new Date('2026-11-17T15:00:00.000Z');
 const links = {
@@ -149,5 +149,34 @@ describe('avisos ao cliente', () => {
         expect(vars.mensagem).toBe(
             'O pagamento de R$ 86,05 para Presencia Ltda, referente a Mensalidade, venceu em 14/11/2026 e ainda não consta como recebido. Se você já pagou, desconsidere este aviso; se precisar de algo, é só entrar em contato com Presencia Ltda.',
         );
+    });
+});
+
+describe('saudação por horário de São Paulo', () => {
+    // São Paulo é UTC-3 o ano todo: 09:00 UTC = 06:00 em São Paulo.
+    const at = (utc: string) => greetingFor(new Date(`2026-11-17T${utc}:00.000Z`));
+
+    it.each([
+        ['08:59', 'Boa noite'],
+        ['09:00', 'Bom dia'],
+        ['12:00', 'Bom dia'],
+        ['14:59', 'Bom dia'],
+        ['15:00', 'Bom dia'],
+        ['15:01', 'Boa tarde'],
+        ['22:00', 'Boa tarde'],
+        ['22:01', 'Boa noite'],
+        ['02:30', 'Boa noite'],
+    ])('às %s UTC (horário de Brasília): %s', (utc, expected) => {
+        expect(at(utc)).toBe(expected);
+    });
+
+    it('vai na variável greeting, no horário do envio', () => {
+        expect(member({}).greeting).toBe('Bom dia');
+        const evening = notificationEmailVariables(
+            row({}),
+            { name: 'Cesar', audience: 'member', ...links },
+            new Date('2026-11-18T01:00:00.000Z'),
+        );
+        expect(evening.greeting).toBe('Boa noite');
     });
 });
