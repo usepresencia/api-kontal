@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '@/config/env.schema.js';
+import { appUrl } from '@/domain/web/app-url.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { validationError } from '@/domain/whatsapp/whatsapp-errors.js';
@@ -148,7 +149,12 @@ export class WhatsAppTemplateDeliveryService {
         try {
             return {
                 kind: 'EVOLUTION',
-                message: renderEvolutionTemplate(template, parameters, urlButtons),
+                message: renderEvolutionTemplate(
+                    template,
+                    parameters,
+                    urlButtons,
+                    this.previewImageUrl(),
+                ),
             };
         } catch {
             throw new TemplateFillError(
@@ -162,6 +168,11 @@ export class WhatsAppTemplateDeliveryService {
         const webUrl = this.config.get('KONTAL_WEB_URL', { infer: true });
         if (!webUrl) throw unfilled();
         return buttonLinkParameters(template, values, webUrl);
+    }
+    /** Endereço da imagem de prévia dos links do Kontal: a `og.png` que o app já serve. */
+    private previewImageUrl(): string | undefined {
+        const webUrl = this.config.get('KONTAL_WEB_URL', { infer: true });
+        return webUrl ? appUrl(webUrl, '/og.png') : undefined;
     }
     /** Valida o template e os parâmetros para um envio manual e devolve o conteúdo pronto para o provedor. */
     async resolveForSend(companyId: string, templateId: string, parameters: string[]) {

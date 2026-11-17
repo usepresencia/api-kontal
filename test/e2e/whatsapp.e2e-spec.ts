@@ -926,6 +926,8 @@ it('Evolution preenche variáveis e envia botões do modelo salvo mesmo sem jane
                     link: 'ACTION_LINK',
                 },
             ],
+            // Ligada por padrão: a og.png do app vai junto do botão de site.
+            previewImageUrl: 'https://app.kontal.test/og.png',
         }),
     );
     expect(evolution.send).not.toHaveBeenCalled();
@@ -955,6 +957,38 @@ it('qualquer uso pode ser vinculado pela API, e a exigência do uso vem na respo
     await bind('nao_existe').expect(400);
     const bindings = await db().whatsAppTemplateBinding.findMany({ select: { purpose: true } });
     expect(bindings.map(b => b.purpose).sort()).toEqual(['invitation', 'title_created']);
+});
+it('a imagem de prévia do link pode ser desligada por template e a escolha volta na listagem', async () => {
+    const row = await evolutionConnection();
+    const auth = await bearer('admin');
+    const created = await api()
+        .post('/api/v1/company/whatsapp/templates')
+        .set(auth)
+        .set('X-Tenant-Id', C)
+        .send({ ...draftFixture(), bodyExamples: [], linkPreview: false })
+        .expect(201);
+    await api()
+        .put('/api/v1/company/whatsapp/templates/bindings/invitation')
+        .set(auth)
+        .set('X-Tenant-Id', C)
+        .send({ templateId: created.body.id })
+        .expect(204);
+    const list = await api()
+        .get('/api/v1/company/whatsapp/templates')
+        .set(auth)
+        .set('X-Tenant-Id', C)
+        .expect(200);
+    expect(list.body.items[0].linkPreview).toBe(false);
+    await resolve(WhatsAppSenderService).send(C, '11988887777', 'invitation', 'Texto padrão', {
+        RECIPIENT_NAME: 'Ana',
+        COMPANY_NAME: 'Empresa',
+        RECIPIENT_EMAIL: 'ana@example.test',
+        ACTION_LINK: 'https://app.kontal.test/convites/abc',
+    });
+    expect(evolution.sendTemplate).toHaveBeenCalledOnce();
+    const sent = evolution.sendTemplate.mock.calls[0];
+    expect(sent[0]).toBe(row.instanceName);
+    expect(sent[2].previewImageUrl).toBeUndefined();
 });
 it('modelos Evolution sobrevivem à reconexão; editar mantém a seleção válida e excluir a limpa', async () => {
     let row = await evolutionConnection();

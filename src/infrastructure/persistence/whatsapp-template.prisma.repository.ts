@@ -33,6 +33,7 @@ export class WhatsAppTemplatePrismaRepository implements IWhatsAppTemplateReposi
             headerFormat: content.header?.format ?? null,
             headerText: content.header?.text ?? null,
             footerText: content.footerText ?? null,
+            ...(content.linkPreview === undefined ? {} : { linkPreview: content.linkPreview }),
             buttons: content.buttons,
         };
     }

@@ -56,3 +56,25 @@ describe('botão de site', () => {
         ).toBe(false);
     });
 });
+
+describe('imagem de prévia do link', () => {
+    const withButton = (extra: Record<string, unknown>) => ({
+        ...draft([{ source: 'RECIPIENT_NAME' }]),
+        buttons: [{ type: 'URL', text: 'Pagar', link: 'PAYMENT_LINK' }],
+        ...extra,
+    });
+
+    it('aceita ligar e desligar, e ausente fica ausente (vale como ligada)', () => {
+        expect(templateDraftSchema.parse(withButton({ linkPreview: false })).linkPreview).toBe(
+            false,
+        );
+        expect(templateDraftSchema.parse(withButton({ linkPreview: true })).linkPreview).toBe(true);
+        expect(templateDraftSchema.parse(withButton({})).linkPreview).toBeUndefined();
+    });
+
+    it('recusa valor que não é verdadeiro ou falso', () => {
+        expect(templateDraftSchema.safeParse(withButton({ linkPreview: 'sim' })).success).toBe(
+            false,
+        );
+    });
+});

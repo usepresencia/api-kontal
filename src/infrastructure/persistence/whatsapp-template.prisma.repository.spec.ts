@@ -30,3 +30,16 @@ it('editar um template local não apaga os vínculos: quem decide é a revalida�
     await repository.saveLocal('c1', draft, 't1');
     expect(tx.whatsAppTemplateBinding.deleteMany).not.toHaveBeenCalled();
 });
+
+it('o template salvo devolve a opção da imagem de prévia; sem ela, fica ausente', async () => {
+    const rows = [
+        { id: 't1', name: 'a', language: 'pt_BR', content: { ...draft, linkPreview: false } },
+        { id: 't2', name: 'b', language: 'pt_BR', content: draft },
+    ];
+    const repository = new WhatsAppTemplatePrismaRepository({
+        whatsAppLocalTemplate: { findMany: vi.fn().mockResolvedValue(rows) },
+    } as unknown as PrismaService);
+    const [first, second] = await repository.localTemplates('c1');
+    expect(first.linkPreview).toBe(false);
+    expect(second.linkPreview).toBeUndefined();
+});

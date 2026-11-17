@@ -146,8 +146,24 @@ it('Evolution monta a mensagem pelo mapeamento e completa a URL do botão', asyn
                     link: 'PAYMENT_LINK',
                 },
             ]),
+            previewImageUrl: 'https://kontal.test/og.png',
         }),
     );
+});
+
+it('Evolution não leva a imagem de prévia quando o template a desligou', async () => {
+    connect('EVOLUTION');
+    repo.localTemplate.mockResolvedValue({
+        ...charge,
+        status: 'READY',
+        headerMedia: null,
+        linkPreview: false,
+    });
+    repo.localTemplates.mockResolvedValue([{ ...charge, status: 'READY', linkPreview: false }]);
+
+    await sender.sendTemplate(company, '11988887777', 'charge', null, fields);
+
+    expect(evolution.sendTemplate.mock.calls[0][2].previewImageUrl).toBeUndefined();
 });
 
 it('sem o link de pagamento, o envio é bloqueado antes do provedor', async () => {

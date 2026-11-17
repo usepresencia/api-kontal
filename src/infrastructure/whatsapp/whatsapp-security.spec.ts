@@ -272,6 +272,24 @@ it('envia os botões do template Evolution pelo endpoint interativo com identifi
         buttons: [{ type: 'reply', displayText: 'Recebido', id: 'kontal:local-template:0' }],
     });
 });
+it('template Evolution com botão de site leva a imagem de prévia pela URL, sem baixar nem converter', async () => {
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ key: { id: 'message-id' } }));
+    vi.stubGlobal('fetch', fetcher);
+    await new EvolutionClient(config).sendTemplate(
+        'kontal-11111111-1111-4111-8111-111111111111',
+        '5511999999999',
+        {
+            templateId: 'local-template',
+            body: 'Olá Ana',
+            header: null,
+            footer: null,
+            buttons: [{ type: 'URL', text: 'Pagar', url: 'https://app.test/pagar/x' }],
+            previewImageUrl: 'https://app.test/og.png',
+        },
+    );
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(JSON.parse(fetcher.mock.calls[0][1].body).thumbnailUrl).toBe('https://app.test/og.png');
+});
 it('template Evolution sem botão preserva cabeçalho, corpo e rodapé em um único texto', async () => {
     const fetcher = vi.fn().mockResolvedValue(Response.json({ key: { id: 'message-id' } }));
     vi.stubGlobal('fetch', fetcher);

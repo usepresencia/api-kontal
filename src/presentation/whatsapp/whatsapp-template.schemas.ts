@@ -25,6 +25,7 @@ export const templateDraftSchema = z
             })
             .optional(),
         footerText: z.string().trim().max(60).optional(),
+        linkPreview: z.boolean().optional(),
         buttons: z
             .array(
                 z.discriminatedUnion('type', [
