@@ -23,9 +23,11 @@ import { Roles } from '@/infrastructure/auth/roles.decorator.js';
 import { TenantId } from '@/infrastructure/auth/tenant-id.decorator.js';
 import { ZodValidationPipe } from '@/presentation/pipes/zod-validation.pipe.js';
 import { pageQuerySchema } from '@/presentation/common/page-query.schema.js';
+import { TEMPLATE_PURPOSES } from '@/domain/whatsapp/whatsapp-template.js';
 import { templateDraftSchema } from './whatsapp-template.schemas.js';
 const idSchema = z.union([z.string().regex(/^\d{5,30}$/), z.uuid()]);
-const purposeSchema = z.enum(['invitation', 'notification']);
+/** Qualquer uso do template; a exigência de cada um é conferida pelo serviço. */
+const purposeSchema = z.enum(TEMPLATE_PURPOSES);
 const querySchema = pageQuerySchema.extend({
     search: z.string().max(100).default(''),
     status: z
