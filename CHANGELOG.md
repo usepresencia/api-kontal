@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.15](https://github.com/usepresencia/api-kontal/compare/v0.0.14...v0.0.15) (2026-11-17)
+
+### Features
+
+- **convites:** abre a sessão pelo link do convite e define a senha ([4582f80](https://github.com/usepresencia/api-kontal/commit/4582f80f825a61133b63376e4e5f13033cda4403))
+- **convites:** gera o link do convite com token próprio ([5e5d6bc](https://github.com/usepresencia/api-kontal/commit/5e5d6bc980986d6fe3842196693d2c3b79d4198a))
+- **convites:** grava o acesso ao Kontal na conta ao aceitar o convite ([4f5a6ad](https://github.com/usepresencia/api-kontal/commit/4f5a6ad508a31875126b2ca8eaeb10f3d5d40a56))
+- **whatsapp:** guarda os links dos botões e o token do convite ([e532e87](https://github.com/usepresencia/api-kontal/commit/e532e87e68e3f6bb7fcee73f9b485000d95bbc47))
+- **whatsapp:** mapeia o link do botão e exige o mapeamento das variáveis ([e309bc0](https://github.com/usepresencia/api-kontal/commit/e309bc0bc71b1cf9d65a93c72bc30d486bf62a06))
+- **whatsapp:** migra templates e convites para o link do Kontal ([647e9f3](https://github.com/usepresencia/api-kontal/commit/647e9f362c4361d25f6065ff12d39c83d2e2a1fb))
+- **whatsapp:** preenche o botão de link no envio dos templates ([a4247a4](https://github.com/usepresencia/api-kontal/commit/a4247a4d1f9231e793722653382ae1e7377ccf38))
+- **whatsapp:** salva botões com o link do Kontal nos templates ([ab9a07a](https://github.com/usepresencia/api-kontal/commit/ab9a07ae18bd8ca0a288635eae78af2e1429b86e))
+
+### Bug Fixes
+
+- **convites:** devolve o papel que vale no aceite e trata o clique duplo no link ([a7a9569](https://github.com/usepresencia/api-kontal/commit/a7a956922b545554a15f37265140312f4d4f44f7))
+- **convites:** marca o e-mail do convite como verificado ao entrar pelo link ([7e93042](https://github.com/usepresencia/api-kontal/commit/7e930422b56e2326ab8e4461da67c57b3f8d2c29))
+- **convites:** o link só abre sessão de conta nova e o limite conta por convite ([c0a3777](https://github.com/usepresencia/api-kontal/commit/c0a37772f9824028dfe3a6489fb0f3b7d5c67968))
+- **convites:** tira o limite por IP e devolve o id do convite no link ([3867c9c](https://github.com/usepresencia/api-kontal/commit/3867c9c5231701d3db14b819804a700fef3f9521))
+- **links:** mantém o caminho do endereço do app nos links enviados ([73d11ca](https://github.com/usepresencia/api-kontal/commit/73d11ca284fdc7451a334a8728905cf6fcec9930))
+- **logs:** esconde os tokens dos links públicos nos logs de erro ([3527d2c](https://github.com/usepresencia/api-kontal/commit/3527d2cd58497fbbffa5e40766b7364641f4ac30))
+- **whatsapp:** corrige a posição do link e o mapeamento vazio na migração dos templates ([203cc21](https://github.com/usepresencia/api-kontal/commit/203cc210979cf6e4754e9edefa60578406d997ae))
+- **whatsapp:** recusa na conversa template com botão de site ([9fe7c56](https://github.com/usepresencia/api-kontal/commit/9fe7c566cd62eb7f4e451230165d48b17680282f))
+- **whatsapp:** versiona o script de migração dos links dos templates ([cefb819](https://github.com/usepresencia/api-kontal/commit/cefb8194b5af8cf762ed9686118e6a00b71bd83a))
+
 ### [0.0.14](https://github.com/usepresencia/api-kontal/compare/v0.0.13...v0.0.14) (2026-11-17)
 
 ### Features
