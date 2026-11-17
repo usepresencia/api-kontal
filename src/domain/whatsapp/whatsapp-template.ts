@@ -1,3 +1,4 @@
+import { appUrl } from '@/domain/web/app-url.js';
 export type TemplatePurpose =
     | 'invitation'
     | 'notification'
@@ -176,7 +177,7 @@ export const isDynamicUrl = (button: TemplateButton) =>
 
 /** URL do botão de site: o endereço do app com a variável preenchida pelo link mapeado. */
 export function appLinkUrl(webUrl: string): string {
-    return `${webUrl.replace(/\/+$/, '')}/{{1}}`;
+    return appUrl(webUrl, '{{1}}');
 }
 
 /** Origem de cada variável do corpo para a finalidade: o campo, o texto fixo ou null se não há de onde vir. */

@@ -20,6 +20,7 @@ import { PartyConsentService } from '@/application/consent/party-consent.service
 import { InvitationDeliveryService } from '@/application/invitations/invitation-delivery.service.js';
 import { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
 import type { TemplateFields } from '@/domain/whatsapp/whatsapp-template.js';
+import { appUrl } from '@/domain/web/app-url.js';
 
 const PARTY_PURPOSE: Record<
     string,
@@ -84,7 +85,7 @@ export class MessageDeliveryService {
     private paymentLink(row: MessageDelivery): string | null {
         const base = this.config.get('KONTAL_WEB_URL', { infer: true });
         if (!row.chargeToken || !base || !PAYABLE_BY_LINK.has(row.type)) return null;
-        return new URL(`/pagar/${row.chargeToken}`, base).toString();
+        return appUrl(base, `/pagar/${row.chargeToken}`);
     }
     private async sendToParty(row: MessageDelivery) {
         const party = row.party!;
@@ -203,7 +204,7 @@ export class MessageDeliveryService {
                         row.type === 'SETTLEMENT_PENDING' && row.titleId
                             ? `/operacoes/titulos/${row.titleId}`
                             : '/meu-perfil?secao=notificacoes';
-                    const link = new URL(path, base).toString();
+                    const link = appUrl(base, path);
                     const text = `${row.title}\n\n${row.description}\n\n${link}`;
                     if (row.channel === 'EMAIL') {
                         this.mail.assertReady();

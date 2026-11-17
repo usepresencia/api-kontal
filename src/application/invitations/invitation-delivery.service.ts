@@ -18,6 +18,7 @@ import type {
     InvitationRecord,
 } from '@/domain/invitations/invitation.repository.interface.js';
 import { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
+import { appUrl } from '@/domain/web/app-url.js';
 @Injectable()
 export class InvitationDeliveryService {
     constructor(
@@ -31,10 +32,7 @@ export class InvitationDeliveryService {
     private invitationLink(invite: InvitationRecord): string {
         if (!invite.claimTokenCiphertext) throw new Error('Convite sem token de link.');
         const token = this.cipher.decrypt(invite.claimTokenCiphertext, `invitation:${invite.id}`);
-        return new URL(
-            `/convites/${token}`,
-            this.config.get('KONTAL_WEB_URL', { infer: true })!,
-        ).toString();
+        return appUrl(this.config.get('KONTAL_WEB_URL', { infer: true })!, `/convites/${token}`);
     }
     /** Valida cada canal escolhido antes de criar ou reenviar o convite. */
     async prepare(

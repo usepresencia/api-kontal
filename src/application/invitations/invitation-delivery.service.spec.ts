@@ -103,3 +103,21 @@ describe('send', () => {
         expect(whatsapp.send).not.toHaveBeenCalled();
     });
 });
+
+it('com o app num caminho, o link do convite mantém o caminho', async () => {
+    const withPath = new InvitationDeliveryService(
+        mail as unknown as IEmailTransport,
+        preferences as unknown as INotificationPreferences,
+        whatsapp as unknown as WhatsAppSenderService,
+        { get: () => 'https://x.test/kontal/' } as unknown as ConfigService<Env, true>,
+        { decrypt: (value: string) => value.replace('cifrado:', '') } as never,
+    );
+    await withPath.send({ ...invite, phone: '5511900000000' }, 'WHATSAPP');
+    expect(whatsapp.send).toHaveBeenCalledWith(
+        'c1',
+        '5511900000000',
+        'invitation',
+        expect.any(String),
+        expect.objectContaining({ ACTION_LINK: 'https://x.test/kontal/convites/tok-123' }),
+    );
+});
