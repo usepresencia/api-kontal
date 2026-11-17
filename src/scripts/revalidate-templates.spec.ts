@@ -22,7 +22,10 @@ function memoryStore(
     initial: { connectionId: string; purpose: TemplatePurpose; templateId: string }[],
 ) {
     let bindings = [...initial];
+    const markers = new Set<string>();
     const store: TemplateRevalidationStore = {
+        hasRun: async name => markers.has(name),
+        markRun: async name => void markers.add(name),
         connections: async () => connections,
         templates: async () => templates,
         bindings: async connectionId =>
@@ -40,8 +43,9 @@ function memoryStore(
     return { store, bindings: () => bindings };
 }
 const evolution = [{ id: 'conn', companyId: 'c1', provider: 'EVOLUTION' as const }];
+const logs: string[] = [];
 const run = (store: TemplateRevalidationStore) =>
-    revalidateTemplates({ store, webUrl: 'https://kontal.test', log: () => undefined });
+    revalidateTemplates({ store, webUrl: 'https://kontal.test', log: line => logs.push(line) });
 
 it('vincula o título criado com botão de pagamento ao uso "título criado"', async () => {
     const created = template({
@@ -77,4 +81,25 @@ it('conexão Meta é pulada e contada', async () => {
     );
     expect(await run(store)).toEqual({ checked: 0, bound: 0, unbound: 0, metaSkipped: 1 });
     expect(bindings()).toEqual([]);
+});
+
+it('vincula os padrões uma vez só: um uso desmarcado depois não volta no deploy seguinte', async () => {
+    const { store, bindings } = memoryStore(evolution, [template({})], []);
+    await run(store);
+    await store.unbind('conn', 'title_created');
+    expect(await run(store)).toMatchObject({ bound: 0 });
+    expect(bindings()).toEqual([]);
+});
+
+it('loga cada vínculo criado ou removido, com conexão, uso e template', async () => {
+    logs.length = 0;
+    const consent = template({ id: 't-cons', name: 'kontal_consentimento' });
+    const { store } = memoryStore(evolution, [template({}), consent], [
+        { connectionId: 'conn', purpose: 'consent', templateId: 't-cons' },
+    ]);
+    await run(store);
+    expect(logs).toEqual([
+        'conexão conn: removido o uso consent do template kontal_consentimento',
+        'conexão conn: vinculado o uso title_created ao template kontal_titulo_criado',
+    ]);
 });

@@ -1027,3 +1027,9 @@ model WhatsAppTemplateVariable {
 
   @@id([companyId, templateId, position])
 }
+
+/// Etapas únicas de scripts de deploy já executadas neste banco.
+model ScriptRun {
+  name  String   @id
+  ranAt DateTime @default(now())
+}

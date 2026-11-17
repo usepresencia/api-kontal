@@ -14,6 +14,9 @@ import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 
 /** Dados que a revalidação lê e grava. */
 export interface TemplateRevalidationStore {
+    /** Indica se a etapa única de nome informado já rodou neste banco. */
+    hasRun(name: string): Promise<boolean>;
+    markRun(name: string): Promise<void>;
     connections(): Promise<{ id: string; companyId: string; provider: 'META' | 'EVOLUTION' }[]>;
     /** Templates locais da empresa, com o mapeamento das variáveis e os links dos botões. */
     templates(companyId: string): Promise<MessageTemplate[]>;
@@ -32,19 +35,22 @@ export interface RevalidationResult {
     metaSkipped: number;
 }
 
+/** Etapa que vincula os padrões: roda uma vez, para não desfazer o que a empresa desmarcar depois. */
+const BIND_DEFAULTS = 'revalidate-templates:bind-defaults:v1';
+
 /**
- * Revalida os vínculos dos templates das conexões Evolution pelas regras atuais: remove os que
- * não atendem mais ao uso e vincula o template padrão de cada uso sem vínculo. Idempotente.
- * As conexões Meta são só contadas: o catálogo delas está na Meta e é revalidado no envio.
+ * Revalida os vínculos dos templates das conexões Evolution pelas regras atuais: a cada execução
+ * remove os que não atendem mais ao uso; uma única vez, vincula o template padrão de cada uso sem
+ * vínculo. As conexões Meta são só contadas: o catálogo delas está na Meta e é revalidado no envio.
  */
 export async function revalidateTemplates(deps: {
     store: TemplateRevalidationStore;
     webUrl: string | undefined;
     log: (message: string) => void;
 }): Promise<RevalidationResult> {
-    const { store, webUrl } = deps;
+    const { store, webUrl, log } = deps;
     const result: RevalidationResult = { checked: 0, bound: 0, unbound: 0, metaSkipped: 0 };
-    const defaults = defaultTemplates(webUrl);
+    const defaults = (await store.hasRun(BIND_DEFAULTS)) ? [] : defaultTemplates(webUrl);
     for (const connection of await store.connections()) {
         if (connection.provider === 'META') {
             result.metaSkipped++;
@@ -60,6 +66,9 @@ export async function revalidateTemplates(deps: {
                 continue;
             }
             await store.unbind(connection.id, binding.purpose);
+            log(
+                `conexão ${connection.id}: removido o uso ${binding.purpose} do template ${template?.name ?? binding.templateId}`,
+            );
             result.unbound++;
         }
         for (const { purpose, draft } of defaults) {
@@ -72,16 +81,22 @@ export async function revalidateTemplates(deps: {
                 name: template.name,
                 language: template.language,
             });
+            log(`conexão ${connection.id}: vinculado o uso ${purpose} ao template ${template.name}`);
             kept.add(purpose);
             result.bound++;
         }
     }
+    await store.markRun(BIND_DEFAULTS);
     return result;
 }
 
 /** Store da revalidação sobre o Prisma. */
 export function prismaRevalidationStore(db: PrismaService): TemplateRevalidationStore {
     return {
+        hasRun: async name => (await db.scriptRun.count({ where: { name } })) > 0,
+        markRun: async name => {
+            await db.scriptRun.upsert({ where: { name }, create: { name }, update: {} });
+        },
         connections: () =>
             db.whatsAppConnection.findMany({
                 select: { id: true, companyId: true, provider: true },
