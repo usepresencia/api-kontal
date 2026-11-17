@@ -7,6 +7,7 @@ import {
     compatibleTemplate,
     renderEvolutionTemplate,
     resolveTemplateParameters,
+    urlButtonParameters,
     templateNamespace,
     templateVariables,
     type IWhatsAppTemplateRepository,
@@ -111,7 +112,11 @@ export class WhatsAppTemplateDeliveryService {
             );
         const parameters = this.parametersFor(template, purpose, fields);
         try {
-            return renderEvolutionTemplate(template, parameters, buttonUrlSuffix);
+            return renderEvolutionTemplate(
+                template,
+                parameters,
+                urlButtonParameters(template.buttons, buttonUrlSuffix) ?? [],
+            );
         } catch {
             throw unfilled();
         }

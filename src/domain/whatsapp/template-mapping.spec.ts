@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+    appLinkUrl,
+    buttonLinkParameters,
     compatibleTemplate,
     resolveTemplateParameters,
     templatePurposes,
@@ -63,15 +65,18 @@ describe('resolveTemplateParameters', () => {
         ).toBeNull();
     });
 
-    it('variável sem mapeamento segue a ordem da finalidade, como nos templates antigos', () => {
-        const legacy = template({ variables: [{ source: 'MANUAL' }] });
+    it('variável MANUAL não é preenchida em envio automático', () => {
+        const manual = template({
+            variables: [{ source: 'MANUAL' }, { source: 'MANUAL' }, { source: 'MANUAL' }],
+        });
         expect(
-            resolveTemplateParameters(legacy, 'consent', {
-                RECIPIENT_NAME: 'Maria',
-                OWNER_FIRST_NAME: 'João',
-                COMPANY_NAME: 'Padaria',
+            resolveTemplateParameters(manual, 'consent', {
+                RECIPIENT_NAME: 'A',
+                OWNER_FIRST_NAME: 'B',
+                COMPANY_NAME: 'C',
             }),
-        ).toEqual(['Maria', 'João', 'Padaria']);
+        ).toBeNull();
+        expect(compatibleTemplate(manual, 'consent')).toBe(false);
     });
 
     it('campo que a finalidade não oferece não é preenchido', () => {
@@ -100,15 +105,12 @@ describe('compatibleTemplate pelo mapeamento', () => {
         expect(compatibleTemplate(mapped, 'notification')).toBe(true);
     });
 
-    it('recusa variável ligada a campo que a finalidade não tem, ou sem mapeamento além da ordem', () => {
+    it('recusa variável ligada a campo que a finalidade não tem, ou texto fixo vazio', () => {
         expect(
             compatibleTemplate(
                 template({ bodyText: '{{1}}', variables: [{ source: 'TITLE_AMOUNT' }] }),
                 'notification',
             ),
-        ).toBe(false);
-        expect(
-            compatibleTemplate(template({ bodyText: '{{1}} {{2}} {{3}} {{4}} {{5}}' }), 'consent'),
         ).toBe(false);
         expect(
             compatibleTemplate(
@@ -118,51 +120,108 @@ describe('compatibleTemplate pelo mapeamento', () => {
         ).toBe(false);
     });
 
-    it('a cobrança precisa levar o link: botão de URL dinâmica ou variável do link no corpo', () => {
-        const button = {
+    it('convite e cobrança exigem o próprio link; botão de site sem link é incompatível', () => {
+        const btn = (link?: 'ACTION_LINK' | 'PAYMENT_LINK') => ({
             type: 'URL' as const,
-            text: 'Pagar',
-            url: 'https://kontal.test/pagar/{{1}}',
+            text: 'Abrir',
+            url: 'https://k.test/{{1}}',
+            ...(link ? { link } : {}),
+        });
+        const mapped = {
+            bodyText: 'Olá {{1}}',
+            variables: [{ source: 'RECIPIENT_NAME' as const }],
         };
         expect(
             compatibleTemplate(
-                template({ bodyText: '{{1}} {{2}} {{3}} {{4}}', buttons: [button] }),
-                'charge',
+                template({ ...mapped, buttons: [btn('ACTION_LINK')] }),
+                'invitation',
             ),
         ).toBe(true);
+        expect(compatibleTemplate(template({ ...mapped, buttons: [] }), 'invitation')).toBe(false);
         expect(
-            compatibleTemplate(template({ bodyText: '{{1}} {{2}} {{3}} {{4}} {{5}}' }), 'charge'),
+            compatibleTemplate(template({ ...mapped, buttons: [btn('PAYMENT_LINK')] }), 'charge'),
         ).toBe(true);
+        expect(compatibleTemplate(template({ ...mapped, buttons: [btn()] }), 'notification')).toBe(
+            false,
+        );
         expect(
-            compatibleTemplate(template({ bodyText: '{{1}} {{2}} {{3}} {{4}}' }), 'charge'),
+            compatibleTemplate(
+                template({ ...mapped, buttons: [btn('PAYMENT_LINK')] }),
+                'invitation',
+            ),
         ).toBe(false);
     });
 
-    it('o convite precisa levar o link: botão de URL fixa ou variável do link no corpo', () => {
-        const button = {
-            type: 'URL' as const,
-            text: 'Aceitar',
-            url: 'https://kontal.test/convites',
-        };
-        expect(compatibleTemplate(template({ buttons: [button] }), 'invitation')).toBe(true);
+    it('o link pode vir de uma variável do corpo', () => {
+        const body = (source: 'ACTION_LINK' | 'PAYMENT_LINK') =>
+            template({ bodyText: 'Acesse {{1}}', variables: [{ source }] });
+        expect(compatibleTemplate(body('ACTION_LINK'), 'invitation')).toBe(true);
+        expect(compatibleTemplate(body('PAYMENT_LINK'), 'charge')).toBe(true);
+    });
+});
+
+describe('buttonLinkParameters', () => {
+    const withButton = (link: 'ACTION_LINK' | 'PAYMENT_LINK') =>
+        template({
+            bodyText: 'Olá',
+            variables: [],
+            buttons: [
+                { type: 'QUICK_REPLY', text: 'Ok' },
+                { type: 'URL', text: 'Abrir', url: 'https://k.test/{{1}}', link },
+            ],
+        });
+
+    it('o link do botão vira o caminho relativo ao app, no índice do botão', () => {
         expect(
-            compatibleTemplate(template({ bodyText: '{{1}} {{2}} {{3}} {{4}}' }), 'invitation'),
-        ).toBe(true);
-        expect(compatibleTemplate(template(), 'invitation')).toBe(false);
+            buttonLinkParameters(
+                withButton('ACTION_LINK'),
+                'invitation',
+                { ACTION_LINK: 'https://k.test/convites/abc' },
+                'https://k.test/',
+            ),
+        ).toEqual([{ index: 1, text: 'convites/abc' }]);
     });
 
-    it('botão de URL dinâmica só serve para a cobrança, que é a única que preenche o link', () => {
-        const button = { type: 'URL' as const, text: 'Abrir', url: 'https://kontal.test/x/{{1}}' };
-        expect(compatibleTemplate(template({ buttons: [button] }), 'notification')).toBe(false);
+    it('link de outro endereço, ausente ou de outra finalidade bloqueia', () => {
+        const t = withButton('PAYMENT_LINK');
+        expect(
+            buttonLinkParameters(
+                t,
+                'charge',
+                { PAYMENT_LINK: 'https://outro.test/pagar/x' },
+                'https://k.test',
+            ),
+        ).toBeNull();
+        expect(buttonLinkParameters(t, 'charge', {}, 'https://k.test')).toBeNull();
+        expect(
+            buttonLinkParameters(
+                t,
+                'invitation',
+                { PAYMENT_LINK: 'https://k.test/pagar/x' },
+                'https://k.test',
+            ),
+        ).toBeNull();
+    });
+
+    it('template sem botão de site não tem parâmetros de botão', () => {
+        expect(buttonLinkParameters(template(), 'consent', {}, 'https://k.test')).toEqual([]);
+    });
+
+    it('a URL do botão de link é a do app com a variável', () => {
+        expect(appLinkUrl('https://k.test/')).toBe('https://k.test/{{1}}');
     });
 });
 
 describe('templatePurposes', () => {
     it('lista as finalidades que o template atende', () => {
-        expect(templatePurposes(template(), 'META')).toEqual(
-            expect.arrayContaining(['notification', 'consent']),
-        );
-        expect(templatePurposes(template(), 'META')).not.toContain('invitation');
-        expect(templatePurposes(template({ status: 'PENDING' }), 'META')).toEqual([]);
+        const consent = template({
+            variables: [
+                { source: 'RECIPIENT_NAME' },
+                { source: 'OWNER_FIRST_NAME' },
+                { source: 'COMPANY_NAME' },
+            ],
+        });
+        expect(templatePurposes(consent, 'META')).toEqual(['consent']);
+        expect(templatePurposes({ ...consent, status: 'PENDING' }, 'META')).toEqual([]);
     });
 });
