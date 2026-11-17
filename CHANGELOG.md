@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.18](https://github.com/usepresencia/api-kontal/compare/v0.0.17...v0.0.18) (2026-11-17)
+
+### Features
+
+- **consentimento:** envia o pedido do cliente pela fila de entregas ([c54ac17](https://github.com/usepresencia/api-kontal/commit/c54ac17f5b419b32c7877788bcc48e5f0aab3ecd))
+- **consentimento:** pede o consentimento do membro ao aceitar o convite ([0414b58](https://github.com/usepresencia/api-kontal/commit/0414b58d76b96929b9db069cfadd60575ab9fa35))
+- **notificacoes:** envia pelos campos do template e registra o motivo da falha ([b04cc7f](https://github.com/usepresencia/api-kontal/commit/b04cc7fc952a9dca712b676a820dfa61dae95c4b))
+- **notificacoes:** mostra avisos de movimentação e o motivo da falha nos envios recentes ([2a09187](https://github.com/usepresencia/api-kontal/commit/2a09187380bf7cb34c499f8425edc9239dfb063c))
+- **whatsapp:** lista todos os templates prontos em cada uso, com avisos ([5145259](https://github.com/usepresencia/api-kontal/commit/51452590db8960c2ef19899a9ca1af81c07e2743))
+- **whatsapp:** revalida os vínculos dos templates no deploy ([5fd7e94](https://github.com/usepresencia/api-kontal/commit/5fd7e94319fc49e3d2797779d9621e28f8fa4538))
+
+### Bug Fixes
+
+- **whatsapp:** aceita vincular o template a qualquer uso pela API ([0b6a39e](https://github.com/usepresencia/api-kontal/commit/0b6a39e6ebcafb35ffe218e40b8a473f7a077335))
+- **whatsapp:** mantém os vínculos válidos ao editar um template local ([621427b](https://github.com/usepresencia/api-kontal/commit/621427b806c590792bedeb2d0be2a3f11540876b))
+- **whatsapp:** vincula os templates padrão uma vez só e registra cada mudança ([be3d2eb](https://github.com/usepresencia/api-kontal/commit/be3d2eba9ac22044006988f14aae49e91ee0b8b1))
+
 ### [0.0.17](https://github.com/usepresencia/api-kontal/compare/v0.0.16...v0.0.17) (2026-11-17)
 
 ### Bug Fixes
