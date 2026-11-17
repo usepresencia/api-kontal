@@ -94,6 +94,7 @@ export class MessageDeliveryService {
                 category: 'notification',
                 variables: notificationEmailVariables(row, {
                     name: party.name,
+                    audience: 'client',
                     actionUrl: payment ?? links.page,
                     actionText: payment ? 'Ver pagamento' : 'Gerenciar avisos',
                     preferencesUrl: links.page,
@@ -214,7 +215,8 @@ export class MessageDeliveryService {
                             text: `${row.title}\n\n${row.description}\n\nAcessar o Kontal: ${actionUrl}\n\nPreferências de notificação: ${preferencesUrl}`,
                             category: 'notification',
                             variables: notificationEmailVariables(row, {
-                                name: row.user.name,
+                                name: row.user.name.split(' ')[0],
+                                audience: 'member',
                                 actionUrl,
                                 actionText: 'Acessar o Kontal',
                                 preferencesUrl,

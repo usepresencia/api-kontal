@@ -31,6 +31,8 @@ export interface MessageDelivery {
         expirationDate: Date;
         description: string;
         amount: number;
+        /** Cliente ou fornecedor do título, para dar contexto ao aviso. */
+        partyName: string | null;
     } | null;
     rule: { isActive: boolean; templateId: string | null } | null;
     company: { isActive: boolean; name: string };
