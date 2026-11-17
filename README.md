@@ -161,6 +161,29 @@ docker compose up -d db && npm run prisma:deploy && npm run test:e2e
 
 ## Mensageria e WhatsApp
 
+Para usar o template de e-mail das notificações, configure
+`MAILTRAP_NOTIFICATION_TEMPLATE_UUID` com o UUID do template no Mailtrap. O template
+recebe `titulo_email`, `preheader`, `categoria_notificacao`, `id_notificacao`,
+`titulo_notificacao`, `resumo_notificacao`, `status_notificacao`, `nome`, `mensagem`,
+`titulo_detalhes`, `detalhes`, `url_acao`, `texto_botao`, `url_preferencias` e `ano`.
+Os dados vêm da entrega: título e descrição do aviso, categoria e status do evento,
+ID da entrega, nome do destinatário e ano atual no fuso de São Paulo.
+Para usuários, os dois botões usam links pessoais de acesso em `/acesso-email`,
+com tokens independentes, de uso único e válidos por 24 horas. Só o hash fica no
+banco. O resgate por `POST /public/email-access/session` revalida o e-mail, a conta
+Firebase, o vínculo e a empresa ativa antes de abrir a sessão. `url_acao` abre a
+home (ou o título com baixa pendente); `url_preferencias` abre diretamente
+`/meu-perfil?secao=notificacoes&painel=preferencias`, onde o usuário pode desligar
+avisos por tipo e canal. Este acesso exige `FIREBASE_WEB_API_KEY` configurada e a
+migration `20261117150000_email_access_grants` aplicada. O token vai no fragmento
+do link, é retirado da barra ao abrir a página e só é consumido por POST.
+Links expirados ou já usados permitem continuar pelo login normal.
+Clientes/fornecedores recebem o descadastro assinado em `url_preferencias`, sem
+ganhar uma sessão de usuário da empresa. Para a contraparte, `url_acao` leva ao pagamento
+quando disponível; caso contrário, permite gerenciar os avisos. Sem esse UUID,
+o envio continua em texto simples. Convites usam `MAILTRAP_INVITATION_TEMPLATE_UUID`
+e suas variáveis próprias.
+
 Os convites e as notificações externas usam uma outbox PostgreSQL gravada na mesma
 transação do evento. O dispatcher encaminha os registros ao BullMQ (`outbound-messages`,
 prefixo `kontal`) a cada dez segundos. O worker usa três tentativas com intervalo

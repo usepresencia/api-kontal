@@ -47,6 +47,10 @@ export const envSchema = z
             value => (value === '' ? undefined : value),
             z.uuid().optional(),
         ),
+        MAILTRAP_NOTIFICATION_TEMPLATE_UUID: z.preprocess(
+            value => (value === '' ? undefined : value),
+            z.uuid().optional(),
+        ),
         MAILTRAP_USE_SANDBOX: z
             .enum(['true', 'false'])
             .default('false')

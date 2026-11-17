@@ -75,6 +75,33 @@ describe('MailtrapEmailTransport', () => {
             expect.objectContaining({ sandbox: true, testInboxId: 123 }),
         );
     });
+    it('usa o template de notificações sem reutilizar o de convites e mantém cabeçalhos', async () => {
+        const headers = { 'List-Unsubscribe': '<https://app.kontal.test/descadastro>' };
+        const variables = { titulo_email: 'Atualização', nome: 'Ana' };
+        await make({
+            ...configured,
+            MAILTRAP_INVITATION_TEMPLATE_UUID: 'invitation-template',
+            MAILTRAP_NOTIFICATION_TEMPLATE_UUID: 'notification-template',
+        }).send({ ...message, category: 'notification', variables, headers });
+        expect(send).toHaveBeenCalledWith(
+            expect.objectContaining({
+                template_uuid: 'notification-template',
+                template_variables: variables,
+                headers,
+            }),
+        );
+        expect(send.mock.calls[0][0]).not.toHaveProperty('text');
+    });
+    it('mantém texto simples quando o template de notificações não está configurado', async () => {
+        await make({
+            ...configured,
+            MAILTRAP_INVITATION_TEMPLATE_UUID: 'invitation-template',
+        }).send({ ...message, category: 'notification' });
+        expect(send).toHaveBeenCalledWith(
+            expect.objectContaining({ subject: message.subject, text: message.text }),
+        );
+        expect(send.mock.calls[0][0]).not.toHaveProperty('template_uuid');
+    });
     it.each(['MAILTRAP_API_KEY', 'EMAIL_FROM', 'EMAIL_NAME_FROM', 'KONTAL_WEB_URL'])(
         'sem %s não tenta envio',
         async key => {
