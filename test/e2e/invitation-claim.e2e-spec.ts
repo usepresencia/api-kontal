@@ -56,11 +56,16 @@ it('o convidado novo entra pelo link, define a senha, aceita e depois só entra 
     expect(me.body.email).toBe('convidado.novo@presencia.test');
 
     await api().post('/api/v1/auth/password').set(auth).send({ password: 'curta' }).expect(400);
-    await api()
+    // Trocar a senha revoga a sessão do link: a resposta traz a sessão nova. A revogação vale
+    // por segundo, então a senha é salva depois, como quem leva um tempo para digitá-la.
+    await new Promise(resolve => setTimeout(resolve, 1100));
+    const renewed = await api()
         .post('/api/v1/auth/password')
         .set(auth)
         .send({ password: 'senha-segura' })
-        .expect(204);
+        .expect(200);
+    expect(renewed.body.idToken).toEqual(expect.any(String));
+    auth.Authorization = `Bearer ${renewed.body.idToken}`;
     await api()
         .post('/api/v1/auth/password')
         .set(auth)
