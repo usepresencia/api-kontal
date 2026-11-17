@@ -8,11 +8,16 @@ import type {
 } from '@/domain/reminders/reminder-delivery.read-repository.interface.js';
 import { PrismaService } from './prisma.service.js';
 
-const REMINDER_TYPES = [
+/** Envios automáticos mostrados em "Envios recentes": lembretes e avisos de movimentação. */
+const DELIVERY_TYPES = [
     'PAYABLE_DUE',
     'PAYABLE_OVERDUE',
     'RECEIVABLE_DUE',
     'RECEIVABLE_OVERDUE',
+    'PAYABLE_CREATED',
+    'RECEIVABLE_CREATED',
+    'PAYABLE_PAID',
+    'RECEIVABLE_RECEIVED',
 ] as const;
 
 function statusFilter(status: ReminderDeliveryStatus | null) {
@@ -30,7 +35,7 @@ export class ReminderDeliveryReadPrismaRepository implements IReminderDeliveryRe
         status: ReminderDeliveryStatus | null,
         request: PageRequest,
     ): Promise<Page<ReminderDeliveryRow>> {
-        const where = { companyId, type: { in: [...REMINDER_TYPES] }, ...statusFilter(status) };
+        const where = { companyId, type: { in: [...DELIVERY_TYPES] }, ...statusFilter(status) };
         const [rows, total] = await this.db.$transaction([
             this.db.notificationDelivery.findMany({
                 where,
@@ -43,6 +48,7 @@ export class ReminderDeliveryReadPrismaRepository implements IReminderDeliveryRe
                     type: true,
                     channel: true,
                     status: true,
+                    failureReason: true,
                     createdAt: true,
                     availableAt: true,
                     titleRecord: { select: { description: true } },
@@ -61,6 +67,7 @@ export class ReminderDeliveryReadPrismaRepository implements IReminderDeliveryRe
                 status: row.status,
                 titleDescription: row.titleRecord?.description ?? null,
                 recipientName: row.user?.name ?? row.party?.name ?? null,
+                failureReason: row.failureReason,
                 createdAt: row.createdAt,
                 availableAt: row.availableAt,
             })),
