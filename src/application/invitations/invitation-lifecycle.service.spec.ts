@@ -42,9 +42,13 @@ const tx = {
     sendCounts: vi.fn(),
     recordSend: vi.fn(),
 };
-const service = new InvitationLifecycleService({
-    transaction: run => run(tx as InvitationTransaction),
-});
+const cipher = {
+    encrypt: vi.fn((value: string, context: string) => `cifrado(${value}|${context})`),
+};
+const service = new InvitationLifecycleService(
+    { transaction: run => run(tx as InvitationTransaction) },
+    cipher as never,
+);
 beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(now);
@@ -70,6 +74,19 @@ describe('InvitationLifecycleService', () => {
         expect(tx.save).toHaveBeenCalledWith(
             expect.objectContaining({ status: 'PENDING', deliveryStatus: 'PENDING' }),
         );
+    });
+    it('o convite nasce com o token do link guardado cifrado e pelo hash', async () => {
+        await service.create('c1', 'admin', { email: invite.email, role: 'ACCOUNTANT' });
+        const saved = tx.save.mock.calls[0][0];
+        expect(saved.claimTokenHash).toMatch(/^[a-f0-9]{64}$/);
+        expect(saved.claimTokenCiphertext).toMatch(new RegExp(`\\|invitation:${saved.id}\\)$`));
+    });
+    it('reenviar troca o token: o link anterior deixa de valer', async () => {
+        tx.invitation.mockResolvedValue({ ...invite, claimTokenHash: 'a'.repeat(64) });
+        await service.resend('c1', 'i1', 'admin');
+        const saved = tx.save.mock.calls[0][0];
+        expect(saved.claimTokenHash).toMatch(/^[a-f0-9]{64}$/);
+        expect(saved.claimTokenHash).not.toBe('a'.repeat(64));
     });
     it.each(['create', 'resend'] as const)(
         'bloqueia %s para destinatário de plataforma',

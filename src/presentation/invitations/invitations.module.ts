@@ -1,3 +1,5 @@
+import { CREDENTIAL_CIPHER } from '@/domain/whatsapp/credential-cipher.port.js';
+import { CredentialCipher } from '@/infrastructure/whatsapp/credential-cipher.js';
 import { Module } from '@nestjs/common';
 import { InvitationLifecycleService } from '@/application/invitations/invitation-lifecycle.service.js';
 import { InvitationDeliveryService } from '@/application/invitations/invitation-delivery.service.js';
@@ -8,7 +10,12 @@ import { CompanyInvitationsController, MyInvitationsController } from './invitat
 @Module({
     imports: [EmailModule, WhatsAppModule],
     controllers: [CompanyInvitationsController, MyInvitationsController],
-    providers: [InvitationsService, InvitationLifecycleService, InvitationDeliveryService],
+    providers: [
+        InvitationsService,
+        InvitationLifecycleService,
+        InvitationDeliveryService,
+        { provide: CREDENTIAL_CIPHER, useClass: CredentialCipher },
+    ],
     exports: [InvitationDeliveryService],
 })
 export class InvitationsModule {}
