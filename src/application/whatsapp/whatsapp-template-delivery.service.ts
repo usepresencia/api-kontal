@@ -162,6 +162,7 @@ export class WhatsAppTemplateDeliveryService {
             const template = await this.repository.localTemplate(companyId, templateId);
             if (!template || template.status !== 'READY') throw unavailable();
             this.assertParameters(template, parameters);
+            this.assertNoSiteButton(template);
             try {
                 const message = renderEvolutionTemplate(template, parameters);
                 return { kind: 'EVOLUTION' as const, message, preview: message.body };
@@ -181,6 +182,7 @@ export class WhatsAppTemplateDeliveryService {
         )
             throw unavailable();
         this.assertParameters(template, parameters);
+        this.assertNoSiteButton(template);
         return {
             kind: 'META' as const,
             name: template.name,
@@ -190,6 +192,13 @@ export class WhatsAppTemplateDeliveryService {
                 (_, number) => parameters[Number(number) - 1],
             ),
         };
+    }
+    /** O link do botão de site só é preenchido nos envios automáticos, não na conversa. */
+    private assertNoSiteButton(template: MessageTemplate) {
+        if (template.buttons.some(button => button.type === 'URL'))
+            throw validationError(
+                'Templates com botão de site não podem ser enviados pela conversa: o link é preenchido só nos envios automáticos.',
+            );
     }
     private assertParameters(template: MessageTemplate, parameters: string[]) {
         const variables = templateVariables(template.bodyText);

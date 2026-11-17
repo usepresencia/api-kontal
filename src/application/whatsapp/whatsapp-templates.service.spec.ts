@@ -304,7 +304,16 @@ it('a Meta ainda exige exemplos, mesmo que o contrato também aceite modelos loc
 });
 
 describe('resolveForSend', () => {
-    beforeEach(() => meta.templates.mockResolvedValue([template]));
+    beforeEach(() => meta.templates.mockResolvedValue([{ ...template, buttons: [] }]));
+    it('pela conversa não envia template com botão de site, que não tem como preencher o link', async () => {
+        meta.templates.mockResolvedValue([template]);
+        await expect(
+            delivery.resolveForSend(company, template.id, ['Ana', 'Empresa', 'ana@x.com']),
+        ).rejects.toMatchObject({
+            code: 'VALIDATION_ERROR',
+            message: expect.stringContaining('botão de site'),
+        });
+    });
     it('devolve o template aprovado com o texto preenchido', async () => {
         await expect(
             delivery.resolveForSend(company, template.id, ['Ana', 'Empresa', 'ana@x.com']),
