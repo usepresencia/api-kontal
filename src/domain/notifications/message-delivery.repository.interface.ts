@@ -33,7 +33,7 @@ export interface MessageDelivery {
         amount: number;
     } | null;
     rule: { isActive: boolean; templateId: string | null } | null;
-    company: { isActive: boolean };
+    company: { isActive: boolean; name: string };
     user: (DeliveryIdentity & { name: string; email: string; phone: string | null }) | null;
     invitation: (InvitationRecord & { invitedBy: DeliveryIdentity }) | null;
 }
@@ -42,6 +42,11 @@ export interface IMessageDeliveryRepository {
     /** Estado atual do consentimento da contraparte no canal; `null` se nunca houve registro. */
     consent(partyId: string, channel: 'EMAIL' | 'WHATSAPP'): Promise<ConsentStatus | null>;
     preference(userId: string, type: NotificationType): Promise<NotificationPreference>;
-    finish(row: MessageDelivery, status: MessageDeliveryStatus): Promise<void>;
+    /** Encerra a tentativa; o motivo vale para a falha e fica vazio nos demais casos. */
+    finish(
+        row: MessageDelivery,
+        status: MessageDeliveryStatus,
+        failureReason?: string,
+    ): Promise<void>;
 }
 export const MESSAGE_DELIVERY_REPOSITORY = Symbol('IMessageDeliveryRepository');

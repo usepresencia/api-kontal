@@ -37,6 +37,7 @@ enum NotificationType {
   RECEIVABLE_CREATED
   RECEIVABLE_RECEIVED
   SETTLEMENT_PENDING
+  CONSENT_REQUEST
 }
 
 enum EventKind {
@@ -184,6 +185,7 @@ enum JournalRefType {
 }
 
 model User {
+  memberConsents          MemberConsent[]
   notificationPreferences NotificationPreference[]
   notificationDeliveries  NotificationDelivery[]
   invitationSendAttempts  InvitationSendAttempt[]  @relation("InvitationSendActor")
@@ -202,6 +204,7 @@ model User {
 }
 
 model Company {
+  memberConsents              MemberConsent[]
   asaasIntegration            AsaasIntegration?
   whatsappConnection          WhatsAppConnection?
   whatsappLocalTemplates      WhatsAppLocalTemplate[]
@@ -805,6 +808,8 @@ model NotificationDelivery {
   attempts           Int                @default(0)
   availableAt        DateTime           @default(now())
   lockedUntil        DateTime?
+  /// Motivo curto, em português, da falha do envio.
+  failureReason      String?
   createdAt          DateTime           @default(now())
   user               User?              @relation(fields: [userId], references: [id], onDelete: Cascade)
   company            Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -822,6 +827,19 @@ model PartyConsentRequest {
   party     Party    @relation(fields: [partyId], references: [id], onDelete: Cascade)
 
   @@index([partyId, createdAt])
+}
+
+/// Consentimento de WhatsApp do membro em cada empresa: só a recusa bloqueia os avisos.
+model MemberConsent {
+  companyId String
+  userId    String
+  status    ConsentStatus
+  source    ConsentSource
+  changedAt DateTime      @default(now())
+  company   Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, userId])
 }
 
 model PartyConsent {
@@ -1008,4 +1026,10 @@ model WhatsAppTemplateVariable {
   company    Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@id([companyId, templateId, position])
+}
+
+/// Etapas únicas de scripts de deploy já executadas neste banco.
+model ScriptRun {
+  name  String   @id
+  ranAt DateTime @default(now())
 }

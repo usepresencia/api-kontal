@@ -43,6 +43,8 @@ export interface IPartyConsentRepository {
     ): Promise<{ id: string; name: string; companyName: string }[]>;
     requestsSince(partyId: string, since: Date): Promise<number>;
     recordRequest(partyId: string): Promise<void>;
+    /** Cria a entrega do pedido de consentimento por WhatsApp, para a fila enviar. */
+    enqueueRequest(companyId: string, partyId: string): Promise<void>;
 }
 
 export const PARTY_CONSENT_REPOSITORY = Symbol('IPartyConsentRepository');

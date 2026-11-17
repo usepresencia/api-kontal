@@ -11,7 +11,9 @@ import {
     compatibleTemplate,
     isDynamicUrl,
     templateNamespace,
-    templatePurposes,
+    templateUses,
+    usableTemplate,
+    useRequirementError,
     templateVariables,
     validateEvolutionDraft,
     type IWhatsAppTemplateRepository,
@@ -26,13 +28,6 @@ import { WhatsAppTemplateCatalogService } from './whatsapp-template-catalog.serv
 /** Mapeamento de cada variável do corpo, completando com preenchimento manual o que não foi mapeado. */
 const variablesFor = (bodyText: string, variables: TemplateVariable[] = []): TemplateVariable[] =>
     templateVariables(bodyText).map((_, index) => variables[index] ?? { source: 'MANUAL' });
-
-/** O que a finalidade exige além das variáveis mapeadas. */
-const LINK_REQUIREMENT: Partial<Record<TemplatePurpose, string>> = {
-    invitation:
-        ' O convite precisa levar o link: um botão de URL ou uma variável com o link do convite.',
-    charge: ' A cobrança precisa levar o link: um botão de URL com variável ou uma variável com o link de pagamento.',
-};
 
 /** Lista, cria, edita, remove e escolhe os templates da empresa. */
 @Injectable()
@@ -75,7 +70,9 @@ export class WhatsAppTemplatesService {
             items: items.slice(pageOffset(page), pageOffset(page) + page.pageSize).map(t => ({
                 ...(row.provider === 'META' ? this.view(companyId, t) : t),
                 variables: variablesFor(t.bodyText, t.variables),
-                purposes: templatePurposes(t, row.provider),
+                uses: templateUses(t, row.provider),
+                // Nome antigo, mantido para o web anterior a `uses`.
+                purposes: templateUses(t, row.provider),
             })),
             ...page,
             total: items.length,
@@ -151,7 +148,20 @@ export class WhatsAppTemplatesService {
             saved.id,
             variablesFor(draft.bodyText, draft.variables),
         );
+        if (id) await this.dropInvalidBindings(companyId, saved.id);
         return saved;
+    }
+    /** Remove os vínculos que o template editado deixou de atender (na Meta, a edição já os remove). */
+    private async dropInvalidBindings(companyId: string, templateId: string) {
+        const { row, templates } = await this.catalogs.catalog(companyId);
+        if (row.provider !== 'EVOLUTION') return;
+        const template = templates.find(t => t.id === templateId);
+        for (const binding of await this.repository.bindings(row.id))
+            if (
+                binding.templateId === templateId &&
+                (!template || !compatibleTemplate(template, binding.purpose, 'EVOLUTION'))
+            )
+                await this.repository.unbind(row.id, binding.purpose);
     }
     private async persist(companyId: string, draft: TemplateDraft, id?: string) {
         const { row, token, wabaId, templates } = await this.catalogs.catalog(companyId);
@@ -225,10 +235,12 @@ export class WhatsAppTemplatesService {
         }
         const template = templates.find(t => t.id === id);
         if (!template) throw new DomainError(ErrorCode.NOT_FOUND, 'Template não encontrado.');
-        if (!compatibleTemplate(template, purpose, row.provider))
+        if (!usableTemplate(template, row.provider))
             throw validationError(
-                `Escolha um template de utilidade ${row.provider === 'EVOLUTION' ? 'pronto para uso' : 'aprovado, sem mídia'}, sem variáveis no cabeçalho e com todas as variáveis do corpo mapeadas para campos deste envio.${LINK_REQUIREMENT[purpose] ?? ''}`,
+                `Escolha um template de utilidade ${row.provider === 'EVOLUTION' ? 'pronto para uso' : 'aprovado, sem mídia'}, sem variáveis no cabeçalho, com todas as variáveis do corpo mapeadas e com o link de cada botão de site.`,
             );
+        const requirement = useRequirementError(template, purpose);
+        if (requirement) throw validationError(requirement);
         await this.repository.bind(row.id, {
             purpose,
             templateId: id,

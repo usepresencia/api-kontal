@@ -13,6 +13,7 @@ const row = (partial: Partial<ReminderDeliveryRow>): ReminderDeliveryRow => ({
     status: 'SENT',
     titleDescription: 'Aluguel do escritório',
     recipientName: 'Cesar Pisa',
+    failureReason: null,
     createdAt: new Date('2026-11-12T11:00:00.000Z'),
     availableAt: new Date('2026-11-12T11:00:00.000Z'),
     ...partial,
@@ -38,7 +39,9 @@ describe('ListReminderDeliveriesService', () => {
             kind: 'PAYABLE',
             timing: 'BEFORE',
             days: 3,
+            label: 'Conta a pagar · vence em 3 dias',
             recipientLabel: 'Cesar Pisa',
+            failureReason: null,
             channel: 'WHATSAPP',
             status: 'SENT',
             at: new Date('2026-11-12T11:00:00.000Z'),
@@ -73,6 +76,49 @@ describe('ListReminderDeliveriesService', () => {
         ]);
         const item = (await service.list('c1', null, { page: 1, pageSize: 10 })).items[0];
         expect(item).toMatchObject({ kind: 'RECEIVABLE', timing: 'AFTER', days: 7 });
+    });
+
+    it.each([
+        ['RECEIVABLE_DUE', 't:ON_DUE:0:p', 'Conta a receber · vence hoje'],
+        ['RECEIVABLE_OVERDUE', 't:AFTER:1:p', 'Conta a receber · venceu há 1 dia'],
+        ['RECEIVABLE_CREATED', 't:CREATED:p', 'Conta a receber · título criado'],
+        ['PAYABLE_PAID', 't:SETTLED:e:u', 'Conta a pagar · pagamento confirmado'],
+        ['RECEIVABLE_RECEIVED', 't:SETTLED:e:p', 'Conta a receber · recebimento confirmado'],
+    ])('rotula %s', async (type, eventId, label) => {
+        const { service } = serviceWith([row({ type, eventId })]);
+        expect((await service.list('c1', null, { page: 1, pageSize: 10 })).items[0].label).toBe(
+            label,
+        );
+    });
+
+    it('pedido de consentimento não tem tipo de conta', async () => {
+        const { service } = serviceWith([row({ type: 'CONSENT_REQUEST', eventId: 'consent:p:1' })]);
+        expect((await service.list('c1', null, { page: 1, pageSize: 10 })).items[0]).toMatchObject({
+            kind: null,
+            timing: null,
+            days: null,
+            label: 'Pedido de consentimento',
+        });
+    });
+
+    it('aviso de movimentação não tem momento nem dias', async () => {
+        const { service } = serviceWith([
+            row({ type: 'RECEIVABLE_CREATED', eventId: 't:CREATED:p' }),
+        ]);
+        expect((await service.list('c1', null, { page: 1, pageSize: 10 })).items[0]).toMatchObject({
+            kind: 'RECEIVABLE',
+            timing: null,
+            days: null,
+        });
+    });
+
+    it('devolve o motivo da falha', async () => {
+        const { service } = serviceWith([
+            row({ status: 'FAILED', failureReason: 'O template x usa o link de pagamento.' }),
+        ]);
+        expect(
+            (await service.list('c1', null, { page: 1, pageSize: 10 })).items[0].failureReason,
+        ).toBe('O template x usa o link de pagamento.');
     });
 
     it('repassa a empresa, o filtro e a paginação ao repositório', async () => {

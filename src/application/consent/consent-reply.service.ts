@@ -19,6 +19,7 @@ import {
     type WhatsAppConnection,
 } from '@/domain/whatsapp/whatsapp.ports.js';
 import { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
+import { MemberConsentService } from './member-consent.service.js';
 import { PartyConsentService } from './party-consent.service.js';
 
 const OUTCOME: Record<ConsentReply, { status: ConsentStatus; reply: AutoReplyKind; next: string }> =
@@ -40,10 +41,11 @@ export class ConsentReplyService {
         private readonly sender: WhatsAppSenderService,
         @Inject(WHATSAPP_AUTO_REPLY_REPOSITORY)
         private readonly replies: IWhatsAppAutoReplyRepository,
+        private readonly members: MemberConsentService,
     ) {}
 
     /**
-     * A contraparte é achada pelo telefone de quem enviou e pela conexão da empresa,
+     * Clientes e membros são achados pelo telefone de quem enviou e pela conexão da empresa,
      * nunca pelo conteúdo do botão. Texto livre (id ausente ou desconhecido) é ignorado.
      */
     async handle(
@@ -54,24 +56,25 @@ export class ConsentReplyService {
         const reply = parseConsentReply(buttonId);
         const phone = normalizeWhatsAppPhone(fromPhone);
         if (!reply || !phone) return;
-        const [party, ...others] = await this.repository.partiesByPhone(
-            connection.companyId,
-            phone,
-        );
-        if (!party) return;
+        const parties = await this.repository.partiesByPhone(connection.companyId, phone);
+        const members = await this.members.membersByPhone(connection.companyId, phone);
+        const recipient = parties[0] ?? members[0];
+        if (!recipient) return;
         const outcome = OUTCOME[reply];
-        for (const { id } of [party, ...others])
+        for (const { id } of parties)
             await this.consent.setStatus({
                 partyId: id,
                 channel: 'WHATSAPP',
                 status: outcome.status,
                 source: 'BUTTON',
             });
+        for (const { userId } of members)
+            await this.members.setStatus(connection.companyId, userId, outcome.status, 'BUTTON');
         const saved = await this.replies.find(connection.companyId, outcome.reply);
         const template = saved ?? DEFAULT_AUTO_REPLIES[outcome.reply];
         const text = template.text
-            .replaceAll('{{nome}}', party.name)
-            .replaceAll('{{empresa}}', party.companyName);
+            .replaceAll('{{nome}}', recipient.name)
+            .replaceAll('{{empresa}}', recipient.companyName);
         try {
             await this.sender.replyWithButton(connection.companyId, phone, text, {
                 id: outcome.next,

@@ -16,9 +16,10 @@ import { PlatformRoleResolver } from '@/infrastructure/auth/platform-role.resolv
 import { SessionUserAssembler } from '@/infrastructure/auth/session-user.assembler.js';
 import { UserProvisioner } from '@/infrastructure/auth/user-provisioner.js';
 import { AuthController } from '@/presentation/auth/auth.controller.js';
+import { ConsentModule } from '@/presentation/consent/consent.module.js';
 
 @Module({
-    imports: [PassportModule.register({ defaultStrategy: 'firebase' })],
+    imports: [PassportModule.register({ defaultStrategy: 'firebase' }), ConsentModule],
     controllers: [AuthController],
     exports: [SessionUserAssembler],
     providers: [

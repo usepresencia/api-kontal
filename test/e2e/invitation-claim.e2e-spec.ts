@@ -33,7 +33,7 @@ async function invitation(email: string) {
         .post('/api/v1/company/invitations')
         .set(await bearer('admin'))
         .set('X-Tenant-Id', C)
-        .send({ email, name: 'Pessoa Convidada', role: 'OPERATIONAL' })
+        .send({ email, name: 'Pessoa Convidada', role: 'OPERATIONAL', phone: '(11) 98888-7777' })
         .expect(201);
     const row = await db().companyInvitation.findUniqueOrThrow({
         where: { id: created.body.id },
@@ -83,6 +83,16 @@ it('o convidado novo entra pelo link, define a senha, aceita e depois só entra 
     await api().post(`/api/v1/public/invitations/${token}/session`).expect(409);
     const accepted = await api().post(`/api/v1/invitations/${id}/accept`).set(auth).expect(200);
     expect(accepted.body).toEqual({ companyId: C });
+    // O aceite grava o WhatsApp do convite no novo membro e agenda o pedido de consentimento.
+    const member = await db().user.findFirstOrThrow({
+        where: { email: 'convidado.novo@presencia.test' },
+    });
+    expect(member.phone).toBe('5511988887777');
+    expect(
+        await db().notificationDelivery.count({
+            where: { companyId: C, userId: member.id, type: 'CONSENT_REQUEST' },
+        }),
+    ).toBe(1);
     await api().get(`/api/v1/public/invitations/${token}`).expect(410);
 });
 

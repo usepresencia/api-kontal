@@ -11,6 +11,7 @@ export interface ReminderDeliveryRow {
     status: string;
     titleDescription: string | null;
     recipientName: string | null;
+    failureReason: string | null;
     createdAt: Date;
     availableAt: Date;
 }

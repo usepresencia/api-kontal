@@ -12,6 +12,7 @@ export const NotificationType = {
     RECEIVABLE_CREATED: 'RECEIVABLE_CREATED',
     RECEIVABLE_RECEIVED: 'RECEIVABLE_RECEIVED',
     SETTLEMENT_PENDING: 'SETTLEMENT_PENDING',
+    CONSENT_REQUEST: 'CONSENT_REQUEST',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
 export interface UserNotification {

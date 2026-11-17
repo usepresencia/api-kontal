@@ -120,9 +120,6 @@ export class WhatsAppTemplatePrismaRepository implements IWhatsAppTemplateReposi
                     });
                     if (!updated.count)
                         throw new DomainError(ErrorCode.NOT_FOUND, 'Template não encontrado.');
-                    await tx.whatsAppTemplateBinding.deleteMany({
-                        where: { templateId: id, connection: { companyId } },
-                    });
                     const row = await tx.whatsAppLocalTemplate.findFirstOrThrow({
                         where: { companyId, id },
                     });

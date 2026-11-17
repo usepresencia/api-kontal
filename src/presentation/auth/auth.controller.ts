@@ -59,7 +59,7 @@ export class AuthController {
         @CurrentUser() user: SessionUser,
         @Body(new ZodValidationPipe(profileBodySchema)) body: ProfileBody,
     ) {
-        const updated = await this.profiles.execute(user.userId, body);
+        const updated = await this.profiles.execute(user.userId, body, user.phone);
         return this.getMe({ ...user, name: updated.name, phone: updated.phone });
     }
 

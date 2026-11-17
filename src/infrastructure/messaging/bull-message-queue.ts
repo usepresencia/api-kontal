@@ -132,7 +132,11 @@ export class BullMessageQueue implements OnApplicationBootstrap, OnModuleDestroy
                             attempts: { gte: 3 },
                             lockedUntil: { lt: new Date() },
                         },
-                        data: { status: 'FAILED', lockedUntil: null },
+                        data: {
+                            status: 'FAILED',
+                            lockedUntil: null,
+                            failureReason: 'Não foi possível enviar depois de três tentativas.',
+                        },
                     });
                     if (changed.count && row.invitationId)
                         await tx.companyInvitation.updateMany({

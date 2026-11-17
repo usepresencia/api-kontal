@@ -178,6 +178,8 @@ export class InvitationLifecycleService {
             if (!existing?.isActive)
                 await tx.grant(invite.companyId, user.userId, invite.role, now);
             await tx.save({ ...invite, status: 'ACCEPTED', acceptedAt: now });
+            if (invite.phone) await tx.claimMemberPhone(user.userId, invite.phone);
+            await tx.enqueueMemberConsent(invite.companyId, user.userId);
             await tx.notify({
                 companyId: invite.companyId,
                 userId: invite.invitedById,

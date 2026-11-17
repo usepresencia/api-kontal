@@ -8,8 +8,11 @@ import type {
 } from '@/domain/notifications/message-delivery.repository.interface.js';
 import type { InvitationDeliveryService } from '@/application/invitations/invitation-delivery.service.js';
 import type { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
-import { DomainError } from '@/domain/errors/domain-error.js';
-import { ErrorCode } from '@/domain/errors/error-codes.js';
+import {
+    TemplateFillError,
+    type TemplateFields,
+    type VariableField,
+} from '@/domain/whatsapp/whatsapp-template.js';
 import { MessageDeliveryService } from './message-delivery.service.js';
 const titleFields = (name: string, description: string, amount: string, dueDate: string) => ({
     RECIPIENT_NAME: name,
@@ -17,9 +20,18 @@ const titleFields = (name: string, description: string, amount: string, dueDate:
     TITLE_AMOUNT: amount,
     TITLE_DUE_DATE: dueDate,
 });
+const TITLE: VariableField[] = [
+    'RECIPIENT_NAME',
+    'TITLE_DESCRIPTION',
+    'TITLE_AMOUNT',
+    'TITLE_DUE_DATE',
+];
+/** Valores que o envio montou para os campos que o template pede. */
+const sentValues = (fields: VariableField[] = TITLE, call = 0) =>
+    (whatsapp.sendTemplate.mock.calls[call][4] as (f: VariableField[]) => TemplateFields)(fields);
 const repository = { claim: vi.fn(), preference: vi.fn(), finish: vi.fn(), consent: vi.fn() };
 const mail = { assertReady: vi.fn(), send: vi.fn() },
-    whatsapp = { send: vi.fn(), sendPurpose: vi.fn(), sendTemplateById: vi.fn() },
+    whatsapp = { send: vi.fn(), sendTemplate: vi.fn() },
     invitations = { send: vi.fn() };
 const tx = { sendCounts: vi.fn(), recordSend: vi.fn() };
 const work = { transaction: vi.fn() };
@@ -29,6 +41,8 @@ const partyConsent = {
         oneClick: 'https://api.kontal.test/api/v1/public/consent/unsubscribe/abc.def',
     })),
 };
+const consentRequests = { deliver: vi.fn() };
+const memberConsents = { deliver: vi.fn(), canReceive: vi.fn() };
 const service = new MessageDeliveryService(
     repository as IMessageDeliveryRepository,
     mail as IEmailTransport,
@@ -37,6 +51,8 @@ const service = new MessageDeliveryService(
     work as IInvitationUnitOfWork,
     { get: () => 'https://app.kontal.test' } as unknown as ConfigService<Env, true>,
     partyConsent as never,
+    consentRequests as never,
+    memberConsents as never,
 );
 let row: MessageDelivery;
 beforeEach(() => {
@@ -52,7 +68,7 @@ beforeEach(() => {
         attempts: 1,
         invitationId: null,
         invitationSentAt: null,
-        company: { isActive: true },
+        company: { isActive: true, name: 'Presencia' },
         user: {
             name: 'Maria da Silva',
             email: 'user@example.test',
@@ -72,6 +88,7 @@ beforeEach(() => {
         chargeToken: null,
     };
     repository.claim.mockImplementation(async () => row);
+    memberConsents.canReceive.mockResolvedValue(true);
     repository.preference.mockResolvedValue({ inApp: true, email: true, whatsapp: true });
     tx.sendCounts.mockResolvedValue({ company: 0, actor: 0 });
     work.transaction.mockImplementation(run => run(tx));
@@ -144,7 +161,13 @@ it.each([1, 3])(
         await expect(service.deliver(row.id)).rejects.toThrow(
             'Falha temporária no envio da mensagem.',
         );
-        expect(repository.finish).toHaveBeenCalledWith(row, attempts === 3 ? 'FAILED' : 'RETRYING');
+        if (attempts === 3)
+            expect(repository.finish).toHaveBeenCalledWith(
+                row,
+                'FAILED',
+                'Não foi possível enviar depois de três tentativas.',
+            );
+        else expect(repository.finish).toHaveBeenCalledWith(row, 'RETRYING');
     },
 );
 it.each(['revoked', 'expired', 'superseded', 'owner-removed'])(
@@ -248,13 +271,14 @@ describe('lembretes de vencimento', () => {
             },
         } as Partial<MessageDelivery>);
         await service.deliver(row.id);
-        expect(whatsapp.sendTemplateById).toHaveBeenCalledWith(
+        expect(whatsapp.sendTemplate).toHaveBeenCalledWith(
             'company',
             '11999999999',
-            'template-1',
             'reminder_due',
-            titleFields('Maria', 'Aluguel', 'R$ 1.500,00', '15/11/2026'),
+            'template-1',
+            expect.any(Function),
         );
+        expect(sentValues()).toEqual(titleFields('Maria', 'Aluguel', 'R$ 1.500,00', '15/11/2026'));
         expect(whatsapp.send).not.toHaveBeenCalled();
         expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
     });
@@ -317,10 +341,14 @@ describe('lembretes para a contraparte', () => {
         toParty({ channel: 'WHATSAPP' });
         repository.consent.mockResolvedValue('ACCEPTED');
         await service.deliver(row.id);
-        expect(whatsapp.sendPurpose).toHaveBeenCalledWith(
+        expect(whatsapp.sendTemplate).toHaveBeenCalledWith(
             'company',
             '(11) 98888-7777',
             'reminder_due',
+            null,
+            expect.any(Function),
+        );
+        expect(sentValues()).toEqual(
             titleFields('Acme Comércio', 'Mensalidade de novembro', 'R$ 1.250,00', '15/11/2026'),
         );
         expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
@@ -330,11 +358,12 @@ describe('lembretes para a contraparte', () => {
         toParty({ channel: 'WHATSAPP', type: 'RECEIVABLE_OVERDUE' });
         repository.consent.mockResolvedValue('ACCEPTED');
         await service.deliver(row.id);
-        expect(whatsapp.sendPurpose).toHaveBeenCalledWith(
+        expect(whatsapp.sendTemplate).toHaveBeenCalledWith(
             'company',
             expect.any(String),
             'reminder_overdue',
-            expect.any(Object),
+            null,
+            expect.any(Function),
         );
     });
 
@@ -347,7 +376,7 @@ describe('lembretes para a contraparte', () => {
         repository.consent.mockResolvedValue(status);
         await service.deliver(row.id);
         expect(mail.send).not.toHaveBeenCalled();
-        expect(whatsapp.sendPurpose).not.toHaveBeenCalled();
+        expect(whatsapp.sendTemplate).not.toHaveBeenCalled();
         expect(repository.finish).toHaveBeenCalledWith(row, 'CANCELLED');
     });
 
@@ -372,14 +401,16 @@ describe('lembrete com o template escolhido na regra', () => {
         toParty({ channel: 'WHATSAPP', rule: { isActive: true, templateId: 'tpl-9' } });
         repository.consent.mockResolvedValue('ACCEPTED');
         await service.deliver(row.id);
-        expect(whatsapp.sendTemplateById).toHaveBeenCalledWith(
+        expect(whatsapp.sendTemplate).toHaveBeenCalledWith(
             'company',
             '(11) 98888-7777',
-            'tpl-9',
             'reminder_due',
+            'tpl-9',
+            expect.any(Function),
+        );
+        expect(sentValues()).toEqual(
             titleFields('Acme Comércio', 'Mensalidade de novembro', 'R$ 1.250,00', '15/11/2026'),
         );
-        expect(whatsapp.sendPurpose).not.toHaveBeenCalled();
     });
 });
 
@@ -396,70 +427,61 @@ describe('link de pagamento nos avisos à contraparte', () => {
         repository.consent.mockResolvedValue('ACCEPTED');
     };
 
-    it('WhatsApp com cobrança ativa usa o template de cobrança, com o link', async () => {
+    it('com cobrança, o lembrete usa o próprio template e entrega o link a quem o pede', async () => {
         whatsappParty({ chargeToken: 'token-publico' });
         await service.deliver(row.id);
-        expect(whatsapp.sendPurpose).toHaveBeenCalledWith('company', '(11) 98888-7777', 'charge', {
+        expect(whatsapp.sendTemplate).toHaveBeenCalledWith(
+            'company',
+            '(11) 98888-7777',
+            'reminder_due',
+            null,
+            expect.any(Function),
+        );
+        expect(sentValues([...TITLE, 'PAYMENT_LINK'])).toEqual({
             ...parameters,
             PAYMENT_LINK: link,
         });
         expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
     });
 
-    it('vale também para o atraso e para o título criado', async () => {
-        for (const type of ['RECEIVABLE_OVERDUE', 'RECEIVABLE_CREATED'] as const) {
-            whatsapp.sendPurpose.mockClear();
+    it('vale também para o atraso e para o título criado, cada um com o seu uso', async () => {
+        for (const [type, use] of [
+            ['RECEIVABLE_OVERDUE', 'reminder_overdue'],
+            ['RECEIVABLE_CREATED', 'title_created'],
+        ] as const) {
+            whatsapp.sendTemplate.mockClear();
             whatsappParty({ type, chargeToken: 'token-publico' });
             await service.deliver(row.id);
-            expect(whatsapp.sendPurpose).toHaveBeenCalledWith(
-                'company',
-                '(11) 98888-7777',
-                'charge',
-                expect.objectContaining({ PAYMENT_LINK: link }),
-            );
+            expect(whatsapp.sendTemplate.mock.calls[0][2]).toBe(use);
+            expect(sentValues(['PAYMENT_LINK'])).toEqual({ PAYMENT_LINK: link });
         }
     });
 
-    it('o template escolhido pelo dono continua valendo, sem o link', async () => {
+    it('o template escolhido pelo dono recebe o link quando o pede', async () => {
         whatsappParty({
             chargeToken: 'token-publico',
             rule: { isActive: true, templateId: 'tpl-1' },
         });
         await service.deliver(row.id);
-        expect(whatsapp.sendTemplateById).toHaveBeenCalledWith(
-            'company',
-            '(11) 98888-7777',
-            'tpl-1',
-            'reminder_due',
-            parameters,
-        );
-        expect(whatsapp.sendPurpose).not.toHaveBeenCalled();
+        expect(whatsapp.sendTemplate.mock.calls[0][3]).toBe('tpl-1');
+        expect(sentValues(['PAYMENT_LINK'])).toEqual({ PAYMENT_LINK: link });
     });
 
     it('recebimento confirmado nunca leva o link', async () => {
         whatsappParty({ type: 'RECEIVABLE_RECEIVED', chargeToken: 'token-publico' });
         await service.deliver(row.id);
-        expect(whatsapp.sendPurpose).toHaveBeenCalledWith(
-            'company',
-            '(11) 98888-7777',
-            'title_settled',
-            parameters,
-        );
+        expect(whatsapp.sendTemplate.mock.calls[0][2]).toBe('title_settled');
+        expect(sentValues(['PAYMENT_LINK'])).toEqual({});
     });
 
-    it('sem o template de cobrança na conexão, cai no aviso comum e a entrega não falha', async () => {
+    it('só os campos pedidos pelo template são montados', async () => {
         whatsappParty({ chargeToken: 'token-publico' });
-        whatsapp.sendPurpose.mockRejectedValueOnce(
-            new DomainError(ErrorCode.WHATSAPP_NOT_CONFIGURED, 'sem template'),
-        );
         await service.deliver(row.id);
-        expect(whatsapp.sendPurpose).toHaveBeenLastCalledWith(
-            'company',
-            '(11) 98888-7777',
-            'reminder_due',
-            parameters,
-        );
-        expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
+        expect(sentValues(['RECIPIENT_NAME', 'COMPANY_NAME', 'RECIPIENT_PHONE'])).toEqual({
+            RECIPIENT_NAME: 'Acme Comércio',
+            COMPANY_NAME: 'Presencia',
+            RECIPIENT_PHONE: '(11) 98888-7777',
+        });
     });
 
     it('e-mail traz o link de pagamento no texto e como ação, mantendo o descadastro', async () => {
@@ -479,15 +501,10 @@ describe('link de pagamento nos avisos à contraparte', () => {
         );
     });
 
-    it('sem cobrança, nada muda', async () => {
+    it('sem cobrança, o link fica sem valor', async () => {
         whatsappParty({ chargeToken: null });
         await service.deliver(row.id);
-        expect(whatsapp.sendPurpose).toHaveBeenCalledWith(
-            'company',
-            '(11) 98888-7777',
-            'reminder_due',
-            parameters,
-        );
+        expect(sentValues([...TITLE, 'PAYMENT_LINK'])).toEqual(parameters);
     });
 });
 
@@ -533,10 +550,8 @@ describe('avisos de movimentação', () => {
         });
         repository.consent.mockResolvedValue('ACCEPTED');
         await service.deliver(row.id);
-        expect(whatsapp.sendPurpose).toHaveBeenCalledWith(
-            'company',
-            '(11) 98888-7777',
-            'title_settled',
+        expect(whatsapp.sendTemplate.mock.calls[0][2]).toBe('title_settled');
+        expect(sentValues()).toEqual(
             titleFields('Acme Comércio', 'Mensalidade de novembro', 'R$ 600,00', '13/11/2026'),
         );
         expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
@@ -552,12 +567,11 @@ describe('avisos de movimentação', () => {
         });
         repository.consent.mockResolvedValue('ACCEPTED');
         await service.deliver(row.id);
-        expect(whatsapp.sendPurpose).toHaveBeenCalledWith(
-            'company',
-            expect.any(String),
-            'title_created',
-            expect.objectContaining({ TITLE_AMOUNT: 'R$ 1.250,00', TITLE_DUE_DATE: '20/11/2026' }),
-        );
+        expect(whatsapp.sendTemplate.mock.calls[0][2]).toBe('title_created');
+        expect(sentValues()).toMatchObject({
+            TITLE_AMOUNT: 'R$ 1.250,00',
+            TITLE_DUE_DATE: '20/11/2026',
+        });
     });
 
     it('usa o template escolhido na regra de evento', async () => {
@@ -571,14 +585,7 @@ describe('avisos de movimentação', () => {
         });
         repository.consent.mockResolvedValue('ACCEPTED');
         await service.deliver(row.id);
-        expect(whatsapp.sendTemplateById).toHaveBeenCalledWith(
-            'company',
-            expect.any(String),
-            'tpl-3',
-            expect.any(String),
-            expect.any(Object),
-        );
-        expect(whatsapp.sendPurpose).not.toHaveBeenCalled();
+        expect(whatsapp.sendTemplate.mock.calls[0][3]).toBe('tpl-3');
     });
 
     it('e-mail do aviso de recebimento mantém o link de descadastro', async () => {
@@ -636,5 +643,116 @@ describe('avisos de movimentação', () => {
         await service.deliver(row.id);
         expect(whatsapp.send).not.toHaveBeenCalled();
         expect(repository.finish).toHaveBeenCalledWith(row, 'CANCELLED');
+    });
+});
+
+describe('falhas com motivo', () => {
+    beforeEach(() => {
+        toParty({ channel: 'WHATSAPP' });
+        repository.consent.mockResolvedValue('ACCEPTED');
+    });
+
+    it('sem cobrança, template com link de pagamento falha na hora com o motivo e sem nova tentativa', async () => {
+        whatsapp.sendTemplate.mockRejectedValue(
+            new TemplateFillError(
+                'O template lembrete usa o link de pagamento no botão, mas este título não tem cobrança.',
+            ),
+        );
+        await expect(service.deliver(row.id)).resolves.toBeUndefined();
+        expect(repository.finish).toHaveBeenCalledWith(
+            row,
+            'FAILED',
+            'O template lembrete usa o link de pagamento no botão, mas este título não tem cobrança.',
+        );
+    });
+
+    it('erro do provedor continua em RETRYING sem motivo até a terceira tentativa', async () => {
+        whatsapp.sendTemplate.mockRejectedValue(new Error('timeout'));
+        await expect(service.deliver(row.id)).rejects.toThrow();
+        expect(repository.finish).toHaveBeenCalledWith(row, 'RETRYING');
+        row.attempts = 3;
+        await expect(service.deliver(row.id)).rejects.toThrow();
+        expect(repository.finish).toHaveBeenLastCalledWith(
+            row,
+            'FAILED',
+            'Não foi possível enviar depois de três tentativas.',
+        );
+    });
+});
+
+describe('avisos a membros por WhatsApp', () => {
+    it('conta a pagar vencida usa o uso de atraso', async () => {
+        reminder({
+            type: 'PAYABLE_OVERDUE',
+            rule: { isActive: true, templateId: 'template-1' },
+        } as Partial<MessageDelivery>);
+        await service.deliver(row.id);
+        expect(whatsapp.sendTemplate.mock.calls[0][2]).toBe('reminder_overdue');
+    });
+});
+
+describe('pedido de consentimento pela fila', () => {
+    beforeEach(() => {
+        Object.assign(row, {
+            userId: null,
+            user: null,
+            type: 'CONSENT_REQUEST',
+            partyId: 'party-1',
+            party: { name: 'Acme', email: '', phone: '(11) 98888-7777' },
+        });
+    });
+
+    it('entrega o pedido pelo serviço de consentimento, sem exigir consentimento antes', async () => {
+        consentRequests.deliver.mockResolvedValue('SENT');
+        await service.deliver(row.id);
+        expect(consentRequests.deliver).toHaveBeenCalledWith('company', 'party-1');
+        expect(repository.consent).not.toHaveBeenCalled();
+        expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
+    });
+
+    it('pedido que não tem mais como sair é cancelado', async () => {
+        consentRequests.deliver.mockResolvedValue('SKIPPED');
+        await service.deliver(row.id);
+        expect(repository.finish).toHaveBeenCalledWith(row, 'CANCELLED');
+    });
+
+    it('template sem os botões falha na hora com o motivo', async () => {
+        consentRequests.deliver.mockRejectedValue(new TemplateFillError('Sem os botões.'));
+        await service.deliver(row.id);
+        expect(repository.finish).toHaveBeenCalledWith(row, 'FAILED', 'Sem os botões.');
+    });
+});
+
+describe('consentimento do membro', () => {
+    it('o pedido do membro é entregue pelo serviço de consentimento do membro', async () => {
+        row.type = 'CONSENT_REQUEST';
+        memberConsents.deliver.mockResolvedValue('SENT');
+        await service.deliver(row.id);
+        expect(memberConsents.deliver).toHaveBeenCalledWith('company', 'user');
+        expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
+    });
+
+    it('aviso interno por WhatsApp sai com consentimento desconhecido', async () => {
+        await service.deliver(row.id);
+        expect(memberConsents.canReceive).toHaveBeenCalledWith('company', 'user');
+        expect(whatsapp.send).toHaveBeenCalled();
+    });
+
+    it('membro que recusou não recebe, e o motivo fica registrado', async () => {
+        memberConsents.canReceive.mockResolvedValue(false);
+        await service.deliver(row.id);
+        expect(whatsapp.send).not.toHaveBeenCalled();
+        expect(repository.finish).toHaveBeenCalledWith(
+            row,
+            'CANCELLED',
+            'O membro recusou avisos por WhatsApp.',
+        );
+    });
+
+    it('e-mail não depende do consentimento de WhatsApp', async () => {
+        row.channel = 'EMAIL';
+        memberConsents.canReceive.mockResolvedValue(false);
+        await service.deliver(row.id);
+        expect(mail.send).toHaveBeenCalled();
     });
 });

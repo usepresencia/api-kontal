@@ -112,7 +112,7 @@ beforeEach(() => {
 });
 
 it('Meta preenche as variáveis pelo mapeamento e o link no botão, na posição do botão', async () => {
-    await sender.sendPurpose(company, '11988887777', 'charge', fields);
+    await sender.sendTemplate(company, '11988887777', 'charge', null, fields);
 
     expect(meta.send).toHaveBeenCalledWith(
         '555',
@@ -131,7 +131,7 @@ it('Evolution monta a mensagem pelo mapeamento e completa a URL do botão', asyn
     repo.localTemplate.mockResolvedValue({ ...charge, status: 'READY', headerMedia: null });
     repo.localTemplates.mockResolvedValue([{ ...charge, status: 'READY' }]);
 
-    await sender.sendPurpose(company, '11988887777', 'charge', fields);
+    await sender.sendTemplate(company, '11988887777', 'charge', null, fields);
 
     expect(evolution.sendTemplate).toHaveBeenCalledWith(
         'instance',
@@ -152,11 +152,11 @@ it('Evolution monta a mensagem pelo mapeamento e completa a URL do botão', asyn
 
 it('sem o link de pagamento, o envio é bloqueado antes do provedor', async () => {
     await expect(
-        sender.sendPurpose(company, '11988887777', 'charge', {
+        sender.sendTemplate(company, '11988887777', 'charge', null, {
             ...fields,
             PAYMENT_LINK: undefined,
         }),
-    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    ).rejects.toMatchObject({ code: 'TEMPLATE_UNFILLED' });
     expect(meta.send).not.toHaveBeenCalled();
 });
 
@@ -171,8 +171,11 @@ it('convite sem template vinculado e com a janela fechada não tem como sair', a
 
 it('campo sem valor e sem alternativo impede o envio, sem chamar o provedor', async () => {
     await expect(
-        sender.sendPurpose(company, '11988887777', 'charge', { ...fields, TITLE_AMOUNT: '' }),
-    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+        sender.sendTemplate(company, '11988887777', 'charge', null, {
+            ...fields,
+            TITLE_AMOUNT: '',
+        }),
+    ).rejects.toMatchObject({ code: 'TEMPLATE_UNFILLED' });
     expect(meta.send).not.toHaveBeenCalled();
 });
 
@@ -220,13 +223,117 @@ it('Meta sem template vinculado vincula os padrões já aprovados e envia', asyn
         repo.bindings.mockResolvedValue([binding]);
     });
 
-    await sender.sendPurpose(company, '11988887777', 'charge', fields);
+    await sender.sendTemplate(company, '11988887777', 'charge', null, fields);
 
     expect(defaults.bindApproved).toHaveBeenCalledWith(company);
     expect(meta.send).toHaveBeenCalledOnce();
 });
 
 it('com template vinculado, não tenta vincular de novo', async () => {
-    await sender.sendPurpose(company, '11988887777', 'charge', fields);
+    await sender.sendTemplate(company, '11988887777', 'charge', null, fields);
     expect(defaults.bindApproved).not.toHaveBeenCalled();
+});
+
+describe('template escolhido na regra', () => {
+    const reminder: MessageTemplate = {
+        ...charge,
+        id: '900000003',
+        name: `${templateNamespace(company)}lembrete`,
+        bodyText: 'Olá {{1}}',
+        buttons: [{ type: 'URL', text: 'Pagar', url: 'https://kontal.test/{{1}}' }],
+    };
+    beforeEach(() => {
+        meta.templates.mockResolvedValue([charge, reminder]);
+        repo.variables.mockResolvedValue({
+            [charge.id]: mapping,
+            [reminder.id]: [{ source: 'RECIPIENT_NAME' }],
+        });
+        repo.buttonLinks.mockResolvedValue({
+            [charge.id]: [{ buttonIndex: 1, source: 'PAYMENT_LINK' }],
+            [reminder.id]: [{ buttonIndex: 0, source: 'PAYMENT_LINK' }],
+        });
+    });
+
+    it('na Evolution, o botão de site sai com a URL preenchida', async () => {
+        connect('EVOLUTION');
+        repo.localTemplates.mockResolvedValue([{ ...reminder, status: 'READY' }]);
+        repo.localTemplate.mockResolvedValue({ ...reminder, status: 'READY', headerMedia: null });
+
+        await sender.sendTemplate(company, '11988887777', 'reminder_due', reminder.id, fields);
+
+        expect(evolution.sendTemplate).toHaveBeenCalledWith(
+            'instance',
+            '5511988887777',
+            expect.objectContaining({
+                body: 'Olá Maria',
+                buttons: [expect.objectContaining({ url: 'https://kontal.test/pagar/token-123' })],
+            }),
+        );
+    });
+
+    it('na Meta, o link vai no índice do botão', async () => {
+        await sender.sendTemplate(company, '11988887777', 'reminder_due', reminder.id, fields);
+        expect(meta.send).toHaveBeenCalledWith(
+            '555',
+            'token',
+            '5511988887777',
+            reminder.name,
+            'pt_BR',
+            ['Maria'],
+            undefined,
+            [{ index: 0, text: 'pagar/token-123' }],
+        );
+    });
+
+    it('template escolhido que não atende ao uso falha com o motivo', async () => {
+        await expect(
+            sender.sendTemplate(company, '11988887777', 'consent', reminder.id, fields),
+        ).rejects.toMatchObject({ code: 'TEMPLATE_UNFILLED' });
+        expect(meta.send).not.toHaveBeenCalled();
+    });
+
+    it('sem template escolhido usa o vinculado ao uso', async () => {
+        await sender.sendTemplate(company, '11988887777', 'charge', null, fields);
+        expect(meta.send).toHaveBeenCalledWith(
+            '555',
+            'token',
+            '5511988887777',
+            charge.name,
+            'pt_BR',
+            expect.any(Array),
+            undefined,
+            [{ index: 1, text: 'pagar/token-123' }],
+        );
+    });
+
+    it('sem template escolhido nem vinculado falha com o motivo', async () => {
+        repo.bindings.mockResolvedValue([]);
+        await expect(
+            sender.sendTemplate(company, '11988887777', 'title_created', null, fields),
+        ).rejects.toMatchObject({
+            code: 'TEMPLATE_UNFILLED',
+            message: 'Nenhum template escolhido para "Título criado".',
+        });
+    });
+
+    it('o consentimento envia os ids das respostas de aceite e recusa', async () => {
+        const consent: MessageTemplate = {
+            ...charge,
+            id: '900000004',
+            name: `${templateNamespace(company)}consentimento`,
+            bodyText: 'Olá {{1}}',
+            buttons: [
+                { type: 'QUICK_REPLY', text: 'Aceito' },
+                { type: 'QUICK_REPLY', text: 'Não quero' },
+            ],
+        };
+        meta.templates.mockResolvedValue([consent]);
+        repo.variables.mockResolvedValue({ [consent.id]: [{ source: 'RECIPIENT_NAME' }] });
+        repo.buttonLinks.mockResolvedValue({});
+        repo.bindings.mockResolvedValue([
+            { purpose: 'consent', templateId: consent.id, name: consent.name, language: 'pt_BR' },
+        ]);
+        await sender.sendTemplate(company, '11988887777', 'consent', null, fields);
+        expect(meta.send.mock.calls[0][6]).toHaveLength(2);
+    });
 });

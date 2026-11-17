@@ -766,7 +766,7 @@ it('usa seleção por empresa nos envios e bloqueia template pausado após a sel
     meta.templates.mockResolvedValue([templateFixture({ status: 'PAUSED' })]);
     await expect(
         resolve(WhatsAppSenderService).send(C, '11988887777', 'invitation', 'Texto', {}),
-    ).rejects.toMatchObject({ code: 'WHATSAPP_UNAVAILABLE' });
+    ).rejects.toMatchObject({ code: 'TEMPLATE_UNFILLED' });
     expect(meta.send).not.toHaveBeenCalled();
 });
 it('mídia de cabeçalho pertence à conexão e o handle do provedor não é exposto', async () => {
@@ -933,7 +933,30 @@ it('Evolution preenche variáveis e envia botões do modelo salvo mesmo sem jane
     expect(meta.sendText).not.toHaveBeenCalled();
     expect(await db().whatsAppCustomerWindow.count()).toBe(0);
 });
-it('modelos Evolution sobrevivem à reconexão, e editar/excluir limpa a seleção', async () => {
+it('qualquer uso pode ser vinculado pela API, e a exigência do uso vem na resposta', async () => {
+    await evolutionConnection();
+    const auth = await bearer('admin');
+    const created = await api()
+        .post('/api/v1/company/whatsapp/templates')
+        .set(auth)
+        .set('X-Tenant-Id', C)
+        .send({ ...draftFixture(), bodyExamples: [] })
+        .expect(201);
+    const bind = (use: string) =>
+        api()
+            .put(`/api/v1/company/whatsapp/templates/bindings/${use}`)
+            .set(auth)
+            .set('X-Tenant-Id', C)
+            .send({ templateId: created.body.id });
+    await bind('title_created').expect(204);
+    await bind('invitation').expect(204);
+    const refused = await bind('consent').expect(400);
+    expect(refused.body.message).toMatch(/dois botões de resposta rápida/);
+    await bind('nao_existe').expect(400);
+    const bindings = await db().whatsAppTemplateBinding.findMany({ select: { purpose: true } });
+    expect(bindings.map(b => b.purpose).sort()).toEqual(['invitation', 'title_created']);
+});
+it('modelos Evolution sobrevivem à reconexão; editar mantém a seleção válida e excluir a limpa', async () => {
     let row = await evolutionConnection();
     const auth = await bearer('admin');
     const created = await api()
@@ -956,8 +979,8 @@ it('modelos Evolution sobrevivem à reconexão, e editar/excluir limpa a seleç�
         .set('X-Tenant-Id', C)
         .send({ ...draftFixture(), name: 'convite_atualizado', bodyExamples: [] })
         .expect(200);
-    expect(await db().whatsAppTemplateBinding.count()).toBe(0);
-    await bind();
+    // O template editado ainda leva o link do convite: o vínculo continua.
+    expect(await db().whatsAppTemplateBinding.count()).toBe(1);
     await api()
         .delete('/api/v1/company/whatsapp/' + row.id)
         .set(auth)
