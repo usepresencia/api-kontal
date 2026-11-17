@@ -34,7 +34,7 @@ export class UpdatePartyService {
         if (await this.parties.documentTaken(companyId, updated.document, id)) {
             throw new DomainError(
                 ErrorCode.PARTY_DOCUMENT_TAKEN,
-                'Já existe uma contraparte com este documento',
+                'Já existe um cliente ou fornecedor com este documento',
             );
         }
         if (updated.defaultPresetId) {

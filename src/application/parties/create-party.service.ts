@@ -33,7 +33,7 @@ export class CreatePartyService {
         if (await this.parties.documentTaken(companyId, party.document)) {
             throw new DomainError(
                 ErrorCode.PARTY_DOCUMENT_TAKEN,
-                'Já existe uma contraparte com este documento',
+                'Já existe um cliente ou fornecedor com este documento',
             );
         }
         if (party.defaultPresetId) {

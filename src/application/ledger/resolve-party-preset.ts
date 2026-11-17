@@ -16,14 +16,15 @@ export async function requireUsableParty(
     type: TitleType,
 ): Promise<PartyEntity> {
     const party = await tx.parties.find(companyId, partyId);
-    if (!party) throw new DomainError(ErrorCode.PARTY_NOT_FOUND, 'Contraparte não encontrada');
+    if (!party)
+        throw new DomainError(ErrorCode.PARTY_NOT_FOUND, 'Cliente ou fornecedor não encontrado');
     if (!party.isActive) {
-        throw new DomainError(ErrorCode.PARTY_INACTIVE, 'A contraparte está inativa');
+        throw new DomainError(ErrorCode.PARTY_INACTIVE, 'O cliente ou fornecedor está inativo');
     }
     if (!party.canTransact(type)) {
         throw new DomainError(
             ErrorCode.PARTY_KIND_MISMATCH,
-            'O tipo da contraparte não permite este tipo de título',
+            'Este cliente ou fornecedor não permite este tipo de título',
         );
     }
     return party;
@@ -44,7 +45,7 @@ export async function resolvePartyPreset(
     if (!presetId) {
         throw new DomainError(
             ErrorCode.PARTY_PRESET_REQUIRED,
-            'Informe o preset ou defina um preset padrão para a contraparte',
+            'Informe o preset ou defina um preset padrão para o cliente ou fornecedor',
         );
     }
     const preset = await tx.presets.find(companyId, presetId);

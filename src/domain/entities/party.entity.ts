@@ -43,7 +43,7 @@ export interface PartyInput {
 function normalize(input: PartyInput) {
     return {
         kind: input.kind,
-        name: requiredText(input.name, 'Nome da contraparte'),
+        name: requiredText(input.name, 'Nome do cliente ou fornecedor'),
         socialReason: requiredText(input.socialReason, 'Razão social'),
         document: normalizePartyDocument(input.document),
         email: optionalText(input.email, 'E-mail'),

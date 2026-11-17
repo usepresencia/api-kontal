@@ -18,7 +18,7 @@ export class DeletePartyService {
         if (await this.parties.isInUse(id)) {
             throw new DomainError(
                 ErrorCode.PARTY_IN_USE,
-                'Exclusão bloqueada: a contraparte tem títulos',
+                'Exclusão bloqueada: este cliente ou fornecedor tem títulos',
             );
         }
         await this.parties.delete(companyId, id);

@@ -31,7 +31,7 @@ export class DeletePresetService {
         if (await this.parties.presetInUse(id)) {
             throw new DomainError(
                 ErrorCode.PRESET_IN_USE,
-                'Exclusão bloqueada: o preset é padrão de uma contraparte',
+                'Exclusão bloqueada: o preset é padrão de um cliente ou fornecedor',
             );
         }
         await this.presets.delete(companyId, id);

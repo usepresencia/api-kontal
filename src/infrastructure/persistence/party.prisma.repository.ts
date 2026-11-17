@@ -111,7 +111,7 @@ export class PartyPrismaRepository implements IPartyRepository {
             if (isUniqueConstraintError(err)) {
                 throw new DomainError(
                     ErrorCode.PARTY_DOCUMENT_TAKEN,
-                    'Já existe uma contraparte com este documento',
+                    'Já existe um cliente ou fornecedor com este documento',
                 );
             }
             throw err;
