@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.19](https://github.com/usepresencia/api-kontal/compare/v0.0.18...v0.0.19) (2026-11-17)
+
+### Features
+
+- **notificacoes:** dá contexto e tom humano aos textos do e-mail ([20d84b7](https://github.com/usepresencia/api-kontal/commit/20d84b7c09ffc107c006d9ac76f84be15f69b7a6))
+- **notificacoes:** envia o template de e-mail com as variáveis da notificação ([95a4ad7](https://github.com/usepresencia/api-kontal/commit/95a4ad71147f1f421ee3a2fedf7ec664f1ab2b48))
+- **notificacoes:** mostra os detalhes do e-mail uma informação por linha ([1d3d4f3](https://github.com/usepresencia/api-kontal/commit/1d3d4f3c8b2dfe92d7593cdc88812cb6a7b58b88))
+- **notificacoes:** saúda por horário no e-mail com bom dia, boa tarde e boa noite ([4a2d631](https://github.com/usepresencia/api-kontal/commit/4a2d6315fefb6d5c496e050cc03008cfbed3c680))
+
+### Bug Fixes
+
+- **notificacoes:** chama o fornecedor do e-mail pela razão social ([3b2b301](https://github.com/usepresencia/api-kontal/commit/3b2b301fd7d7e24978b334e86cb9658b435e4f7b))
+
 ### [0.0.18](https://github.com/usepresencia/api-kontal/compare/v0.0.17...v0.0.18) (2026-11-17)
 
 ### Features
