@@ -29,15 +29,21 @@ function memoryStore(
         connections: async () => connections,
         templates: async () => templates,
         bindings: async connectionId =>
-            bindings.filter(b => b.connectionId === connectionId).map(({ purpose, templateId }) => ({ purpose, templateId })),
+            bindings
+                .filter(b => b.connectionId === connectionId)
+                .map(({ purpose, templateId }) => ({ purpose, templateId })),
         bind: async (connectionId, binding) => {
             bindings = [
-                ...bindings.filter(b => !(b.connectionId === connectionId && b.purpose === binding.purpose)),
+                ...bindings.filter(
+                    b => !(b.connectionId === connectionId && b.purpose === binding.purpose),
+                ),
                 { connectionId, purpose: binding.purpose, templateId: binding.templateId },
             ];
         },
         unbind: async (connectionId, purpose) => {
-            bindings = bindings.filter(b => !(b.connectionId === connectionId && b.purpose === purpose));
+            bindings = bindings.filter(
+                b => !(b.connectionId === connectionId && b.purpose === purpose),
+            );
         },
     };
     return { store, bindings: () => bindings };
@@ -49,7 +55,9 @@ const run = (store: TemplateRevalidationStore) =>
 
 it('vincula o título criado com botão de pagamento ao uso "título criado"', async () => {
     const created = template({
-        buttons: [{ type: 'URL', text: 'Pagar', url: 'https://kontal.test/{{1}}', link: 'PAYMENT_LINK' }],
+        buttons: [
+            { type: 'URL', text: 'Pagar', url: 'https://kontal.test/{{1}}', link: 'PAYMENT_LINK' },
+        ],
     });
     const { store, bindings } = memoryStore(evolution, [created], []);
     expect(await run(store)).toMatchObject({ bound: 1, unbound: 0 });
@@ -60,9 +68,11 @@ it('vincula o título criado com botão de pagamento ao uso "título criado"', a
 
 it('remove o vínculo de consentimento cujo template perdeu os botões', async () => {
     const consent = template({ id: 't-cons', name: 'kontal_consentimento' });
-    const { store, bindings } = memoryStore(evolution, [consent], [
-        { connectionId: 'conn', purpose: 'consent', templateId: 't-cons' },
-    ]);
+    const { store, bindings } = memoryStore(
+        evolution,
+        [consent],
+        [{ connectionId: 'conn', purpose: 'consent', templateId: 't-cons' }],
+    );
     expect(await run(store)).toMatchObject({ unbound: 1 });
     expect(bindings()).toEqual([]);
 });
@@ -94,9 +104,11 @@ it('vincula os padrões uma vez só: um uso desmarcado depois não volta no depl
 it('loga cada vínculo criado ou removido, com conexão, uso e template', async () => {
     logs.length = 0;
     const consent = template({ id: 't-cons', name: 'kontal_consentimento' });
-    const { store } = memoryStore(evolution, [template({}), consent], [
-        { connectionId: 'conn', purpose: 'consent', templateId: 't-cons' },
-    ]);
+    const { store } = memoryStore(
+        evolution,
+        [template({}), consent],
+        [{ connectionId: 'conn', purpose: 'consent', templateId: 't-cons' }],
+    );
     await run(store);
     expect(logs).toEqual([
         'conexão conn: removido o uso consent do template kontal_consentimento',

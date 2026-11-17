@@ -81,7 +81,9 @@ export async function revalidateTemplates(deps: {
                 name: template.name,
                 language: template.language,
             });
-            log(`conexão ${connection.id}: vinculado o uso ${purpose} ao template ${template.name}`);
+            log(
+                `conexão ${connection.id}: vinculado o uso ${purpose} ao template ${template.name}`,
+            );
             kept.add(purpose);
             result.bound++;
         }
