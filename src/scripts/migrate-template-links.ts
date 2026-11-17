@@ -71,7 +71,6 @@ export async function migrateTemplateLinks(deps: {
         const defaults = new Map(defaultTemplates(webUrl).map(d => [d.draft.name, d.draft]));
         for (const row of await store.localTemplates()) {
             const draft = defaults.get(row.name);
-            const links: ButtonLink[] = [];
             const buttons = row.content.buttons.flatMap((button, index) => {
                 if (button.type !== 'URL') return [button];
                 const link = button.link ?? draft?.buttons[index]?.link;
@@ -79,15 +78,18 @@ export async function migrateTemplateLinks(deps: {
                     result.removedButtons++;
                     return [];
                 }
-                links.push({ buttonIndex: index, source: link });
                 return [{ ...button, url: appLinkUrl(webUrl), link }];
             });
+            // A posição do link é a do botão depois de remover os que ficaram sem link.
+            const links: ButtonLink[] = buttons.flatMap((button, buttonIndex) =>
+                button.type === 'URL' && button.link ? [{ buttonIndex, source: button.link }] : [],
+            );
             const content = { ...row.content, buttons };
             const variables = await store.variables(row.companyId, row.id);
             const fixedVariables =
                 draft?.variables &&
                 draft.bodyText === row.content.bodyText &&
-                variables.some(variable => variable.source === 'MANUAL')
+                (variables.length === 0 || variables.some(variable => variable.source === 'MANUAL'))
                     ? draft.variables
                     : null;
             const contentChanged = !same(content, row.content);

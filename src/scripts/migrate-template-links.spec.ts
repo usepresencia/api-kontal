@@ -125,3 +125,25 @@ it('sem o endereço do app, só gera os tokens dos convites', async () => {
     ).toEqual({ templates: 0, removedButtons: 0, unbound: 0, invitations: 1 });
     expect(log).toHaveBeenCalledWith(expect.stringContaining('KONTAL_WEB_URL'));
 });
+
+it('o link vai para a posição nova do botão quando outro botão é removido', async () => {
+    const memory = memoryStore();
+    memory.templates.get('t-aviso')!.content.buttons = [
+        { type: 'URL', text: 'Externo', url: 'https://outro.test' },
+        { type: 'URL', text: 'Abrir', url: 'https://kontal.test/{{1}}', link: 'ACTION_LINK' },
+    ];
+    await migrateTemplateLinks({ store: memory.store, cipher: cipher as never, webUrl: WEB, log: () => undefined });
+    expect(memory.templates.get('t-aviso')!.content.buttons).toHaveLength(1);
+    expect(memory.links.get('t-aviso')).toEqual([{ buttonIndex: 0, source: 'ACTION_LINK' }]);
+});
+
+it('template padrão sem nenhum mapeamento ganha o mapeamento padrão', async () => {
+    const memory = memoryStore();
+    memory.variables.delete('t-convite');
+    await migrateTemplateLinks({ store: memory.store, cipher: cipher as never, webUrl: WEB, log: () => undefined });
+    expect(memory.variables.get('t-convite')).toEqual([
+        { source: 'RECIPIENT_NAME' },
+        { source: 'COMPANY_NAME' },
+        { source: 'RECIPIENT_EMAIL' },
+    ]);
+});
