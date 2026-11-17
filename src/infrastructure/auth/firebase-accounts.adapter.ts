@@ -51,4 +51,8 @@ export class FirebaseAccountsAdapter implements IFirebaseAccounts {
     async setPassword(uid: string, password: string): Promise<void> {
         await firebaseAuth().updateUser(uid, { password });
     }
+
+    async verifyEmail(uid: string): Promise<void> {
+        await firebaseAuth().updateUser(uid, { emailVerified: true });
+    }
 }

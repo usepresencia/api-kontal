@@ -16,4 +16,6 @@ export interface IFirebaseAccounts {
     /** Custom token para abrir a sessão da conta. */
     customToken(uid: string): Promise<string>;
     setPassword(uid: string, password: string): Promise<void>;
+    /** Marca o e-mail da conta como verificado. */
+    verifyEmail(uid: string): Promise<void>;
 }

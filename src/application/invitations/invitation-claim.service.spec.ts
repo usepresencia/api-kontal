@@ -25,6 +25,7 @@ const accounts = {
     create: vi.fn(),
     hasPassword: vi.fn(),
     customToken: vi.fn(),
+    verifyEmail: vi.fn(),
 };
 const toolkit = { configured: vi.fn(), signInWithCustomToken: vi.fn() };
 let service: InvitationClaimService;
@@ -86,6 +87,17 @@ describe('session', () => {
             name: 'Natan',
         });
         expect(toolkit.signInWithCustomToken).toHaveBeenCalledWith('custom');
+    });
+    it('marca o e-mail do convite como verificado antes de abrir a sessão, para o aceite valer', async () => {
+        const order: string[] = [];
+        accounts.verifyEmail.mockImplementation(async () => void order.push('verify'));
+        accounts.customToken.mockImplementation(async () => {
+            order.push('token');
+            return 'custom';
+        });
+        await service.session(token);
+        expect(accounts.verifyEmail).toHaveBeenCalledWith('fb-1');
+        expect(order).toEqual(['verify', 'token']);
     });
     it('conta com senha não abre sessão pelo link', async () => {
         accounts.findByEmail.mockResolvedValue({ uid: 'fb-1', memberships: [] });

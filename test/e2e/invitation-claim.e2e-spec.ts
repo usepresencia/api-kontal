@@ -25,6 +25,9 @@ beforeEach(async () => {
 
 /** Cria o convite e devolve o token do link, como a entrega o monta. */
 async function invitationToken(email: string) {
+    return (await invitation(email)).token;
+}
+async function invitation(email: string) {
     const created = await api()
         .post('/api/v1/company/invitations')
         .set(await bearer('admin'))
@@ -34,14 +37,15 @@ async function invitationToken(email: string) {
     const row = await db().companyInvitation.findUniqueOrThrow({
         where: { id: created.body.id },
     });
-    return resolve<ICredentialCipher>(CREDENTIAL_CIPHER).decrypt(
+    const token = resolve<ICredentialCipher>(CREDENTIAL_CIPHER).decrypt(
         row.claimTokenCiphertext!,
         `invitation:${row.id}`,
     );
+    return { id: row.id, token };
 }
 
-it('o convidado novo entra pelo link, define a senha e depois só entra pelo login', async () => {
-    const token = await invitationToken('convidado.novo@presencia.test');
+it('o convidado novo entra pelo link, define a senha, aceita e depois só entra pelo login', async () => {
+    const { id, token } = await invitation('convidado.novo@presencia.test');
 
     const preview = await api().get(`/api/v1/public/invitations/${token}`).expect(200);
     expect(preview.body).toMatchObject({ account: 'NEW', invitedEmail: 'co***@presencia.test' });
@@ -62,6 +66,8 @@ it('o convidado novo entra pelo link, define a senha e depois só entra pelo log
         .set(auth)
         .send({ password: 'outra-senha' })
         .expect(409);
+    const accepted = await api().post(`/api/v1/invitations/${id}/accept`).set(auth).expect(200);
+    expect(accepted.body).toEqual({ companyId: C });
 
     expect((await api().get(`/api/v1/public/invitations/${token}`)).body.account).toBe('PASSWORD');
     await api().post(`/api/v1/public/invitations/${token}/session`).expect(409);

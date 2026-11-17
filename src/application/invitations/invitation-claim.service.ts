@@ -87,6 +87,8 @@ export class InvitationClaimService {
                 email: invite.email,
                 ...(invite.name ? { name: invite.name } : {}),
             }));
+        // O dono indicou este e-mail no convite e o link só chega por ele: vale como verificação.
+        await this.accounts.verifyEmail(account.uid);
         return this.toolkit.signInWithCustomToken(await this.accounts.customToken(account.uid));
     }
 
