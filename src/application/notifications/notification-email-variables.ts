@@ -103,6 +103,18 @@ const EVENT_TYPES = new Set<NotificationType>([
     'RECEIVABLE_RECEIVED',
 ]);
 
+/**
+ * Como chamar o cliente ou fornecedor: a razão social, que diz quem é de fato; o apelido do
+ * cadastro vai junto nos detalhes quando difere dela.
+ */
+function partyDisplay(title: { partyName: string | null; partySocialReason: string | null }) {
+    const name = title.partyName?.trim() || null;
+    const legal = title.partySocialReason?.trim() || null;
+    const main = legal ?? name;
+    if (!main) return { main: null, detail: null };
+    return { main, detail: name && name !== main ? `${main} (${name})` : main };
+}
+
 /** Texto genérico para avisos que não falam de um título. */
 function genericCopy(row: MessageDelivery): Copy {
     return {
@@ -119,12 +131,13 @@ function memberCopy(row: MessageDelivery, now: Date): Copy {
     const title = row.titleRecord!;
     const payable = row.type.startsWith('PAYABLE');
     const value = brl(row.amount ?? title.amount);
-    const party = title.partyName ?? (payable ? 'o fornecedor' : 'o cliente');
+    const shown = partyDisplay(title);
+    const party = shown.main ?? (payable ? 'o fornecedor' : 'o cliente');
     const due = title.expirationDate;
     const eventDate =
         EVENT_TYPES.has(row.type) && row.expirationSnapshot ? row.expirationSnapshot : due;
-    const partyLine: Detail[] = title.partyName
-        ? [[payable ? 'Fornecedor' : 'Cliente', title.partyName]]
+    const partyLine: Detail[] = shown.detail
+        ? [[payable ? 'Fornecedor' : 'Cliente', shown.detail]]
         : [];
     const details = (dateLabel: string, date: Date): Detail[] => [
         ...partyLine,

@@ -33,6 +33,8 @@ export interface MessageDelivery {
         amount: number;
         /** Cliente ou fornecedor do título, para dar contexto ao aviso. */
         partyName: string | null;
+        /** Razão social do cliente ou fornecedor, quando o nome do cadastro é um apelido. */
+        partySocialReason: string | null;
     } | null;
     rule: { isActive: boolean; templateId: string | null } | null;
     company: { isActive: boolean; name: string };

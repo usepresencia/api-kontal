@@ -24,6 +24,7 @@ const row = (patch: Partial<MessageDelivery>): MessageDelivery =>
             amount: 86.05,
             expirationDate: day('2026-11-20'),
             partyName: 'DAS MEI',
+            partySocialReason: 'Receita Federal',
         },
         ...patch,
     }) as MessageDelivery;
@@ -45,11 +46,11 @@ describe('conta a pagar que vence em breve, para o membro', () => {
             titulo_notificacao: 'Conta a pagar vence em 3 dias',
             resumo_notificacao: 'DARF - SIMPLES NACIONAL Ref.: nov/2026 vence em 20/11/2026.',
             mensagem:
-                'Passando para lembrar: a conta de R$ 86,05 com DAS MEI vence em 3 dias (20/11/2026). Se o pagamento já está programado, pode ficar tranquilo. Se ainda não, dá tempo de resolver pelo Kontal.',
+                'Passando para lembrar: a conta de R$ 86,05 com Receita Federal vence em 3 dias (20/11/2026). Se o pagamento já está programado, pode ficar tranquilo. Se ainda não, dá tempo de resolver pelo Kontal.',
             titulo_detalhes: 'DETALHES DO TÍTULO',
             detalhes:
-                'Fornecedor: DAS MEI · Valor: R$ 86,05 · Vencimento: 20/11/2026 · Empresa: Presencia Ltda',
-            preheader: 'R$ 86,05 com DAS MEI vence em 3 dias (20/11/2026).',
+                'Fornecedor: Receita Federal (DAS MEI) · Valor: R$ 86,05 · Vencimento: 20/11/2026 · Empresa: Presencia Ltda',
+            preheader: 'R$ 86,05 com Receita Federal vence em 3 dias (20/11/2026).',
             nome: 'Cesar',
             categoria_notificacao: 'CONTA A PAGAR',
             status_notificacao: 'A VENCER',
@@ -77,7 +78,7 @@ describe('outros avisos ao membro', () => {
             titleRecord: { ...row({}).titleRecord!, expirationDate: day('2026-11-14') },
         });
         expect(vars.mensagem).toBe(
-            'A conta de R$ 86,05 com DAS MEI venceu há 3 dias (14/11/2026) e ainda aparece em aberto. Se você já pagou, registre a baixa no Kontal para manter tudo em dia.',
+            'A conta de R$ 86,05 com Receita Federal venceu há 3 dias (14/11/2026) e ainda aparece em aberto. Se você já pagou, registre a baixa no Kontal para manter tudo em dia.',
         );
         expect(vars.resumo_notificacao).toBe(
             'DARF - SIMPLES NACIONAL Ref.: nov/2026 venceu em 14/11/2026.',
@@ -89,7 +90,12 @@ describe('outros avisos ao membro', () => {
             type: 'RECEIVABLE_RECEIVED',
             amount: 600,
             expirationSnapshot: day('2026-11-13'),
-            titleRecord: { ...row({}).titleRecord!, partyName: 'Acme Comércio', status: 'SETTLED' },
+            titleRecord: {
+                ...row({}).titleRecord!,
+                partyName: 'Acme Comércio',
+                partySocialReason: 'Acme Comércio',
+                status: 'SETTLED',
+            },
         });
         expect(vars.mensagem).toBe(
             'Boa notícia: o recebimento de R$ 600,00 de Acme Comércio foi registrado em 13/11/2026.',
@@ -101,7 +107,7 @@ describe('outros avisos ao membro', () => {
 
     it('título criado avisa o registro novo', () => {
         expect(member({ type: 'PAYABLE_CREATED' }).mensagem).toBe(
-            'Uma nova conta a pagar foi registrada: R$ 86,05 para DAS MEI, com vencimento em 20/11/2026.',
+            'Uma nova conta a pagar foi registrada: R$ 86,05 para Receita Federal, com vencimento em 20/11/2026.',
         );
     });
 
@@ -187,7 +193,7 @@ describe('detalhes em uma informação por linha', () => {
     it('detalhes_html separa cada informação com quebra de linha e destaca o rótulo', () => {
         expect(member({}).detalhes_html).toBe(
             [
-                `${label('Fornecedor')} DAS MEI`,
+                `${label('Fornecedor')} Receita Federal (DAS MEI)`,
                 `${label('Valor')} R$ 86,05`,
                 `${label('Vencimento')} 20/11/2026`,
                 `${label('Empresa')} Presencia Ltda`,
@@ -197,13 +203,17 @@ describe('detalhes em uma informação por linha', () => {
 
     it('detalhes continua numa linha só, para o template que ainda usa {{detalhes}}', () => {
         expect(member({}).detalhes).toBe(
-            'Fornecedor: DAS MEI · Valor: R$ 86,05 · Vencimento: 20/11/2026 · Empresa: Presencia Ltda',
+            'Fornecedor: Receita Federal (DAS MEI) · Valor: R$ 86,05 · Vencimento: 20/11/2026 · Empresa: Presencia Ltda',
         );
     });
 
     it('escapa HTML vindo de cadastros, nos dois formatos', () => {
         const vars = member({
-            titleRecord: { ...row({}).titleRecord!, partyName: 'Loja <b>"X"</b> & Cia' },
+            titleRecord: {
+                ...row({}).titleRecord!,
+                partyName: 'Loja <b>"X"</b> & Cia',
+                partySocialReason: null,
+            },
         });
         expect(vars.detalhes_html).toContain('Loja &lt;b&gt;&quot;X&quot;&lt;/b&gt; &amp; Cia');
         expect(vars.detalhes_html).not.toContain('<b>');
@@ -219,5 +229,31 @@ describe('detalhes em uma informação por linha', () => {
         expect(vars.detalhes_html?.split('<br>')[0]).toBe(
             `${label('Referente a')} DARF - SIMPLES NACIONAL Ref.: nov/2026`,
         );
+    });
+});
+
+describe('quem é o fornecedor ou cliente', () => {
+    it('usa a razão social na mensagem e mostra o apelido ao lado nos detalhes', () => {
+        const vars = member({});
+        expect(vars.mensagem).toContain('com Receita Federal');
+        expect(vars.mensagem).not.toContain('DAS MEI');
+        expect(vars.detalhes).toContain('Fornecedor: Receita Federal (DAS MEI)');
+    });
+
+    it('razão social igual ao nome ou ausente mantém o nome, sem repetir', () => {
+        for (const partySocialReason of ['DAS MEI', null, '  ']) {
+            const vars = member({
+                titleRecord: { ...row({}).titleRecord!, partySocialReason },
+            });
+            expect(vars.mensagem).toContain('com DAS MEI');
+            expect(vars.detalhes).toContain('Fornecedor: DAS MEI ·');
+        }
+    });
+
+    it('sem nome do cadastro, usa a razão social sozinha', () => {
+        const vars = member({
+            titleRecord: { ...row({}).titleRecord!, partyName: null },
+        });
+        expect(vars.detalhes).toContain('Fornecedor: Receita Federal ·');
     });
 });

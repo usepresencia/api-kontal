@@ -48,7 +48,7 @@ export class MessageDeliveryPrismaRepository implements IMessageDeliveryReposito
                         expirationDate: true,
                         description: true,
                         amount: true,
-                        party: { select: { name: true } },
+                        party: { select: { name: true, socialReason: true } },
                         charge: { select: { publicToken: true, status: true } },
                     },
                 },
@@ -84,6 +84,7 @@ export class MessageDeliveryPrismaRepository implements IMessageDeliveryReposito
                       description: row.titleRecord.description,
                       amount: Number(row.titleRecord.amount),
                       partyName: row.titleRecord.party?.name ?? null,
+                      partySocialReason: row.titleRecord.party?.socialReason ?? null,
                   }
                 : null,
         };
