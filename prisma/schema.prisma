@@ -805,6 +805,8 @@ model NotificationDelivery {
   attempts           Int                @default(0)
   availableAt        DateTime           @default(now())
   lockedUntil        DateTime?
+  /// Motivo curto, em português, da falha do envio.
+  failureReason      String?
   createdAt          DateTime           @default(now())
   user               User?              @relation(fields: [userId], references: [id], onDelete: Cascade)
   company            Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)

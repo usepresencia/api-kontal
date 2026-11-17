@@ -19,26 +19,26 @@ import { isEventType } from '@/domain/reminders/event-rule.js';
 import { PartyConsentService } from '@/application/consent/party-consent.service.js';
 import { InvitationDeliveryService } from '@/application/invitations/invitation-delivery.service.js';
 import { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
-import type { TemplateFields } from '@/domain/whatsapp/whatsapp-template.js';
+import { TemplateFillError, type TemplateUse } from '@/domain/whatsapp/whatsapp-template.js';
+import type { NotificationType } from '@/domain/notifications/notification.repository.interface.js';
+import { deliveryFieldValues } from './delivery-fields.js';
 import { appUrl } from '@/domain/web/app-url.js';
 
-const PARTY_PURPOSE: Record<
-    string,
-    'reminder_due' | 'reminder_overdue' | 'title_created' | 'title_settled'
-> = {
+/** Uso do template para cada tipo de aviso de título. */
+const USE_BY_TYPE: Partial<Record<NotificationType, TemplateUse>> = {
+    PAYABLE_DUE: 'reminder_due',
     RECEIVABLE_DUE: 'reminder_due',
+    PAYABLE_OVERDUE: 'reminder_overdue',
     RECEIVABLE_OVERDUE: 'reminder_overdue',
+    PAYABLE_CREATED: 'title_created',
     RECEIVABLE_CREATED: 'title_created',
+    PAYABLE_PAID: 'title_settled',
     RECEIVABLE_RECEIVED: 'title_settled',
 };
+const EXHAUSTED = 'Não foi possível enviar depois de três tentativas.';
 /** Avisos que levam o link de pagamento quando o título tem cobrança ativa. */
 const PAYABLE_BY_LINK = new Set(['RECEIVABLE_DUE', 'RECEIVABLE_OVERDUE', 'RECEIVABLE_CREATED']);
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);
-const money = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 });
-const brDate = (date: Date) => {
-    const iso = dayOf(date);
-    return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-};
 
 /** Um lembrete só vale se o título segue em aberto, com o mesmo vencimento, e a regra segue ativa. */
 function reminderStillValid(row: MessageDelivery): boolean {
@@ -67,20 +67,6 @@ export class MessageDeliveryService {
         private readonly config: ConfigService<Env, true>,
         private readonly partyConsent: PartyConsentService,
     ) {}
-    /** Campos de um aviso de título: nome, descrição, valor e data. */
-    private titleFields(row: MessageDelivery, recipientName: string): TemplateFields {
-        const title = row.titleRecord!;
-        return {
-            RECIPIENT_NAME: recipientName,
-            TITLE_DESCRIPTION: title.description,
-            TITLE_AMOUNT: `R$ ${money.format(row.amount ?? title.amount)}`,
-            TITLE_DUE_DATE: brDate(
-                isEventType(row.type) && row.expirationSnapshot
-                    ? row.expirationSnapshot
-                    : title.expirationDate,
-            ),
-        };
-    }
     /** Envia o lembrete à contraparte: e-mail com link de descadastro ou WhatsApp por template. */
     private paymentLink(row: MessageDelivery): string | null {
         const base = this.config.get('KONTAL_WEB_URL', { infer: true });
@@ -110,49 +96,25 @@ export class MessageDeliveryService {
             });
             return;
         }
-        const fields = this.titleFields(row, party.name);
-        const purpose = PARTY_PURPOSE[row.type] ?? 'reminder_due';
-        const templateId = row.templateId ?? row.rule?.templateId;
-        if (templateId)
-            await this.whatsapp.sendTemplate(
-                row.companyId,
-                party.phone,
-                purpose,
-                templateId,
-                fields,
-            );
-        else if (payment) await this.sendWithLink(row, party.phone, fields, payment);
-        else await this.whatsapp.sendTemplate(row.companyId, party.phone, purpose, null, fields);
-    }
-    /** Usa o template de cobrança; se a conexão ainda não o tem, cai no aviso comum, sem o link. */
-    private async sendWithLink(
-        row: MessageDelivery,
-        phone: string,
-        fields: TemplateFields,
-        link: string,
-    ) {
-        try {
-            await this.whatsapp.sendTemplate(row.companyId, phone, 'charge', null, {
-                ...fields,
-                PAYMENT_LINK: link,
-            });
-        } catch (error) {
-            if (!(error instanceof DomainError) || error.code !== ErrorCode.WHATSAPP_NOT_CONFIGURED)
-                throw error;
-            await this.whatsapp.sendTemplate(
-                row.companyId,
-                phone,
-                PARTY_PURPOSE[row.type] ?? 'reminder_due',
-                null,
-                fields,
-            );
-        }
+        await this.whatsapp.sendTemplate(
+            row.companyId,
+            party.phone,
+            USE_BY_TYPE[row.type] ?? 'reminder_due',
+            row.templateId ?? row.rule?.templateId ?? null,
+            fields =>
+                deliveryFieldValues(
+                    row,
+                    { name: party.name, phone: party.phone, paymentLink: payment },
+                    fields,
+                ),
+        );
     }
     async deliver(id: string): Promise<void> {
         const row = await this.repository.claim(id);
         if (!row) return;
         let status: MessageDeliveryStatus = 'CANCELLED';
         let failure: unknown;
+        let reason: string | null = null;
         try {
             if (row.company.isActive && row.invitation) {
                 const invite = row.invitation;
@@ -221,12 +183,19 @@ export class MessageDeliveryService {
                             },
                         });
                     } else if (row.user.phone && row.titleRecord && ownerTemplateId(row)) {
+                        const phone = row.user.phone;
+                        const name = row.user.name.split(' ')[0];
                         await this.whatsapp.sendTemplate(
                             row.companyId,
-                            row.user.phone,
-                            PARTY_PURPOSE[row.type] ?? 'reminder_due',
+                            phone,
+                            USE_BY_TYPE[row.type] ?? 'reminder_due',
                             ownerTemplateId(row),
-                            this.titleFields(row, row.user.name.split(' ')[0]),
+                            fields =>
+                                deliveryFieldValues(
+                                    row,
+                                    { name, phone, paymentLink: null },
+                                    fields,
+                                ),
                         );
                     } else {
                         if (!row.user.phone) throw new Error('Phone missing');
@@ -246,10 +215,17 @@ export class MessageDeliveryService {
                 }
             }
         } catch (error) {
-            failure = error;
-            status = row.attempts >= 3 ? 'FAILED' : 'RETRYING';
+            if (error instanceof TemplateFillError) {
+                status = 'FAILED';
+                reason = error.message;
+            } else {
+                failure = error;
+                status = row.attempts >= 3 ? 'FAILED' : 'RETRYING';
+                if (status === 'FAILED') reason = EXHAUSTED;
+            }
         }
-        await this.repository.finish(row, status);
+        if (reason) await this.repository.finish(row, status, reason);
+        else await this.repository.finish(row, status);
         // Propaga só o erro seguro para o Redis.
         if (failure) throw new Error('Falha temporária no envio da mensagem.');
     }

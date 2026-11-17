@@ -40,7 +40,7 @@ export class MessageDeliveryPrismaRepository implements IMessageDeliveryReposito
                         },
                     },
                 },
-                company: { select: { isActive: true } },
+                company: { select: { isActive: true, name: true } },
                 party: { select: { name: true, email: true, phone: true } },
                 titleRecord: {
                     select: {
@@ -100,12 +100,13 @@ export class MessageDeliveryPrismaRepository implements IMessageDeliveryReposito
             })) ?? defaultNotificationPreference(type)
         );
     }
-    async finish(row: MessageDelivery, status: MessageDeliveryStatus) {
+    async finish(row: MessageDelivery, status: MessageDeliveryStatus, failureReason?: string) {
         await this.db.$transaction(async tx => {
             const result = await tx.notificationDelivery.updateMany({
                 where: { id: row.id, status: 'SENDING', attempts: row.attempts },
                 data: {
                     status,
+                    failureReason: failureReason?.slice(0, 300) ?? null,
                     lockedUntil: null,
                     availableAt: new Date(Date.now() + 60_000 * 2 ** (row.attempts - 1)),
                 },

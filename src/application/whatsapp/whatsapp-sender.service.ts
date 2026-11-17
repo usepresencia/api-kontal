@@ -20,13 +20,18 @@ import {
 import { CONSENT_BUTTON_IDS } from '@/domain/consent/parse-consent-reply.js';
 import {
     TemplateFillError,
+    templateFields,
     useLabel,
     type LocalMessageTemplate,
     type TemplateFields,
     type TemplateUse,
+    type VariableField,
 } from '@/domain/whatsapp/whatsapp-template.js';
 import { WhatsAppDefaultTemplatesService } from './whatsapp-default-templates.service.js';
 import { WhatsAppTemplateDeliveryService } from './whatsapp-template-delivery.service.js';
+
+/** Valores do envio, ou a função que monta só os campos que o template pede. */
+export type TemplateValues = TemplateFields | ((fields: VariableField[]) => TemplateFields);
 
 const CONSENT_REQUEST_BUTTON_IDS = [CONSENT_BUTTON_IDS.accept, CONSENT_BUTTON_IDS.refuse];
 
@@ -60,10 +65,14 @@ export class WhatsAppSenderService {
         row: WhatsAppConnection,
         recipient: string,
         template: LocalMessageTemplate,
-        values: TemplateFields,
+        values: TemplateValues,
         buttonIds?: string[],
     ) {
-        const prepared = this.templates.prepare(row.provider, template, values);
+        const prepared = this.templates.prepare(
+            row.provider,
+            template,
+            typeof values === 'function' ? values(templateFields(template)) : values,
+        );
         if (prepared.kind === 'EVOLUTION') {
             await this.evolution.sendTemplate(row.instanceName!, recipient, {
                 ...prepared.message,
@@ -138,7 +147,7 @@ export class WhatsAppSenderService {
         phone: string,
         use: TemplateUse,
         templateId: string | null,
-        values: TemplateFields,
+        values: TemplateValues,
     ) {
         const recipient = normalizeWhatsAppPhone(phone);
         if (!recipient)
