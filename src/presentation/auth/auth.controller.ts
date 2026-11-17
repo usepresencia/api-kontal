@@ -21,15 +21,15 @@ export class AuthController {
         private readonly passwords: AccountPasswordService,
     ) {}
 
-    /** Senha de quem entrou pelo link do convite e ainda não tem uma. */
+    /** Senha de quem entrou pelo link do convite; devolve o ID token da sessão nova. */
     @InviteeAccess()
     @Post('password')
-    @HttpCode(204)
-    async setPassword(
+    @HttpCode(200)
+    setPassword(
         @CurrentUser() user: SessionUser,
         @Body(new ZodValidationPipe(passwordSchema)) body: z.infer<typeof passwordSchema>,
     ) {
-        await this.passwords.set(user.firebaseUid, body.password);
+        return this.passwords.set(user.firebaseUid, body.password);
     }
 
     @InviteeAccess()

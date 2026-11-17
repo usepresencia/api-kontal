@@ -60,16 +60,19 @@ it('o convidado novo entra pelo link, define a senha, aceita e depois só entra 
     // O Firebase registra a revogação por segundo; evita depender de salvar a senha
     // no mesmo segundo em que a sessão do convite foi emitida.
     await new Promise(resolve => setTimeout(resolve, 1100));
-    await api()
+    // Trocar a senha revoga a sessão do link: a resposta traz a sessão nova.
+    const renewed = await api()
         .post('/api/v1/auth/password')
         .set(auth)
         .send({ password: 'senha-segura' })
-        .expect(204);
+        .expect(200);
+    expect(renewed.body.idToken).toEqual(expect.any(String));
     await api().get('/api/v1/auth/me').set(auth).expect(401);
-    auth.Authorization = `Bearer ${await emulatorTokenWithPassword(
-        'convidado.novo@presencia.test',
-        'senha-segura',
-    )}`;
+    auth.Authorization = `Bearer ${renewed.body.idToken}`;
+    await api().get('/api/v1/auth/me').set(auth).expect(200);
+    expect(
+        await emulatorTokenWithPassword('convidado.novo@presencia.test', 'senha-segura'),
+    ).toEqual(expect.any(String));
     await api()
         .post('/api/v1/auth/password')
         .set(auth)
