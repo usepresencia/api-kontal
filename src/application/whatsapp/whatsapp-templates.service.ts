@@ -1,10 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '@/config/env.schema.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { pageOffset, type PageRequest } from '@/domain/pagination.js';
 import { validationError } from '@/domain/whatsapp/whatsapp-errors.js';
 import {
     WHATSAPP_TEMPLATE_REPOSITORY,
+    appLinkUrl,
     compatibleTemplate,
     isDynamicUrl,
     templateNamespace,
@@ -39,7 +42,23 @@ export class WhatsAppTemplatesService {
         @Inject(WHATSAPP_TEMPLATE_REPOSITORY)
         private readonly repository: IWhatsAppTemplateRepository,
         private readonly catalogs: WhatsAppTemplateCatalogService,
+        private readonly config: ConfigService<Env, true>,
     ) {}
+    /** Botões de site com a URL do app; os demais como vieram. */
+    private withAppLinks(draft: TemplateDraft): TemplateDraft {
+        if (!draft.buttons.some(b => b.type === 'URL')) return draft;
+        const webUrl = this.config.get('KONTAL_WEB_URL', { infer: true });
+        if (!webUrl)
+            throw validationError(
+                'Configure o endereço do app (KONTAL_WEB_URL) para usar botão de site.',
+            );
+        return {
+            ...draft,
+            buttons: draft.buttons.map(b =>
+                b.type === 'URL' ? { ...b, url: appLinkUrl(webUrl) } : b,
+            ),
+        };
+    }
     private view(companyId: string, template: MessageTemplate) {
         return { ...template, name: template.name.slice(templateNamespace(companyId).length) };
     }
@@ -117,8 +136,16 @@ export class WhatsAppTemplatesService {
             });
         return components;
     }
-    async save(companyId: string, draft: TemplateDraft, id?: string) {
+    async save(companyId: string, input: TemplateDraft, id?: string) {
+        const draft = this.withAppLinks(input);
         const saved = await this.persist(companyId, draft, id);
+        await this.repository.saveButtonLinks(
+            companyId,
+            saved.id,
+            draft.buttons.flatMap((b, buttonIndex) =>
+                b.type === 'URL' && b.link ? [{ buttonIndex, source: b.link }] : [],
+            ),
+        );
         await this.repository.saveVariables(
             companyId,
             saved.id,

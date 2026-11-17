@@ -29,7 +29,8 @@
         "release": "standard-version",
         "commit": "cz",
         "prepare": "husky",
-        "provision:presencia": "node dist/scripts/provision-presencia-ltda.js"
+        "provision:presencia": "node dist/scripts/provision-presencia-ltda.js",
+        "migrate:template-links": "node dist/scripts/migrate-template-links.js"
     },
     "dependencies": {
         "@nestjs/common": "^12.0.1",

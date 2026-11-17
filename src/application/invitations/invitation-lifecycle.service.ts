@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import type { MembershipRole } from '@/domain/auth/membership-role.js';
 import type { SessionUser } from '@/domain/auth/session-user.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
@@ -21,6 +22,11 @@ import {
 } from '@/domain/invitations/invitation.policy.js';
 import { NotificationType } from '@/domain/notifications/notification.repository.interface.js';
 import { normalizeWhatsAppPhone } from '@/domain/whatsapp/whatsapp.ports.js';
+import { newInvitationToken } from '@/domain/invitations/invitation-token.js';
+import {
+    CREDENTIAL_CIPHER,
+    type ICredentialCipher,
+} from '@/domain/whatsapp/credential-cipher.port.js';
 
 const unavailable = () =>
     new DomainError(ErrorCode.INVITATION_UNAVAILABLE, 'Convite não encontrado ou indisponível.');
@@ -32,7 +38,18 @@ const conflict = () =>
 
 @Injectable()
 export class InvitationLifecycleService {
-    constructor(@Inject(INVITATION_UNIT_OF_WORK) private readonly work: IInvitationUnitOfWork) {}
+    constructor(
+        @Inject(INVITATION_UNIT_OF_WORK) private readonly work: IInvitationUnitOfWork,
+        @Inject(CREDENTIAL_CIPHER) private readonly cipher: ICredentialCipher,
+    ) {}
+    /** Novo token do link do convite: o hash para encontrá-lo e o texto cifrado para a entrega. */
+    private claimToken(invitationId: string) {
+        const { token, hash } = newInvitationToken();
+        return {
+            claimTokenHash: hash,
+            claimTokenCiphertext: this.cipher.encrypt(token, `invitation:${invitationId}`),
+        };
+    }
     private async activeCompany(tx: InvitationTransaction, companyId: string) {
         const company = await tx.company(companyId);
         if (!company?.isActive)
@@ -85,8 +102,9 @@ export class InvitationLifecycleService {
             const existing = await tx.invitationByEmail(companyId, email);
             if (existing?.status === 'PENDING' && existing.expiresAt > now) throw conflict();
             await this.allowSend(tx, companyId, invitedById, now, existing?.lastSentAt);
+            const invitationId = existing?.id ?? randomUUID();
             const invitation = await tx.save({
-                id: existing?.id ?? randomUUID(),
+                id: invitationId,
                 companyId,
                 email,
                 deliveryChannels: input.deliveryChannels ?? ['EMAIL'],
@@ -100,6 +118,7 @@ export class InvitationLifecycleService {
                 lastSentAt: now,
                 acceptedAt: null,
                 company: { name: company.name },
+                ...this.claimToken(invitationId),
             });
             await tx.recordSend(invitation.id, companyId, invitedById, now);
             if (recipient)
@@ -127,6 +146,7 @@ export class InvitationLifecycleService {
                 lastSentAt: now,
                 expiresAt: new Date(now.getTime() + INVITATION_LIFETIME_MS),
                 deliveryStatus: 'PENDING',
+                ...this.claimToken(id),
             });
             await tx.recordSend(id, companyId, invitedById, now);
             return saved;
@@ -139,7 +159,7 @@ export class InvitationLifecycleService {
             await tx.save({ ...invite, status: 'REVOKED' });
         });
     }
-    accept(id: string, user: SessionUser): Promise<{ companyId: string }> {
+    accept(id: string, user: SessionUser): Promise<{ companyId: string; role: MembershipRole }> {
         return this.work.transaction(async tx => {
             const invite = await tx.invitation(id);
             if (!invite) throw unavailable();
@@ -152,7 +172,7 @@ export class InvitationLifecycleService {
             await this.activeCompany(tx, invite.companyId);
             const existing = await tx.membership(invite.companyId, user.userId);
             if (invite.status === 'ACCEPTED' && existing?.isActive)
-                return { companyId: invite.companyId };
+                return { companyId: invite.companyId, role: existing.role };
             const now = new Date();
             requirePendingInvitation(invite, now);
             if (!existing?.isActive)
@@ -165,7 +185,11 @@ export class InvitationLifecycleService {
                 description: `${user.name} aceitou o convite para acessar a empresa.`,
                 type: NotificationType.INVITATION_ACCEPTED,
             });
-            return { companyId: invite.companyId };
+            // Vínculo ativo é mantido como está: vale o papel dele, não o do convite.
+            return {
+                companyId: invite.companyId,
+                role: existing?.isActive ? existing.role : invite.role,
+            };
         });
     }
 }

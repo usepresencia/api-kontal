@@ -9,5 +9,8 @@ fi
 echo "Running Prisma migrations..."
 npx prisma migrate deploy
 
+echo "Migrating WhatsApp template links and invitation tokens..."
+node dist/scripts/migrate-template-links.js || echo "Template link migration failed; the app starts anyway."
+
 echo "Starting app..."
 exec "$@"

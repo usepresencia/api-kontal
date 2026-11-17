@@ -1,4 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '@/config/env.schema.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { validationError } from '@/domain/whatsapp/whatsapp-errors.js';
@@ -6,6 +8,7 @@ import {
     WHATSAPP_TEMPLATE_REPOSITORY,
     compatibleTemplate,
     renderEvolutionTemplate,
+    buttonLinkParameters,
     resolveTemplateParameters,
     templateNamespace,
     templateVariables,
@@ -34,6 +37,7 @@ export class WhatsAppTemplateDeliveryService {
         @Inject(WHATSAPP_TEMPLATE_REPOSITORY)
         private readonly repository: IWhatsAppTemplateRepository,
         private readonly catalog: WhatsAppTemplateCatalogService,
+        private readonly config: ConfigService<Env, true>,
     ) {}
     /** Situação do template escolhido para o uso informado e se o envio pode seguir com ele. */
     async bindingStatus(companyId: string, purpose: TemplatePurpose) {
@@ -93,28 +97,35 @@ export class WhatsAppTemplateDeliveryService {
         companyId: string,
         purpose: TemplatePurpose,
         fields: TemplateFields,
-        buttonUrlSuffix?: string,
     ) {
         const { row } = await this.catalog.context(companyId);
         if (row.provider !== 'EVOLUTION') return null;
         const binding = (await this.repository.bindings(row.id)).find(b => b.purpose === purpose);
         if (!binding) return null;
-        const local = await this.repository.localTemplate(companyId, binding.templateId);
-        const template = local && {
-            ...local,
-            variables: (await this.repository.variables(companyId))[local.id],
-        };
+        const { templates } = await this.catalog.catalog(companyId);
+        const mapped = templates.find(t => t.id === binding.templateId);
+        const local = mapped && (await this.repository.localTemplate(companyId, mapped.id));
+        const template = mapped && local && { ...mapped, headerMedia: local.headerMedia };
         if (!template || !compatibleTemplate(template, purpose, 'EVOLUTION'))
             throw new DomainError(
                 ErrorCode.WHATSAPP_UNAVAILABLE,
                 'O template selecionado está indisponível ou incompatível. Atualize os templates no perfil.',
             );
         const parameters = this.parametersFor(template, purpose, fields);
+        const buttonLinks = this.urlButtonsFor(template, purpose, fields);
         try {
-            return renderEvolutionTemplate(template, parameters, buttonUrlSuffix);
+            return renderEvolutionTemplate(template, parameters, buttonLinks);
         } catch {
             throw unfilled();
         }
+    }
+    /** Parâmetro de cada botão de site, pelo link mapeado; vazio sem botão de site. */
+    urlButtonsFor(template: MessageTemplate, purpose: TemplatePurpose, fields: TemplateFields) {
+        if (!template.buttons.some(b => b.type === 'URL')) return [];
+        const webUrl = this.config.get('KONTAL_WEB_URL', { infer: true });
+        const buttons = webUrl && buttonLinkParameters(template, purpose, fields, webUrl);
+        if (!buttons) throw unfilled();
+        return buttons;
     }
     /** Valores das variáveis do template pelo mapeamento, com os campos do envio. */
     parametersFor(template: MessageTemplate, purpose: TemplatePurpose, fields: TemplateFields) {
@@ -151,6 +162,7 @@ export class WhatsAppTemplateDeliveryService {
             const template = await this.repository.localTemplate(companyId, templateId);
             if (!template || template.status !== 'READY') throw unavailable();
             this.assertParameters(template, parameters);
+            this.assertNoSiteButton(template);
             try {
                 const message = renderEvolutionTemplate(template, parameters);
                 return { kind: 'EVOLUTION' as const, message, preview: message.body };
@@ -170,6 +182,7 @@ export class WhatsAppTemplateDeliveryService {
         )
             throw unavailable();
         this.assertParameters(template, parameters);
+        this.assertNoSiteButton(template);
         return {
             kind: 'META' as const,
             name: template.name,
@@ -179,6 +192,13 @@ export class WhatsAppTemplateDeliveryService {
                 (_, number) => parameters[Number(number) - 1],
             ),
         };
+    }
+    /** O link do botão de site só é preenchido nos envios automáticos, não na conversa. */
+    private assertNoSiteButton(template: MessageTemplate) {
+        if (template.buttons.some(button => button.type === 'URL'))
+            throw validationError(
+                'Templates com botão de site não podem ser enviados pela conversa: o link é preenchido só nos envios automáticos.',
+            );
     }
     private assertParameters(template: MessageTemplate, parameters: string[]) {
         const variables = templateVariables(template.bodyText);

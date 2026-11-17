@@ -27,6 +27,10 @@ export interface InvitationRecord {
     invitedById: string;
     acceptedAt: Date | null;
     company: { name: string };
+    /** sha256 do token do link; null em convite sem link. */
+    claimTokenHash?: string | null;
+    /** Token do link cifrado, para montar o link na entrega. */
+    claimTokenCiphertext?: string | null;
 }
 export interface CompanyUserRow {
     deliveryChannels?: InvitationChannel[] | null;

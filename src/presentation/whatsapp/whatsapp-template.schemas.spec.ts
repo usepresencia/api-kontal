@@ -32,3 +32,27 @@ describe('mapeamento de variáveis do template', () => {
         );
     });
 });
+
+describe('botão de site', () => {
+    const withButton = (button: unknown) => ({
+        ...draft([{ source: 'RECIPIENT_NAME' }]),
+        buttons: [button],
+    });
+    it('aceita o link do Kontal e recusa endereço digitado', () => {
+        expect(
+            templateDraftSchema.safeParse(
+                withButton({ type: 'URL', text: 'Abrir', link: 'ACTION_LINK' }),
+            ).success,
+        ).toBe(true);
+        expect(
+            templateDraftSchema.safeParse(
+                withButton({ type: 'URL', text: 'Abrir', url: 'https://x.test' }),
+            ).success,
+        ).toBe(false);
+        expect(
+            templateDraftSchema.safeParse(
+                withButton({ type: 'URL', text: 'Abrir', link: 'RECIPIENT_NAME' }),
+            ).success,
+        ).toBe(false);
+    });
+});

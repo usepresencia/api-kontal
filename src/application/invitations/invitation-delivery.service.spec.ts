@@ -14,6 +14,7 @@ const service = new InvitationDeliveryService(
     preferences as unknown as INotificationPreferences,
     whatsapp as unknown as WhatsAppSenderService,
     { get: () => 'https://app.kontal.test' } as unknown as ConfigService<Env, true>,
+    { decrypt: (value: string) => value.replace('cifrado:', '') } as never,
 );
 const invite = {
     id: 'i1',
@@ -21,6 +22,7 @@ const invite = {
     email: 'ana@example.com',
     name: 'Ana',
     company: { name: 'Empresa' },
+    claimTokenCiphertext: 'cifrado:tok-123',
 } as InvitationRecord;
 
 beforeEach(() => {
@@ -77,10 +79,22 @@ describe('send', () => {
                 RECIPIENT_NAME: 'Ana',
                 COMPANY_NAME: 'Empresa',
                 RECIPIENT_EMAIL: 'ana@example.com',
-                ACTION_LINK: expect.stringMatching(/\/convites$/),
+                ACTION_LINK: 'https://app.kontal.test/convites/tok-123',
             },
         );
         expect(mail.send).not.toHaveBeenCalled();
+    });
+    it('o e-mail leva o mesmo link do convite', async () => {
+        mail.assertReady.mockReturnValue(undefined);
+        await service.send(invite, 'EMAIL');
+        expect(mail.send).toHaveBeenCalledWith(
+            expect.objectContaining({
+                text: expect.stringContaining('https://app.kontal.test/convites/tok-123'),
+                variables: expect.objectContaining({
+                    action_url: 'https://app.kontal.test/convites/tok-123',
+                }),
+            }),
+        );
     });
     it('não envia pelo WhatsApp um convite sem o número', async () => {
         await expect(service.send(invite, 'WHATSAPP')).rejects.toMatchObject({
@@ -88,4 +102,22 @@ describe('send', () => {
         });
         expect(whatsapp.send).not.toHaveBeenCalled();
     });
+});
+
+it('com o app num caminho, o link do convite mantém o caminho', async () => {
+    const withPath = new InvitationDeliveryService(
+        mail as unknown as IEmailTransport,
+        preferences as unknown as INotificationPreferences,
+        whatsapp as unknown as WhatsAppSenderService,
+        { get: () => 'https://x.test/kontal/' } as unknown as ConfigService<Env, true>,
+        { decrypt: (value: string) => value.replace('cifrado:', '') } as never,
+    );
+    await withPath.send({ ...invite, phone: '5511900000000' }, 'WHATSAPP');
+    expect(whatsapp.send).toHaveBeenCalledWith(
+        'c1',
+        '5511900000000',
+        'invitation',
+        expect.any(String),
+        expect.objectContaining({ ACTION_LINK: 'https://x.test/kontal/convites/tok-123' }),
+    );
 });

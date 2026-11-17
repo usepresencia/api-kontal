@@ -1,5 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import {
+    CREDENTIAL_CIPHER,
+    type ICredentialCipher,
+} from '@/domain/whatsapp/credential-cipher.port.js';
 import type { Env } from '@/config/env.schema.js';
 import { EMAIL_TRANSPORT, type IEmailTransport } from '@/domain/email/email-transport.interface.js';
 import {
@@ -14,6 +18,7 @@ import type {
     InvitationRecord,
 } from '@/domain/invitations/invitation.repository.interface.js';
 import { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
+import { appUrl } from '@/domain/web/app-url.js';
 @Injectable()
 export class InvitationDeliveryService {
     constructor(
@@ -21,7 +26,14 @@ export class InvitationDeliveryService {
         @Inject(NOTIFICATION_PREFERENCES) private readonly preferences: INotificationPreferences,
         private readonly whatsapp: WhatsAppSenderService,
         private readonly config: ConfigService<Env, true>,
+        @Inject(CREDENTIAL_CIPHER) private readonly cipher: ICredentialCipher,
     ) {}
+    /** Link do convite no app, com o token decifrado. */
+    private invitationLink(invite: InvitationRecord): string {
+        if (!invite.claimTokenCiphertext) throw new Error('Convite sem token de link.');
+        const token = this.cipher.decrypt(invite.claimTokenCiphertext, `invitation:${invite.id}`);
+        return appUrl(this.config.get('KONTAL_WEB_URL', { infer: true })!, `/convites/${token}`);
+    }
     /** Valida cada canal escolhido antes de criar ou reenviar o convite. */
     async prepare(
         companyId: string,
@@ -57,10 +69,7 @@ export class InvitationDeliveryService {
     /** Envia o convite pelo canal informado. */
     async send(invite: InvitationRecord, channel: InvitationChannel) {
         await this.assertReady(invite.companyId, invite.email, channel, invite.phone);
-        const actionUrl = new URL(
-            '/convites',
-            this.config.get('KONTAL_WEB_URL', { infer: true })!,
-        ).toString();
+        const actionUrl = this.invitationLink(invite);
         const text = `Olá, ${invite.name ?? 'você'}!\n\nVocê foi convidado para acessar ${invite.company.name} no Kontal. Entre com o e-mail ${invite.email} e aceite em ${actionUrl}.\n\nO convite é válido por sete dias. Se não reconhece esta empresa, ignore a mensagem.`;
         if (channel === 'WHATSAPP')
             return this.whatsapp.send(invite.companyId, invite.phone!, 'invitation', text, {

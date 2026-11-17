@@ -21,6 +21,8 @@ const meta = {
 };
 const repo = {
     variables: vi.fn(),
+    buttonLinks: vi.fn(),
+    saveButtonLinks: vi.fn(),
     saveVariables: vi.fn(),
     removeVariables: vi.fn(),
     bindings: vi.fn(),
@@ -36,10 +38,12 @@ const catalog = new WhatsAppTemplateCatalogService(
     repo as IWhatsAppTemplateRepository,
     { decrypt: () => 'token' } as unknown as ICredentialCipher,
 );
+let webUrl: string | undefined;
 const service = new WhatsAppTemplatesService(
     meta as unknown as IMetaClient,
     repo as IWhatsAppTemplateRepository,
     catalog,
+    { get: () => webUrl } as never,
 );
 const delivery = new WhatsAppTemplateDeliveryService(
     connections as unknown as IWhatsAppRepository,
@@ -58,7 +62,18 @@ const draft = () =>
     });
 beforeEach(() => {
     vi.resetAllMocks();
-    repo.variables.mockResolvedValue({});
+    // Convite padrão: nome, empresa e e-mail no corpo; o botão leva o link de acesso.
+    webUrl = 'https://kontal.test';
+    repo.variables.mockResolvedValue({
+        '123456789': [
+            { source: 'RECIPIENT_NAME' },
+            { source: 'COMPANY_NAME' },
+            { source: 'RECIPIENT_EMAIL' },
+        ],
+    });
+    repo.buttonLinks.mockResolvedValue({
+        '123456789': [{ buttonIndex: 0, source: 'ACTION_LINK' }],
+    });
     meta.createTemplate.mockResolvedValue({ id: '555555', status: 'PENDING' });
     connections.find.mockResolvedValue({
         id: 'conn',
@@ -78,10 +93,21 @@ beforeEach(() => {
         headerFormat: null,
         headerText: null,
         footerText: null,
-        buttons: [{ type: 'URL', text: 'Aceitar', url: 'https://app.kontal.com.br/convites' }],
+        buttons: [{ type: 'URL', text: 'Aceitar', url: 'https://kontal.test/{{1}}' }],
     };
     meta.templates.mockImplementation(async () => [template]);
     repo.bindings.mockResolvedValue([]);
+});
+it('o catálogo traz o link mapeado em cada botão de site', async () => {
+    template = {
+        ...template,
+        buttons: [{ type: 'URL', text: 'Pagar', url: 'https://kontal.test/{{1}}' }],
+    };
+    repo.buttonLinks.mockResolvedValue({
+        [template.id]: [{ buttonIndex: 0, source: 'PAYMENT_LINK' }],
+    });
+    const { templates } = await catalog.catalog(company);
+    expect(templates[0].buttons[0].link).toBe('PAYMENT_LINK');
 });
 it('pagina somente templates do namespace da empresa', async () => {
     meta.templates.mockResolvedValue([
@@ -110,10 +136,10 @@ it('monta exemplos e restringe o namespace na criação', async () => {
         [{ type: 'BODY', text: draft().bodyText, example: { body_text: [draft().bodyExamples] } }],
     );
 });
-it('botão de URL com variável vai à Meta com um exemplo da URL completa', async () => {
-    await service.save(company, {
+it('botão de site vai à Meta com a URL do app, o exemplo e o link guardado', async () => {
+    const created = await service.save(company, {
         ...draft(),
-        buttons: [{ type: 'URL', text: 'Pagar', url: 'https://kontal.test/pagar/{{1}}' }],
+        buttons: [{ type: 'URL', text: 'Pagar', link: 'PAYMENT_LINK' }],
     });
     const components = meta.createTemplate.mock.calls[0][5] as Record<string, unknown>[];
     expect(components.find(c => c.type === 'BUTTONS')).toEqual({
@@ -122,11 +148,24 @@ it('botão de URL com variável vai à Meta com um exemplo da URL completa', asy
             {
                 type: 'URL',
                 text: 'Pagar',
-                url: 'https://kontal.test/pagar/{{1}}',
-                example: ['https://kontal.test/pagar/exemplo'],
+                url: 'https://kontal.test/{{1}}',
+                example: ['https://kontal.test/exemplo'],
             },
         ],
     });
+    expect(repo.saveButtonLinks).toHaveBeenCalledWith(company, created.id, [
+        { buttonIndex: 0, source: 'PAYMENT_LINK' },
+    ]);
+});
+it('sem o endereço do app, botão de site é recusado', async () => {
+    webUrl = undefined;
+    await expect(
+        service.save(company, {
+            ...draft(),
+            buttons: [{ type: 'URL', text: 'Pagar', link: 'PAYMENT_LINK' }],
+        }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(meta.createTemplate).not.toHaveBeenCalled();
 });
 it('edição usa o ID validado e conserva vínculos se o provedor falhar', async () => {
     meta.updateTemplate.mockRejectedValue(new Error('failed'));
@@ -177,8 +216,8 @@ it('vincula template com qualquer quantidade de variáveis quando todas estão m
 });
 it('a listagem diz para quais finalidades cada template serve', async () => {
     const page = await service.list(company, { page: 1, pageSize: 10 });
-    expect(page.items[0].purposes).toEqual(expect.arrayContaining(['invitation', 'notification']));
-    expect(page.items[0].purposes).not.toContain('charge');
+    // O corpo usa nome, empresa e e-mail do convidado: campos que só o convite oferece.
+    expect(page.items[0].purposes).toEqual(['invitation']);
 });
 it('revalida o status ao disparar e permite limpar a seleção', async () => {
     repo.bindings.mockResolvedValue([
@@ -265,7 +304,16 @@ it('a Meta ainda exige exemplos, mesmo que o contrato também aceite modelos loc
 });
 
 describe('resolveForSend', () => {
-    beforeEach(() => meta.templates.mockResolvedValue([template]));
+    beforeEach(() => meta.templates.mockResolvedValue([{ ...template, buttons: [] }]));
+    it('pela conversa não envia template com botão de site, que não tem como preencher o link', async () => {
+        meta.templates.mockResolvedValue([template]);
+        await expect(
+            delivery.resolveForSend(company, template.id, ['Ana', 'Empresa', 'ana@x.com']),
+        ).rejects.toMatchObject({
+            code: 'VALIDATION_ERROR',
+            message: expect.stringContaining('botão de site'),
+        });
+    });
     it('devolve o template aprovado com o texto preenchido', async () => {
         await expect(
             delivery.resolveForSend(company, template.id, ['Ana', 'Empresa', 'ana@x.com']),

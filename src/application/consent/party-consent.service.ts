@@ -16,6 +16,7 @@ import {
     type ConsentStatus,
 } from '@/domain/consent/party-consent.js';
 import { signUnsubscribeToken, verifyUnsubscribeToken } from '@/utils/unsubscribe-token.js';
+import { appUrl } from '@/domain/web/app-url.js';
 
 export interface OwnerConsentInput {
     email: boolean;
@@ -105,7 +106,7 @@ export class PartyConsentService {
                 'Os endereços públicos do Kontal ainda não estão configurados.',
             );
         return {
-            page: `${new URL('/descadastro', web).toString()}?token=${token}`,
+            page: `${appUrl(web, '/descadastro')}?token=${token}`,
             oneClick: `${api.replace(/\/$/, '')}/public/consent/unsubscribe/${token}`,
         };
     }

@@ -1,4 +1,6 @@
 import { Body, Controller, Get, HttpCode, Post, Put } from '@nestjs/common';
+import { z } from 'zod';
+import { AccountPasswordService } from '@/application/auth/account-password.service.js';
 import { AccessibleCompaniesService } from '@/application/auth/accessible-companies.service.js';
 import { SessionService } from '@/application/auth/session.service.js';
 import { UpdateProfileService } from '@/application/auth/update-profile.service.js';
@@ -8,13 +10,27 @@ import { CurrentUser } from '@/infrastructure/auth/current-user.decorator.js';
 import { profileBodySchema, type ProfileBody } from '@/presentation/auth/profile.schemas.js';
 import { ZodValidationPipe } from '@/presentation/pipes/zod-validation.pipe.js';
 
+const passwordSchema = z.strictObject({ password: z.string().min(8).max(128) });
+
 @Controller('auth')
 export class AuthController {
     constructor(
         private readonly sessions: SessionService,
         private readonly accessibleCompanies: AccessibleCompaniesService,
         private readonly profiles: UpdateProfileService,
+        private readonly passwords: AccountPasswordService,
     ) {}
+
+    /** Senha de quem entrou pelo link do convite e ainda não tem uma. */
+    @InviteeAccess()
+    @Post('password')
+    @HttpCode(204)
+    async setPassword(
+        @CurrentUser() user: SessionUser,
+        @Body(new ZodValidationPipe(passwordSchema)) body: z.infer<typeof passwordSchema>,
+    ) {
+        await this.passwords.set(user.firebaseUid, body.password);
+    }
 
     @InviteeAccess()
     @Post('session')

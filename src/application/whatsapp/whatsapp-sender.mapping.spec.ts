@@ -23,12 +23,14 @@ const meta = { templates: vi.fn(), send: vi.fn(), sendText: vi.fn() };
 const evolution = { send: vi.fn(), sendTemplate: vi.fn() };
 const repo = {
     variables: vi.fn(),
+    buttonLinks: vi.fn(),
     bindings: vi.fn(),
     localTemplate: vi.fn(),
     localTemplates: vi.fn(),
 };
 const cipher = { decrypt: () => 'token' } as unknown as ICredentialCipher;
 const defaults = { bindApproved: vi.fn() };
+const config = { get: () => 'https://kontal.test' } as unknown as ConfigService<Env, true>;
 const catalog = new WhatsAppTemplateCatalogService(
     connections as unknown as IWhatsAppRepository,
     meta as unknown as IMetaClient,
@@ -40,13 +42,13 @@ const delivery = new WhatsAppTemplateDeliveryService(
     meta as unknown as IMetaClient,
     repo as unknown as IWhatsAppTemplateRepository,
     catalog,
+    config,
 );
 const sender = new WhatsAppSenderService(
     connections as unknown as IWhatsAppRepository,
     evolution as unknown as IEvolutionClient,
     meta as unknown as IMetaClient,
     cipher,
-    { get: () => undefined } as unknown as ConfigService<Env, true>,
     delivery,
     defaults as unknown as WhatsAppDefaultTemplatesService,
 );
@@ -56,6 +58,7 @@ const fields = {
     TITLE_DESCRIPTION: 'Mensalidade',
     TITLE_AMOUNT: 'R$ 10,00',
     TITLE_DUE_DATE: '15/11/2026',
+    PAYMENT_LINK: 'https://kontal.test/pagar/token-123',
 };
 const charge: MessageTemplate = {
     id: '900000001',
@@ -69,7 +72,7 @@ const charge: MessageTemplate = {
     footerText: null,
     buttons: [
         { type: 'PHONE_NUMBER', text: 'Ligar', phoneNumber: '+5511999999999' },
-        { type: 'URL', text: 'Pagar', url: 'https://kontal.test/pagar/{{1}}' },
+        { type: 'URL', text: 'Pagar', url: 'https://kontal.test/{{1}}' },
     ],
 };
 const mapping: TemplateVariable[] = [
@@ -96,16 +99,20 @@ function connect(provider: 'META' | 'EVOLUTION') {
 
 beforeEach(() => {
     vi.resetAllMocks();
+    defaults.bindApproved.mockResolvedValue(undefined);
     connect('META');
     meta.templates.mockResolvedValue([charge]);
     repo.variables.mockResolvedValue({ [charge.id]: mapping });
+    repo.buttonLinks.mockResolvedValue({
+        [charge.id]: [{ buttonIndex: 1, source: 'PAYMENT_LINK' }],
+    });
     repo.bindings.mockResolvedValue([
         { purpose: 'charge', templateId: charge.id, name: charge.name, language: 'pt_BR' },
     ]);
 });
 
 it('Meta preenche as variáveis pelo mapeamento e o link no botão, na posição do botão', async () => {
-    await sender.sendPurpose(company, '11988887777', 'charge', fields, 'token-123');
+    await sender.sendPurpose(company, '11988887777', 'charge', fields);
 
     expect(meta.send).toHaveBeenCalledWith(
         '555',
@@ -115,7 +122,7 @@ it('Meta preenche as variáveis pelo mapeamento e o link no botão, na posição
         'pt_BR',
         ['Maria', 'a parcela', 'Mensalidade', '15/11/2026', 'R$ 10,00'],
         undefined,
-        [{ index: 1, text: 'token-123' }],
+        [{ index: 1, text: 'pagar/token-123' }],
     );
 });
 
@@ -124,7 +131,7 @@ it('Evolution monta a mensagem pelo mapeamento e completa a URL do botão', asyn
     repo.localTemplate.mockResolvedValue({ ...charge, status: 'READY', headerMedia: null });
     repo.localTemplates.mockResolvedValue([{ ...charge, status: 'READY' }]);
 
-    await sender.sendPurpose(company, '11988887777', 'charge', fields, 'token-123');
+    await sender.sendPurpose(company, '11988887777', 'charge', fields);
 
     expect(evolution.sendTemplate).toHaveBeenCalledWith(
         'instance',
@@ -132,28 +139,34 @@ it('Evolution monta a mensagem pelo mapeamento e completa a URL do botão', asyn
         expect.objectContaining({
             body: 'Maria, a parcela de Mensalidade vence em 15/11/2026. Valor: R$ 10,00',
             buttons: expect.arrayContaining([
-                { type: 'URL', text: 'Pagar', url: 'https://kontal.test/pagar/token-123' },
+                {
+                    type: 'URL',
+                    text: 'Pagar',
+                    url: 'https://kontal.test/pagar/token-123',
+                    link: 'PAYMENT_LINK',
+                },
             ]),
         }),
     );
 });
 
-it('template sem mapeamento segue a ordem antiga da finalidade', async () => {
-    repo.variables.mockResolvedValue({});
-    meta.templates.mockResolvedValue([{ ...charge, bodyText: '{{1}} {{2}} {{3}} {{4}}' }]);
+it('sem o link de pagamento, o envio é bloqueado antes do provedor', async () => {
+    await expect(
+        sender.sendPurpose(company, '11988887777', 'charge', {
+            ...fields,
+            PAYMENT_LINK: undefined,
+        }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(meta.send).not.toHaveBeenCalled();
+});
 
-    await sender.sendPurpose(company, '11988887777', 'charge', fields, 'token-123');
-
-    expect(meta.send).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.anything(),
-        expect.anything(),
-        expect.anything(),
-        expect.anything(),
-        ['Maria', 'Mensalidade', 'R$ 10,00', '15/11/2026'],
-        undefined,
-        [{ index: 1, text: 'token-123' }],
-    );
+it('convite sem template vinculado e com a janela fechada não tem como sair', async () => {
+    repo.bindings.mockResolvedValue([]);
+    connections.lastInboundAt.mockResolvedValue(null);
+    await expect(
+        sender.send(company, '11988887777', 'invitation', 'Texto', { RECIPIENT_NAME: 'Ana' }),
+    ).rejects.toMatchObject({ code: 'WHATSAPP_NOT_CONFIGURED' });
+    expect(meta.send).not.toHaveBeenCalled();
 });
 
 it('campo sem valor e sem alternativo impede o envio, sem chamar o provedor', async () => {
@@ -169,10 +182,19 @@ it('conferir se dá para enviar não depende dos dados do envio', async () => {
         id: '900000002',
         name: `${templateNamespace(company)}convite`,
         bodyText: '{{1}} {{2}} {{3}}',
-        buttons: [{ type: 'URL' as const, text: 'Aceitar', url: 'https://kontal.test/convites' }],
+        buttons: [{ type: 'URL' as const, text: 'Aceitar', url: 'https://kontal.test/{{1}}' }],
     };
     meta.templates.mockResolvedValue([invitation]);
-    repo.variables.mockResolvedValue({});
+    repo.variables.mockResolvedValue({
+        [invitation.id]: [
+            { source: 'RECIPIENT_NAME' },
+            { source: 'COMPANY_NAME' },
+            { source: 'RECIPIENT_EMAIL' },
+        ],
+    });
+    repo.buttonLinks.mockResolvedValue({
+        [invitation.id]: [{ buttonIndex: 0, source: 'ACTION_LINK' }],
+    });
     repo.bindings.mockResolvedValue([
         {
             purpose: 'invitation',
@@ -198,13 +220,13 @@ it('Meta sem template vinculado vincula os padrões já aprovados e envia', asyn
         repo.bindings.mockResolvedValue([binding]);
     });
 
-    await sender.sendPurpose(company, '11988887777', 'charge', fields, 'token-123');
+    await sender.sendPurpose(company, '11988887777', 'charge', fields);
 
     expect(defaults.bindApproved).toHaveBeenCalledWith(company);
     expect(meta.send).toHaveBeenCalledOnce();
 });
 
 it('com template vinculado, não tenta vincular de novo', async () => {
-    await sender.sendPurpose(company, '11988887777', 'charge', fields, 'token-123');
+    await sender.sendPurpose(company, '11988887777', 'charge', fields);
     expect(defaults.bindApproved).not.toHaveBeenCalled();
 });

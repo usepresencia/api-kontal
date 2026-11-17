@@ -57,12 +57,19 @@ export class WhatsAppTemplateCatalogService {
                 : (await this.meta.templates(context.wabaId, context.token)).filter(t =>
                       t.name.startsWith(templateNamespace(companyId)),
                   );
-        const mappings = await this.repository.variables(companyId);
+        const [mappings, links] = await Promise.all([
+            this.repository.variables(companyId),
+            this.repository.buttonLinks(companyId),
+        ]);
         return {
             ...context,
             templates: templates.map(template => ({
                 ...template,
                 variables: mappings[template.id],
+                buttons: template.buttons.map((button, index) => {
+                    const link = links[template.id]?.find(item => item.buttonIndex === index);
+                    return link ? { ...button, link: link.source } : button;
+                }),
             })),
         };
     }

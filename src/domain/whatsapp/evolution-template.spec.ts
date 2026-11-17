@@ -18,6 +18,11 @@ const template: LocalMessageTemplate = {
     footerText: null,
     buttons: [],
     headerMedia: null,
+    variables: [
+        { source: 'REQUEST_TITLE' },
+        { source: 'REQUEST_DETAIL' },
+        { source: 'ACTION_LINK' },
+    ],
 };
 const draft: TemplateDraft = {
     name: 'modelo',
@@ -39,6 +44,21 @@ it('substitui variáveis repetidas sem interpretar marcadores inseridos nos valo
     const message = renderEvolutionTemplate(template, ['{{2}}', '$&', 'https://app.test']);
     expect(message.body).toBe('Olá {{2}}, {{2}}. $&: https://app.test');
     expect(() => renderEvolutionTemplate(template, ['Ana'])).toThrow('incompletos');
+});
+it('completa a URL do botão de link com o caminho, no índice do botão', () => {
+    const message = renderEvolutionTemplate(
+        {
+            ...template,
+            buttons: [
+                { type: 'URL', text: 'Pagar', url: 'https://k.test/{{1}}', link: 'PAYMENT_LINK' },
+            ],
+        },
+        ['Ana', 'Título', 'Link'],
+        [{ index: 0, text: 'pagar/x' }],
+    );
+    expect(message.buttons).toEqual([
+        { type: 'URL', text: 'Pagar', url: 'https://k.test/pagar/x', link: 'PAYMENT_LINK' },
+    ]);
 });
 it('não envia um template com cabeçalho de mídia perdido como se fosse somente texto', () => {
     expect(() =>

@@ -117,6 +117,18 @@ dos clientes do plano Kontal. As rotas são idempotentes pela chave `eventId`.
 - `POST /provisioning/access` e `POST /provisioning/access/revoke` dão e tiram o acesso a uma
   empresa que já existe.
 
+## Convite com link
+
+Cada convite tem um link próprio, `<KONTAL_WEB_URL>/convites/<token>`, enviado por e-mail e
+WhatsApp. O token é guardado cifrado (`ENCRYPTION_KEY`) e pelo hash; reenviar gera outro e o
+anterior deixa de valer.
+
+- `GET /public/invitations/:token`: empresa, papel, e-mail mascarado e se a conta já tem senha.
+- `POST /public/invitations/:token/session`: para quem ainda não tem senha, cria a conta se
+  preciso e devolve um ID token (custom token trocado na Identity Toolkit). Exige
+  `FIREBASE_WEB_API_KEY`; sem ela responde 503 e o convidado entra pelo login.
+- `POST /auth/password`: define a senha de quem entrou pelo link (só se a conta ainda não tem).
+
 ## Rodando localmente
 
 ```bash
@@ -196,11 +208,11 @@ Uma recusa explícita de texto por janela fechada permite a tentativa com templa
 falhas de rede não disparam uma segunda mensagem no mesmo processamento.
 Mensagens enviadas pela empresa não renovam a janela.
 
-Os templates aprovados são configurados em
-`WHATSAPP_INVITATION_TEMPLATE_NAME` (parâmetros do corpo: nome, empresa, e-mail, link)
-e `WHATSAPP_NOTIFICATION_TEMPLATE_NAME` (título, descrição, link), com idioma
-`WHATSAPP_TEMPLATE_LANGUAGE`. Credenciais dos provedores e tokens cifrados nunca são
-retornados à web nem armazenados nos jobs.
+Os templates usados em cada envio são os escolhidos em Meu perfil > WhatsApp > Templates.
+Cada variável do corpo é preenchida pelo mapeamento (campo do Kontal ou texto fixo), e o
+botão de site leva um link do Kontal (`<KONTAL_WEB_URL>/{{1}}`, com o link de acesso ou de
+pagamento). Credenciais dos provedores e tokens cifrados nunca são retornados à web nem
+armazenados nos jobs.
 
 O teste real de fila é opcional e exige Redis local com namespace temporário próprio:
 `TEST_REDIS_URL=redis://127.0.0.1:6379 npm test -- src/infrastructure/messaging/bull-message-queue.spec.ts`.

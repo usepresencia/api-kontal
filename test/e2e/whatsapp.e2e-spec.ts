@@ -44,8 +44,6 @@ vi.hoisted(() =>
         META_APP_ID: '12345',
         META_APP_SECRET: 'test-secret',
         META_CONFIG_ID: 'config',
-        WHATSAPP_NOTIFICATION_TEMPLATE_NAME: 'kontal_notification',
-        WHATSAPP_INVITATION_TEMPLATE_NAME: 'kontal_invitation',
     }),
 );
 vi.mock('@/infrastructure/whatsapp/evolution.client.js', () => ({
@@ -472,16 +470,17 @@ it('mensagem recebida assinada abre janela somente para seu destinatário e não
             })
         ).lastInboundAt.getTime(),
     ).toBe((now - 3600) * 1000);
+    await boundNotice(row.id);
     const service = resolve(WhatsAppSenderService);
-    await service.send(C, '11988887777', 'notification', 'Dentro da janela', []);
+    await service.send(C, '11988887777', 'notification', 'Dentro da janela', NOTICE_FIELDS);
     expect(meta.sendText).toHaveBeenCalledWith('123456', 'secret-token', phone, 'Dentro da janela');
     expect(meta.send).not.toHaveBeenCalled();
-    await service.send(C, '11977776666', 'notification', 'Sem histórico', []);
+    await service.send(C, '11977776666', 'notification', 'Sem histórico', NOTICE_FIELDS);
     expect(meta.send).toHaveBeenCalledOnce();
     await db().whatsAppCustomerWindow.updateMany({
         data: { lastInboundAt: new Date(Date.now() - 86400_000) },
     });
-    await service.send(C, '11988887777', 'notification', 'Janela encerrada', []);
+    await service.send(C, '11988887777', 'notification', 'Janela encerrada', NOTICE_FIELDS);
     expect(meta.sendText).toHaveBeenCalledOnce();
     expect(meta.send).toHaveBeenCalledTimes(2);
 });
@@ -507,7 +506,14 @@ it('janela de outro tenant não autoriza texto livre e desconectar remove seu hi
             lastInboundAt: new Date(),
         },
     });
-    await resolve(WhatsAppSenderService).send(C, '11988887777', 'notification', 'Isolado', {});
+    await boundNotice(row.id);
+    await resolve(WhatsAppSenderService).send(
+        C,
+        '11988887777',
+        'notification',
+        'Isolado',
+        NOTICE_FIELDS,
+    );
     expect(meta.sendText).not.toHaveBeenCalled();
     expect(meta.send).toHaveBeenCalledOnce();
     await db().whatsAppConnection.delete({ where: { id: other.id } });
@@ -517,6 +523,7 @@ it('janela de outro tenant não autoriza texto livre e desconectar remove seu hi
 
 it('reavalia a janela ao consumir o convite que aguardou na fila', async () => {
     const row = await metaConnection();
+    await boundInvite(row.id);
     const phone = '5511988887777';
     expect((await inbound(row.id, phone, Math.floor(Date.now() / 1000) - 60)).status).toBe(200);
     const target = await db().user.create({
@@ -552,9 +559,11 @@ it('reavalia a janela ao consumir o convite que aguardou na fila', async () => {
         '123456',
         'secret-token',
         phone,
-        'kontal_invitation',
+        templatePrefix + 'convite',
         'pt_BR',
         expect.any(Array),
+        undefined,
+        [{ index: 0, text: expect.stringMatching(/^convites/) }],
     );
     expect(
         (await db().notificationDelivery.findUniqueOrThrow({ where: { id: delivery.id } })).status,
@@ -573,9 +582,69 @@ function templateFixture(patch: Record<string, unknown> = {}) {
         headerFormat: null,
         headerText: null,
         footerText: null,
-        buttons: [{ type: 'URL', text: 'Abrir', url: 'https://app.example.test' }],
+        buttons: [{ type: 'URL', text: 'Abrir', url: 'https://app.kontal.test/{{1}}' }],
         ...patch,
     };
+}
+const INVITE_VARIABLES = ['RECIPIENT_NAME', 'COMPANY_NAME', 'RECIPIENT_EMAIL'] as const;
+const NOTICE_FIELDS = {
+    REQUEST_TITLE: 'Título',
+    REQUEST_DETAIL: 'Detalhes',
+    ACTION_LINK: 'https://app.kontal.test/meu-perfil',
+};
+/** Mapeamento e links de um template da Meta, como o editor grava ao salvar. */
+async function seedMapping(
+    templateId: string,
+    variables: readonly string[],
+    links: { buttonIndex: number; source: 'ACTION_LINK' | 'PAYMENT_LINK' }[] = [],
+) {
+    await db().whatsAppTemplateVariable.createMany({
+        data: variables.map((source, index) => ({
+            companyId: C,
+            templateId,
+            position: index + 1,
+            source: source as never,
+        })),
+    });
+    if (links.length)
+        await db().whatsAppTemplateButtonLink.createMany({
+            data: links.map(link => ({ companyId: C, templateId, ...link })),
+        });
+}
+/** Template de notificação da Meta vinculado à conexão, com o corpo mapeado. */
+async function boundNotice(connectionId: string) {
+    const notice = templateFixture({
+        id: '555555555',
+        name: templatePrefix + 'aviso',
+        bodyText: '{{1}} {{2}} {{3}}',
+        buttons: [],
+    });
+    meta.templates.mockResolvedValue([notice]);
+    await seedMapping(notice.id, ['REQUEST_TITLE', 'REQUEST_DETAIL', 'ACTION_LINK']);
+    await db().whatsAppTemplateBinding.create({
+        data: {
+            connectionId,
+            purpose: 'notification',
+            templateId: notice.id,
+            name: notice.name,
+            language: 'pt_BR',
+        },
+    });
+}
+/** Template de convite da Meta vinculado à conexão, com o corpo e o botão mapeados. */
+async function boundInvite(connectionId: string) {
+    const invite = templateFixture();
+    meta.templates.mockResolvedValue([invite]);
+    await seedMapping(invite.id, INVITE_VARIABLES, [{ buttonIndex: 0, source: 'ACTION_LINK' }]);
+    await db().whatsAppTemplateBinding.create({
+        data: {
+            connectionId,
+            purpose: 'invitation',
+            templateId: invite.id,
+            name: invite.name,
+            language: 'pt_BR',
+        },
+    });
 }
 const draftFixture = () => ({
     name: 'convite',
@@ -583,7 +652,8 @@ const draftFixture = () => ({
     category: 'UTILITY',
     bodyText: 'Olá {{1}}, acesse {{2}} com {{3}}',
     bodyExamples: ['Ana', 'Empresa', 'ana@example.test'],
-    buttons: [{ type: 'URL', text: 'Abrir', url: 'https://app.example.test' }],
+    buttons: [{ type: 'URL', text: 'Abrir', link: 'ACTION_LINK' }],
+    variables: INVITE_VARIABLES.map(source => ({ source })),
 });
 it('templates exigem proprietário e usam somente o WABA e namespace da empresa autenticada', async () => {
     await metaConnection();
@@ -669,6 +739,7 @@ it('usa seleção por empresa nos envios e bloqueia template pausado após a sel
     await metaConnection();
     const auth = await bearer('admin');
     meta.templates.mockResolvedValue([templateFixture()]);
+    await seedMapping('123456789', INVITE_VARIABLES, [{ buttonIndex: 0, source: 'ACTION_LINK' }]);
     await api()
         .put('/api/v1/company/whatsapp/templates/bindings/invitation')
         .set(auth)
@@ -679,7 +750,7 @@ it('usa seleção por empresa nos envios e bloqueia template pausado após a sel
         RECIPIENT_NAME: 'Ana',
         COMPANY_NAME: 'Empresa',
         RECIPIENT_EMAIL: 'ana@example.test',
-        ACTION_LINK: 'https://app.test',
+        ACTION_LINK: 'https://app.kontal.test/convites/abc',
     });
     expect(meta.send).toHaveBeenCalledWith(
         '123456',
@@ -688,6 +759,8 @@ it('usa seleção por empresa nos envios e bloqueia template pausado após a sel
         templatePrefix + 'convite',
         'pt_BR',
         expect.any(Array),
+        undefined,
+        [{ index: 0, text: 'convites/abc' }],
     );
     meta.send.mockClear();
     meta.templates.mockResolvedValue([templateFixture({ status: 'PAUSED' })]);
@@ -825,7 +898,6 @@ it('Evolution preenche variáveis e envia botões do modelo salvo mesmo sem jane
         .send({
             ...draftFixture(),
             bodyExamples: [],
-            buttons: [{ type: 'URL', text: 'Abrir', url: 'https://app.example.test' }],
         })
         .expect(201);
     await api()
@@ -838,7 +910,7 @@ it('Evolution preenche variáveis e envia botões do modelo salvo mesmo sem jane
         RECIPIENT_NAME: 'Ana',
         COMPANY_NAME: 'Empresa',
         RECIPIENT_EMAIL: 'ana@example.test',
-        ACTION_LINK: 'https://app.test',
+        ACTION_LINK: 'https://app.kontal.test/convites/abc',
     });
     expect(evolution.sendTemplate).toHaveBeenCalledWith(
         row.instanceName,
@@ -846,7 +918,14 @@ it('Evolution preenche variáveis e envia botões do modelo salvo mesmo sem jane
         expect.objectContaining({
             templateId: created.body.id,
             body: 'Olá Ana, acesse Empresa com ana@example.test',
-            buttons: [{ type: 'URL', text: 'Abrir', url: 'https://app.example.test' }],
+            buttons: [
+                {
+                    type: 'URL',
+                    text: 'Abrir',
+                    url: 'https://app.kontal.test/convites/abc',
+                    link: 'ACTION_LINK',
+                },
+            ],
         }),
     );
     expect(evolution.send).not.toHaveBeenCalled();
@@ -934,7 +1013,7 @@ it('Evolution conserva mídia do modelo após expirar o upload e não retorna o 
         RECIPIENT_NAME: 'Ana',
         COMPANY_NAME: 'Empresa',
         RECIPIENT_EMAIL: 'a@b.test',
-        ACTION_LINK: 'https://app.test',
+        ACTION_LINK: 'https://app.kontal.test/convites/abc',
     });
     expect(evolution.sendTemplate).toHaveBeenCalledWith(
         expect.any(String),
@@ -950,4 +1029,26 @@ it('Evolution conserva mídia do modelo após expirar o upload e não retorna o 
         .expect(200);
     expect(JSON.stringify(list.body)).not.toContain('/9j/AQ==');
     expect(meta.uploadTemplateMedia).not.toHaveBeenCalled();
+});
+it('botão de site salvo com link do Kontal volta na listagem com a URL do app e o link', async () => {
+    await evolutionConnection();
+    const auth = await bearer('admin');
+    await api()
+        .post('/api/v1/company/whatsapp/templates')
+        .set(auth)
+        .set('X-Tenant-Id', C)
+        .send({
+            ...draftFixture(),
+            bodyExamples: [],
+            buttons: [{ type: 'URL', text: 'Pagar', link: 'PAYMENT_LINK' }],
+        })
+        .expect(201);
+    const list = await api()
+        .get('/api/v1/company/whatsapp/templates?page=1&pageSize=10')
+        .set(auth)
+        .set('X-Tenant-Id', C)
+        .expect(200);
+    expect(list.body.items[0].buttons).toEqual([
+        { type: 'URL', text: 'Pagar', url: 'https://app.kontal.test/{{1}}', link: 'PAYMENT_LINK' },
+    ]);
 });

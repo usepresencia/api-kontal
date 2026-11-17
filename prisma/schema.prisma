@@ -202,39 +202,40 @@ model User {
 }
 
 model Company {
-  asaasIntegration          AsaasIntegration?
-  whatsappConnection        WhatsAppConnection?
-  whatsappLocalTemplates    WhatsAppLocalTemplate[]
-  notificationDeliveries    NotificationDelivery[]
-  reminderRules             ReminderRule[]
-  eventRules                EventRule[]
-  whatsappAutoReplies       WhatsAppAutoReply[]
-  invitationSendAttempts    InvitationSendAttempt[]
-  id                        String                     @id @default(uuid())
-  name                      String
-  socialReason              String
-  cnpj                      String                     @unique
-  openingDate               DateTime                   @db.Date
-  cnae                      String
-  taxRegime                 String
-  email                     String
-  phone                     String
-  logoUrl                   String?
-  isActive                  Boolean                    @default(true)
-  createdAt                 DateTime                   @default(now())
-  updatedAt                 DateTime                   @updatedAt
-  closedThrough             DateTime?                  @db.Date
-  memberships               Membership[]
-  invitations               CompanyInvitation[]
-  notifications             Notification[]
-  address                   CompanyAddress?
-  billingPlans              BillingPlan[]
-  titles                    Title[]
-  titleSeries               TitleSeries[]
-  journalEntries            JournalEntry[]
-  periodClosings            PeriodClosing[]
-  parties                   Party[]
-  whatsappTemplateVariables WhatsAppTemplateVariable[]
+  asaasIntegration            AsaasIntegration?
+  whatsappConnection          WhatsAppConnection?
+  whatsappLocalTemplates      WhatsAppLocalTemplate[]
+  notificationDeliveries      NotificationDelivery[]
+  reminderRules               ReminderRule[]
+  eventRules                  EventRule[]
+  whatsappAutoReplies         WhatsAppAutoReply[]
+  invitationSendAttempts      InvitationSendAttempt[]
+  id                          String                       @id @default(uuid())
+  name                        String
+  socialReason                String
+  cnpj                        String                       @unique
+  openingDate                 DateTime                     @db.Date
+  cnae                        String
+  taxRegime                   String
+  email                       String
+  phone                       String
+  logoUrl                     String?
+  isActive                    Boolean                      @default(true)
+  createdAt                   DateTime                     @default(now())
+  updatedAt                   DateTime                     @updatedAt
+  closedThrough               DateTime?                    @db.Date
+  memberships                 Membership[]
+  invitations                 CompanyInvitation[]
+  notifications               Notification[]
+  address                     CompanyAddress?
+  billingPlans                BillingPlan[]
+  titles                      Title[]
+  titleSeries                 TitleSeries[]
+  journalEntries              JournalEntry[]
+  periodClosings              PeriodClosing[]
+  parties                     Party[]
+  whatsappTemplateVariables   WhatsAppTemplateVariable[]
+  whatsappTemplateButtonLinks WhatsAppTemplateButtonLink[]
 
   @@index([isActive, name])
 }
@@ -540,25 +541,29 @@ model Provisioning {
 }
 
 model CompanyInvitation {
-  deliveries       NotificationDelivery[]
-  deliveryChannels MessageChannel[]        @default([EMAIL])
-  phone            String?
-  sendAttempts     InvitationSendAttempt[]
-  id               String                  @id @default(uuid())
-  companyId        String
-  email            String
-  name             String?
-  role             MembershipRole
-  status           InvitationStatus        @default(PENDING)
-  deliveryStatus   DeliveryStatus          @default(PENDING)
-  invitedById      String
-  expiresAt        DateTime
-  lastSentAt       DateTime
-  acceptedAt       DateTime?
-  createdAt        DateTime                @default(now())
-  updatedAt        DateTime                @updatedAt
-  company          Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  invitedBy        User                    @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: Restrict)
+  deliveries           NotificationDelivery[]
+  deliveryChannels     MessageChannel[]        @default([EMAIL])
+  phone                String?
+  sendAttempts         InvitationSendAttempt[]
+  id                   String                  @id @default(uuid())
+  companyId            String
+  email                String
+  name                 String?
+  role                 MembershipRole
+  status               InvitationStatus        @default(PENDING)
+  deliveryStatus       DeliveryStatus          @default(PENDING)
+  invitedById          String
+  expiresAt            DateTime
+  lastSentAt           DateTime
+  acceptedAt           DateTime?
+  /// sha256 do token do link do convite, para encontrar o convite pelo link.
+  claimTokenHash       String?                 @unique
+  /// Token do link cifrado, para as entregas montarem o link.
+  claimTokenCiphertext String?
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+  company              Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  invitedBy            User                    @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: Restrict)
 
   @@unique([companyId, email])
   @@index([email, status, expiresAt])
@@ -980,6 +985,17 @@ enum WhatsAppVariableSource {
   PAYMENT_LINK
   RECIPIENT_EMAIL
   ACTION_LINK
+}
+
+/// Link do Kontal que preenche o botão de site de um template.
+model WhatsAppTemplateButtonLink {
+  companyId   String
+  templateId  String
+  buttonIndex Int
+  source      WhatsAppVariableSource
+  company     Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, templateId, buttonIndex])
 }
 
 model WhatsAppTemplateVariable {

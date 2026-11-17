@@ -1,4 +1,4 @@
-import { type ArgumentsHost, BadRequestException } from '@nestjs/common';
+import { type ArgumentsHost, BadRequestException, Logger } from '@nestjs/common';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { CodedHttpException } from '@/presentation/errors/coded-http.exception.js';
@@ -106,5 +106,25 @@ describe('GlobalExceptionFilter', () => {
         expect(response.json).toHaveBeenCalledWith(
             expect.objectContaining({ correlationId: 'from-response-1' }),
         );
+    });
+
+    it('não escreve no log o token do link público do convite', () => {
+        const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+        const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+        const sink = { write: vi.fn().mockResolvedValue(undefined) };
+        const { host } = makeHost({
+            method: 'POST',
+            url: '/api/v1/public/invitations/tok-secreto/session',
+            path: '/api/v1/public/invitations/tok-secreto/session',
+        });
+        new GlobalExceptionFilter(sink as never).catch(
+            new DomainError(ErrorCode.INVITATION_CONFLICT, 'já tem conta'),
+            host,
+        );
+        new GlobalExceptionFilter(sink as never).catch(new Error('falhou'), host);
+        const written = JSON.stringify([warn.mock.calls, log.mock.calls, sink.write.mock.calls]);
+        expect(written).not.toContain('tok-secreto');
+        warn.mockRestore();
+        log.mockRestore();
     });
 });

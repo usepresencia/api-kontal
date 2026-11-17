@@ -21,6 +21,8 @@ export const envSchema = z
         /** Origens permitidas para CORS, separadas por vírgula. */
         CORS_ALLOWED_ORIGINS: z.string().optional(),
 
+        /** Chave web do Firebase: abre a sessão do convidado pelo link do convite. */
+        FIREBASE_WEB_API_KEY: optionalText,
         /** Chave de serviço do provisionamento por outros sistemas; sem ela a rota fica desativada. */
         PROVISIONING_API_KEY: z.preprocess(
             value => (value === '' ? undefined : value),
@@ -112,12 +114,6 @@ export const envSchema = z
             value => (value === '' ? undefined : value),
             z.string().min(32).optional(),
         ),
-        WHATSAPP_INVITATION_TEMPLATE_NAME: optionalText,
-        WHATSAPP_NOTIFICATION_TEMPLATE_NAME: optionalText,
-        WHATSAPP_TEMPLATE_LANGUAGE: z
-            .string()
-            .regex(/^[a-z]{2}(?:_[A-Z]{2})?$/)
-            .default('pt_BR'),
         CLOUDINARY_CLOUD_NAME: optionalText,
         CLOUDINARY_API_KEY: optionalText,
         CLOUDINARY_API_SECRET: optionalText,

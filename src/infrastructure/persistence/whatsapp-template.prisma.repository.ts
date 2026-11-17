@@ -10,6 +10,7 @@ import type {
     TemplateDraft,
     MessageTemplate,
     TemplateVariable,
+    LinkField,
 } from '@/domain/whatsapp/whatsapp-template.js';
 import { PrismaService } from './prisma.service.js';
 @Injectable()
@@ -61,7 +62,33 @@ export class WhatsAppTemplatePrismaRepository implements IWhatsAppTemplateReposi
         ]);
     }
     async removeVariables(companyId: string, templateId: string) {
-        await this.db.whatsAppTemplateVariable.deleteMany({ where: { companyId, templateId } });
+        await this.db.$transaction([
+            this.db.whatsAppTemplateVariable.deleteMany({ where: { companyId, templateId } }),
+            this.db.whatsAppTemplateButtonLink.deleteMany({ where: { companyId, templateId } }),
+        ]);
+    }
+    async buttonLinks(companyId: string) {
+        const rows = await this.db.whatsAppTemplateButtonLink.findMany({
+            where: { companyId },
+            orderBy: { buttonIndex: 'asc' },
+            select: { templateId: true, buttonIndex: true, source: true },
+        });
+        const result: Record<string, { buttonIndex: number; source: LinkField }[]> = {};
+        for (const { templateId, buttonIndex, source } of rows)
+            (result[templateId] ??= []).push({ buttonIndex, source: source as LinkField });
+        return result;
+    }
+    async saveButtonLinks(
+        companyId: string,
+        templateId: string,
+        links: { buttonIndex: number; source: LinkField }[],
+    ) {
+        await this.db.$transaction([
+            this.db.whatsAppTemplateButtonLink.deleteMany({ where: { companyId, templateId } }),
+            this.db.whatsAppTemplateButtonLink.createMany({
+                data: links.map(link => ({ companyId, templateId, ...link })),
+            }),
+        ]);
     }
     async localTemplates(companyId: string) {
         const rows = await this.db.whatsAppLocalTemplate.findMany({

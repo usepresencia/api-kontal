@@ -7,6 +7,7 @@ import { serializeError } from '@/infrastructure/logging/safe-error.serializer.j
 import { buildClientErrorBody } from '@/presentation/errors/client-error-body.js';
 import { buildErrorLogInput } from '@/presentation/errors/error-log-input.builder.js';
 import { classifyException } from '@/presentation/errors/exception-classifier.js';
+import { redactSecretPath } from '@/infrastructure/logging/redact-path.js';
 
 /** Converte qualquer exceção em resposta JSON com `code` e `correlationId`. */
 @Catch()
@@ -22,7 +23,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
         const correlationId = readCorrelationId(request, response);
         const { status, code } = classifyException(exception);
-        const logMsg = `[${request.method}] ${request.url} → ${status} (${correlationId})`;
+        const logMsg = `[${request.method}] ${redactSecretPath(request.url)} → ${status} (${correlationId})`;
 
         if (status >= 500) {
             this.respondServerError(

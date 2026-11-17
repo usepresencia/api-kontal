@@ -38,3 +38,39 @@ it('limita retries e devolve conflito seguro', async () => {
     });
     expect(transaction).toHaveBeenCalledTimes(4);
 });
+it('busca o convite pelo hash do token e grava os campos do token', async () => {
+    const companyInvitation = {
+        findUnique: vi.fn().mockResolvedValue({ id: 'i1', claimTokenCiphertext: 'c' }),
+        upsert: vi.fn().mockResolvedValue({ id: 'i1' }),
+    };
+    const unit = new InvitationPrismaUnitOfWork({
+        $transaction: (run: (tx: unknown) => unknown) => run({ companyInvitation }),
+    } as unknown as PrismaService);
+    await unit.transaction(async tx => {
+        expect(await tx.invitationByTokenHash('h')).toMatchObject({ claimTokenCiphertext: 'c' });
+        await tx.save({
+            id: 'i1',
+            companyId: 'c1',
+            email: 'a@x.test',
+            name: null,
+            role: 'OPERATIONAL',
+            status: 'PENDING',
+            deliveryStatus: 'PENDING',
+            expiresAt: new Date(),
+            lastSentAt: new Date(),
+            invitedById: 'u1',
+            acceptedAt: null,
+            company: { name: 'X' },
+            claimTokenHash: 'h2',
+            claimTokenCiphertext: 'c2',
+        });
+    });
+    expect(companyInvitation.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { claimTokenHash: 'h' } }),
+    );
+    expect(companyInvitation.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+            update: expect.objectContaining({ claimTokenHash: 'h2', claimTokenCiphertext: 'c2' }),
+        }),
+    );
+});
