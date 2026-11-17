@@ -22,6 +22,8 @@ export const envSchema = z
         CORS_ALLOWED_ORIGINS: z.string().optional(),
 
         /** Chave de serviço do provisionamento por outros sistemas; sem ela a rota fica desativada. */
+        /** Chave web do Firebase: abre a sessão do convidado pelo link do convite. */
+        FIREBASE_WEB_API_KEY: optionalText,
         PROVISIONING_API_KEY: z.preprocess(
             value => (value === '' ? undefined : value),
             z

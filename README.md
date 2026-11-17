@@ -117,6 +117,18 @@ dos clientes do plano Kontal. As rotas são idempotentes pela chave `eventId`.
 - `POST /provisioning/access` e `POST /provisioning/access/revoke` dão e tiram o acesso a uma
   empresa que já existe.
 
+## Convite com link
+
+Cada convite tem um link próprio, `<KONTAL_WEB_URL>/convites/<token>`, enviado por e-mail e
+WhatsApp. O token é guardado cifrado (`ENCRYPTION_KEY`) e pelo hash; reenviar gera outro e o
+anterior deixa de valer.
+
+- `GET /public/invitations/:token`: empresa, papel, e-mail mascarado e se a conta já tem senha.
+- `POST /public/invitations/:token/session`: para quem ainda não tem senha, cria a conta se
+  preciso e devolve um ID token (custom token trocado na Identity Toolkit). Exige
+  `FIREBASE_WEB_API_KEY`; sem ela responde 503 e o convidado entra pelo login.
+- `POST /auth/password`: define a senha de quem entrou pelo link (só se a conta ainda não tem).
+
 ## Rodando localmente
 
 ```bash

@@ -1,3 +1,6 @@
+import { AccountPasswordService } from '@/application/auth/account-password.service.js';
+import { FirebaseAccountsAdapter } from '@/infrastructure/auth/firebase-accounts.adapter.js';
+import { FIREBASE_ACCOUNTS } from '@/infrastructure/persistence/persistence.tokens.js';
 import { Module } from '@nestjs/common';
 import { PassportModule } from '@nestjs/passport';
 import { AccessibleCompaniesService } from '@/application/auth/accessible-companies.service.js';
@@ -18,6 +21,8 @@ import { AuthController } from '@/presentation/auth/auth.controller.js';
     exports: [SessionUserAssembler],
     providers: [
         SessionService,
+        AccountPasswordService,
+        { provide: FIREBASE_ACCOUNTS, useClass: FirebaseAccountsAdapter },
         UpdateProfileService,
         AccessibleCompaniesService,
         FirebaseInitService,

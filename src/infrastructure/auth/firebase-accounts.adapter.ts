@@ -38,4 +38,17 @@ export class FirebaseAccountsAdapter implements IFirebaseAccounts {
         const { customClaims } = await auth.getUser(uid);
         await auth.setCustomUserClaims(uid, { ...customClaims, [CLAIM]: memberships });
     }
+
+    async hasPassword(uid: string): Promise<boolean> {
+        const user = await firebaseAuth().getUser(uid);
+        return user.providerData.some(provider => provider.providerId === 'password');
+    }
+
+    customToken(uid: string): Promise<string> {
+        return firebaseAuth().createCustomToken(uid);
+    }
+
+    async setPassword(uid: string, password: string): Promise<void> {
+        await firebaseAuth().updateUser(uid, { password });
+    }
 }
