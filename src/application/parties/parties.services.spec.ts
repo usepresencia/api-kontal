@@ -2,6 +2,7 @@ import { CreatePartyService } from '@/application/parties/create-party.service.j
 import { DeletePartyService } from '@/application/parties/delete-party.service.js';
 import { GetPartyService } from '@/application/parties/get-party.service.js';
 import { UpdatePartyService } from '@/application/parties/update-party.service.js';
+import { PartyEntity } from '@/domain/entities/party.entity.js';
 import { partyFixture, presetFixture } from '@test/support/ledger-fakes.js';
 
 const input = {
@@ -25,11 +26,11 @@ function fakeParties() {
         findById: vi.fn().mockResolvedValue({ party: partyFixture, defaultPresetName: 'Energia' }),
         list: vi.fn(),
         update: vi.fn(),
-        documentTaken: vi.fn().mockResolvedValue(false),
+        documentOwnerKind: vi.fn().mockResolvedValue(null),
         hasTitlesOfType: vi.fn().mockResolvedValue(false),
         isInUse: vi.fn().mockResolvedValue(false),
         delete: vi.fn(),
-        presetInUse: vi.fn().mockResolvedValue(false),
+        presetDefaultKinds: vi.fn().mockResolvedValue([]),
     };
 }
 
@@ -61,15 +62,23 @@ describe('CreatePartyService', () => {
         expect(view.defaultPresetName).toBe('Energia');
     });
 
-    it('recusa documento repetido no tenant com PARTY_DOCUMENT_TAKEN', async () => {
+    it('recusa documento repetido no tenant nomeando o cadastro que já o tem', async () => {
         const parties = fakeParties();
-        parties.documentTaken.mockResolvedValue(true);
+        parties.documentOwnerKind.mockResolvedValue('CLIENT');
         const service = new CreatePartyService(parties, fakePresets(), fakeConsent());
         await expect(service.execute('c1', input)).rejects.toMatchObject({
             code: 'PARTY_DOCUMENT_TAKEN',
+            message: 'Já existe um cliente com este documento',
         });
         expect(parties.create).not.toHaveBeenCalled();
-        expect(parties.documentTaken).toHaveBeenCalledWith('c1', '11222333000181');
+        expect(parties.documentOwnerKind).toHaveBeenCalledWith('c1', '11222333000181');
+    });
+
+    it('nome vazio cita o papel do cadastro', async () => {
+        const service = new CreatePartyService(fakeParties(), fakePresets(), fakeConsent());
+        await expect(service.execute('c1', { ...input, name: ' ' })).rejects.toMatchObject({
+            message: 'Nome do fornecedor é obrigatório',
+        });
     });
 
     it('preset padrão de outro tenant lança PRESET_NOT_FOUND', async () => {
@@ -94,16 +103,17 @@ describe('UpdatePartyService', () => {
         const parties = fakeParties();
         const service = new UpdatePartyService(parties, fakePresets(), fakeConsent());
         await service.execute('c1', 'pt1', { ...input, name: 'Copel Distribuição' });
-        expect(parties.documentTaken).toHaveBeenCalledWith('c1', '11222333000181', 'pt1');
+        expect(parties.documentOwnerKind).toHaveBeenCalledWith('c1', '11222333000181', 'pt1');
         expect(parties.update.mock.calls[0][1]).toMatchObject({ name: 'Copel Distribuição' });
     });
 
     it('documento de outra contraparte lança PARTY_DOCUMENT_TAKEN', async () => {
         const parties = fakeParties();
-        parties.documentTaken.mockResolvedValue(true);
+        parties.documentOwnerKind.mockResolvedValue('BOTH');
         const service = new UpdatePartyService(parties, fakePresets(), fakeConsent());
         await expect(service.execute('c1', 'pt1', input)).rejects.toMatchObject({
             code: 'PARTY_DOCUMENT_TAKEN',
+            message: 'Já existe um cliente ou fornecedor com este documento',
         });
     });
 
@@ -149,11 +159,16 @@ describe('DeletePartyService', () => {
         expect(parties.delete).toHaveBeenCalledWith('c1', 'pt1');
     });
 
-    it('contraparte com título lança PARTY_IN_USE e não apaga', async () => {
+    it('contraparte com título lança PARTY_IN_USE com o papel dela e não apaga', async () => {
         const parties = fakeParties();
+        parties.findById.mockResolvedValue({
+            party: PartyEntity.create({ ...input, id: 'pt1', companyId: 'c1' }),
+            defaultPresetName: null,
+        });
         parties.isInUse.mockResolvedValue(true);
         await expect(new DeletePartyService(parties).execute('c1', 'pt1')).rejects.toMatchObject({
             code: 'PARTY_IN_USE',
+            message: 'Exclusão bloqueada: este fornecedor tem títulos',
         });
         expect(parties.delete).not.toHaveBeenCalled();
     });
@@ -165,6 +180,7 @@ describe('GetPartyService', () => {
         parties.findById.mockResolvedValue(null);
         await expect(new GetPartyService(parties).execute('c1', 'x')).rejects.toMatchObject({
             code: 'PARTY_NOT_FOUND',
+            message: 'Cadastro não encontrado',
         });
     });
 });

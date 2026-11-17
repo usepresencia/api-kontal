@@ -21,13 +21,17 @@ export interface IPartyRepository {
     findById(companyId: string, id: string): Promise<PartyView | null>;
     list(companyId: string, filter: PartyFilter, page: PageRequest): Promise<Page<PartyView>>;
     update(companyId: string, party: PartyEntity): Promise<void>;
-    /** Indica se o tenant já tem uma contraparte com o documento, ignorando o id informado. */
-    documentTaken(companyId: string, document: string, exceptId?: string): Promise<boolean>;
+    /** Papel do cadastro do tenant que já tem o documento, ignorando o id informado; `null` se nenhum. */
+    documentOwnerKind(
+        companyId: string,
+        document: string,
+        exceptId?: string,
+    ): Promise<PartyKind | null>;
     /** Indica se a contraparte tem títulos do tipo informado. */
     hasTitlesOfType(id: string, type: TitleType): Promise<boolean>;
     /** Indica se algum título usa a contraparte. */
     isInUse(id: string): Promise<boolean>;
     delete(companyId: string, id: string): Promise<void>;
-    /** Indica se alguma contraparte usa o preset como padrão. */
-    presetInUse(presetId: string): Promise<boolean>;
+    /** Papéis distintos dos cadastros que usam o preset como padrão; vazio se nenhum. */
+    presetDefaultKinds(presetId: string): Promise<PartyKind[]>;
 }

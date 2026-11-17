@@ -10,6 +10,20 @@ import type {
 import { PrismaService } from './prisma.service.js';
 const include = { company: { select: { name: true } } } as const;
 
+function isTransactionConflict(error: unknown): boolean {
+    if (error instanceof Prisma.PrismaClientKnownRequestError)
+        return error.code === 'P2034' || error.code === 'P2002';
+    // O adaptador pg também pode expor o conflito sem convertê-lo em P2034.
+    return (
+        error instanceof Error &&
+        error.name === 'DriverAdapterError' &&
+        typeof error.cause === 'object' &&
+        error.cause !== null &&
+        'kind' in error.cause &&
+        error.cause.kind === 'TransactionWriteConflict'
+    );
+}
+
 function transactionAdapter(tx: Prisma.TransactionClient): InvitationTransaction {
     return {
         company: id =>
@@ -128,13 +142,12 @@ export class InvitationPrismaUnitOfWork implements IInvitationUnitOfWork {
                     isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
                 });
             } catch (error) {
-                if (error instanceof Prisma.PrismaClientKnownRequestError) {
-                    if ((error.code === 'P2034' || error.code === 'P2002') && attempt < 3) continue;
-                    if (error.code === 'P2002' || error.code === 'P2034')
-                        throw new DomainError(
-                            ErrorCode.INVITATION_CONFLICT,
-                            'O convite mudou durante a operação. Atualize e tente novamente.',
-                        );
+                if (isTransactionConflict(error)) {
+                    if (attempt < 3) continue;
+                    throw new DomainError(
+                        ErrorCode.INVITATION_CONFLICT,
+                        'O convite mudou durante a operação. Atualize e tente novamente.',
+                    );
                 }
                 throw error;
             }

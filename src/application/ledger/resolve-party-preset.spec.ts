@@ -39,17 +39,26 @@ describe('resolvePartyPreset', () => {
         expect(tx.presets.find).toHaveBeenCalledWith('c1', 'outro');
     });
 
-    it('contraparte de outro tenant ou inexistente lança PARTY_NOT_FOUND', async () => {
+    it('contraparte inexistente lança PARTY_NOT_FOUND com o papel que o título exige', async () => {
         tx.parties.find.mockResolvedValue(null);
         await expect(resolvePartyPreset(tx, 'c1', input)).rejects.toMatchObject({
             code: 'PARTY_NOT_FOUND',
+            message: 'Fornecedor não encontrado',
         });
+        await expect(
+            resolvePartyPreset(tx, 'c1', { ...input, type: 'INCOME' }),
+        ).rejects.toMatchObject({ message: 'Cliente não encontrado' });
     });
 
-    it('contraparte inativa lança PARTY_INACTIVE', async () => {
+    it('contraparte inativa lança PARTY_INACTIVE com o papel dela', async () => {
         tx.parties.find.mockResolvedValue(partyWith({ isActive: false }));
         await expect(resolvePartyPreset(tx, 'c1', input)).rejects.toMatchObject({
             code: 'PARTY_INACTIVE',
+            message: 'O fornecedor está inativo',
+        });
+        tx.parties.find.mockResolvedValue(partyWith({ kind: 'BOTH', isActive: false }));
+        await expect(resolvePartyPreset(tx, 'c1', input)).rejects.toMatchObject({
+            message: 'O cliente ou fornecedor está inativo',
         });
     });
 
@@ -57,17 +66,22 @@ describe('resolvePartyPreset', () => {
         tx.parties.find.mockResolvedValue(partyWith({ kind: 'CLIENT' }));
         await expect(resolvePartyPreset(tx, 'c1', input)).rejects.toMatchObject({
             code: 'PARTY_KIND_MISMATCH',
+            message: 'Este cliente não aceita títulos a pagar',
         });
         tx.parties.find.mockResolvedValue(partyWith({ kind: 'SUPPLIER' }));
         await expect(
             resolvePartyPreset(tx, 'c1', { ...input, type: 'INCOME' }),
-        ).rejects.toMatchObject({ code: 'PARTY_KIND_MISMATCH' });
+        ).rejects.toMatchObject({
+            code: 'PARTY_KIND_MISMATCH',
+            message: 'Este fornecedor não aceita títulos a receber',
+        });
     });
 
     it('sem preset informado nem padrão lança PARTY_PRESET_REQUIRED', async () => {
         tx.parties.find.mockResolvedValue(partyWith({ defaultPresetId: null }));
         await expect(resolvePartyPreset(tx, 'c1', input)).rejects.toMatchObject({
             code: 'PARTY_PRESET_REQUIRED',
+            message: 'Informe o preset ou defina um preset padrão para o fornecedor',
         });
     });
 

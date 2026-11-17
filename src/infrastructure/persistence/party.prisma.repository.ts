@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { PartyEntity } from '@/domain/entities/party.entity.js';
-import { DomainError } from '@/domain/errors/domain-error.js';
-import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { isUniqueConstraintError } from '@/utils/prisma.utils.js';
 import type { TitleType } from '@/domain/ledger/title-type.js';
 import { type Page, type PageRequest, pageOffset } from '@/domain/pagination.js';
+import { partyDocumentTaken } from '@/domain/parties/party-document-taken.js';
+import type { PartyKind } from '@/domain/parties/party-kind.js';
 import type {
     IPartyRepository,
     PartyFilter,
@@ -23,7 +23,9 @@ export class PartyPrismaRepository implements IPartyRepository {
     constructor(private readonly prisma: PrismaService) {}
 
     async create(party: PartyEntity): Promise<void> {
-        await this.guardDocument(() => this.prisma.party.create({ data: this.toData(party) }));
+        await this.guardDocument(party, () =>
+            this.prisma.party.create({ data: this.toData(party) }),
+        );
     }
 
     async findById(companyId: string, id: string): Promise<PartyView | null> {
@@ -71,7 +73,7 @@ export class PartyPrismaRepository implements IPartyRepository {
     }
 
     async update(companyId: string, party: PartyEntity): Promise<void> {
-        await this.guardDocument(() =>
+        await this.guardDocument(party, () =>
             this.prisma.party.update({
                 where: { id: party.id, companyId },
                 data: this.toData(party),
@@ -79,12 +81,16 @@ export class PartyPrismaRepository implements IPartyRepository {
         );
     }
 
-    async documentTaken(companyId: string, document: string, exceptId?: string): Promise<boolean> {
+    async documentOwnerKind(
+        companyId: string,
+        document: string,
+        exceptId?: string,
+    ): Promise<PartyKind | null> {
         const found = await this.prisma.party.findFirst({
             where: { companyId, document, ...(exceptId ? { id: { not: exceptId } } : {}) },
-            select: { id: true },
+            select: { kind: true },
         });
-        return found !== null;
+        return found?.kind ?? null;
     }
 
     async hasTitlesOfType(id: string, type: TitleType): Promise<boolean> {
@@ -99,22 +105,23 @@ export class PartyPrismaRepository implements IPartyRepository {
         await this.prisma.party.deleteMany({ where: { id, companyId } });
     }
 
-    async presetInUse(presetId: string): Promise<boolean> {
-        return (await this.prisma.party.count({ where: { defaultPresetId: presetId } })) > 0;
+    async presetDefaultKinds(presetId: string): Promise<PartyKind[]> {
+        const rows = await this.prisma.party.findMany({
+            where: { defaultPresetId: presetId },
+            select: { kind: true },
+            distinct: ['kind'],
+        });
+        return rows.map(row => row.kind);
     }
 
     /** Converte a violação do índice único (corrida entre duas gravações) no erro do domínio. */
-    private async guardDocument(write: () => Promise<unknown>): Promise<void> {
+    private async guardDocument(party: PartyEntity, write: () => Promise<unknown>): Promise<void> {
         try {
             await write();
         } catch (err) {
-            if (isUniqueConstraintError(err)) {
-                throw new DomainError(
-                    ErrorCode.PARTY_DOCUMENT_TAKEN,
-                    'Já existe uma contraparte com este documento',
-                );
-            }
-            throw err;
+            if (!isUniqueConstraintError(err)) throw err;
+            const owner = await this.documentOwnerKind(party.companyId, party.document, party.id);
+            throw partyDocumentTaken(owner ?? party.kind);
         }
     }
 
