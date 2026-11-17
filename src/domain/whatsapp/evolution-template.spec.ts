@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
     compatibleTemplate,
     renderEvolutionTemplate,
@@ -88,4 +89,52 @@ it('recusa mistura de respostas com CTA e os limites que a Evolution rejeita', (
             buttons: [{ type: 'QUICK_REPLY', text: 'Sim' }],
         }),
     ).toContain('remova os botões');
+});
+
+describe('imagem de prévia do link', () => {
+    const site: LocalMessageTemplate = {
+        ...template,
+        buttons: [
+            { type: 'URL', text: 'Pagar', url: 'https://k.test/{{1}}', link: 'PAYMENT_LINK' },
+        ],
+    };
+    const render = (t: LocalMessageTemplate, preview?: string) =>
+        renderEvolutionTemplate(
+            t,
+            ['Ana', 'Título', 'Link'],
+            [{ index: 0, text: 'pagar/x' }],
+            preview,
+        );
+    const PREVIEW = 'https://k.test/og.png';
+
+    it('template com botão de site leva a imagem de prévia, ligada por padrão', () => {
+        expect(render(site, PREVIEW).previewImageUrl).toBe(PREVIEW);
+        expect(render({ ...site, linkPreview: true }, PREVIEW).previewImageUrl).toBe(PREVIEW);
+    });
+
+    it('desligada no template, não leva imagem', () => {
+        expect(render({ ...site, linkPreview: false }, PREVIEW).previewImageUrl).toBeUndefined();
+    });
+
+    it('sem botão de site, não leva imagem', () => {
+        expect(
+            renderEvolutionTemplate(template, ['Ana', 'Título', 'Link'], [], PREVIEW)
+                .previewImageUrl,
+        ).toBeUndefined();
+    });
+
+    it('a imagem do próprio template, no cabeçalho, vale mais que a prévia', () => {
+        const withHeader: LocalMessageTemplate = {
+            ...site,
+            headerFormat: 'IMAGE',
+            headerMedia: 'data:image/png;base64,YQ==',
+        };
+        const message = render(withHeader, PREVIEW);
+        expect(message.media).toBeDefined();
+        expect(message.previewImageUrl).toBeUndefined();
+    });
+
+    it('sem endereço de prévia configurado, não leva imagem', () => {
+        expect(render(site).previewImageUrl).toBeUndefined();
+    });
 });

@@ -151,6 +151,8 @@ export interface TemplateDraft {
     codeExpirationMinutes?: number;
     /** Mapeamento de cada variável do corpo, na ordem {{1}}, {{2}}... */
     variables?: TemplateVariable[];
+    /** Envia a imagem de prévia do Kontal junto do botão de site (Evolution); ausente vale como ligado. */
+    linkPreview?: boolean;
 }
 export interface MessageTemplate {
     requiresExtraParameters?: boolean;
@@ -166,6 +168,8 @@ export interface MessageTemplate {
     buttons: TemplateButton[];
     /** Mapeamento de cada variável do corpo, na ordem {{1}}, {{2}}... */
     variables?: TemplateVariable[];
+    /** Envia a imagem de prévia do Kontal junto do botão de site (Evolution); ausente vale como ligado. */
+    linkPreview?: boolean;
 }
 export interface TemplateBinding {
     purpose: TemplatePurpose;
@@ -222,6 +226,8 @@ export interface EvolutionTemplateMessage {
     /** Ids dos botões de resposta, na ordem; sem eles, o id é derivado do template. */
     buttonIds?: string[];
     media?: { format: 'IMAGE' | 'VIDEO' | 'DOCUMENT'; base64: string; mimetype: string };
+    /** Endereço da imagem de prévia do link, mostrada junto do botão de site. */
+    previewImageUrl?: string;
 }
 export const WHATSAPP_TEMPLATE_REPOSITORY = Symbol('IWhatsAppTemplateRepository');
 export function templateNamespace(companyId: string): string {
@@ -444,6 +450,7 @@ export function renderEvolutionTemplate(
     template: LocalMessageTemplate,
     parameters: string[],
     buttonLinks: { index: number; text: string }[] = [],
+    previewImageUrl?: string,
 ): EvolutionTemplateMessage {
     const variables = templateVariables(template.bodyText);
     if (variables.some(number => typeof parameters[number - 1] !== 'string'))
@@ -475,5 +482,13 @@ export function renderEvolutionTemplate(
             throw new Error('Mídia do template indisponível.');
         message.media = { format: template.headerFormat, mimetype: match[1], base64: match[2] };
     }
+    // A imagem do próprio template vale mais que a de prévia; sem botão de site não há link a mostrar.
+    if (
+        previewImageUrl &&
+        !message.media &&
+        template.linkPreview !== false &&
+        template.buttons.some(button => button.type === 'URL')
+    )
+        message.previewImageUrl = previewImageUrl;
     return message;
 }

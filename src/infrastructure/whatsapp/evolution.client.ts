@@ -198,7 +198,9 @@ export class EvolutionClient implements IEvolutionClient {
                 title: message.header || message.body,
                 ...(message.header ? { description: message.body } : {}),
                 ...(message.footer ? { footer: message.footer } : {}),
-                ...(message.media ? { thumbnailUrl: message.media.base64 } : {}),
+                ...(message.media || message.previewImageUrl
+                    ? { thumbnailUrl: message.media?.base64 ?? message.previewImageUrl }
+                    : {}),
                 buttons: message.buttons.map((button, index) => ({
                     type:
                         button.type === 'QUICK_REPLY'
