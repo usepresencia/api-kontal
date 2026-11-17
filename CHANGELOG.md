@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.13](https://github.com/usepresencia/api-kontal/compare/v0.0.12...v0.0.13) (2026-11-17)
+
+### Bug Fixes
+
+- **whatsapp:** liga o e-mail do convite padrão ao campo de e-mail do destinatário ([e51fb68](https://github.com/usepresencia/api-kontal/commit/e51fb688330dd487a79334a8897ac2068764aec6))
+
 ### [0.0.12](https://github.com/usepresencia/api-kontal/compare/v0.0.11...v0.0.12) (2026-11-16)
 
 ### [0.0.11](https://github.com/usepresencia/api-kontal/compare/v0.0.10...v0.0.11) (2026-11-16)
