@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.17](https://github.com/usepresencia/api-kontal/compare/v0.0.16...v0.0.17) (2026-11-17)
+
+### Bug Fixes
+
+- **auth:** devolve uma sessão nova ao definir a senha pelo convite ([9b94efe](https://github.com/usepresencia/api-kontal/commit/9b94efeee0a3623fc74b172b735a7e7c354f545f))
+
 ### [0.0.16](https://github.com/usepresencia/api-kontal/compare/v0.0.15...v0.0.16) (2026-11-17)
 
 ### Bug Fixes
