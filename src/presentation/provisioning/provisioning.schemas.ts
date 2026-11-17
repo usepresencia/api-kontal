@@ -14,6 +14,17 @@ export const grantAccessSchema = z.object({
 
 export type GrantAccessBody = z.infer<typeof grantAccessSchema>;
 
+export const provisionCompanySchema = z.object({
+    eventId,
+    name: z.string().trim().min(1).max(255),
+    cnpj: z.string().trim().min(14).max(18),
+    ownerEmail: email,
+    ownerName: z.string().trim().min(1).max(255).optional(),
+    phone: z.string().trim().min(1).max(20).optional(),
+});
+
+export type ProvisionCompanyBody = z.infer<typeof provisionCompanySchema>;
+
 export const revokeAccessSchema = z.object({
     eventId,
     email,

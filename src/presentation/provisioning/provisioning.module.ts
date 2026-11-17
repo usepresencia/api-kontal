@@ -1,4 +1,14 @@
 import { Module } from '@nestjs/common';
+import { CreateBillingAccountService } from '@/application/billing/create-billing-account.service.js';
+import { CreateBillingPlanService } from '@/application/billing/create-billing-plan.service.js';
+import { ListBillingPlansService } from '@/application/billing/list-billing-plans.service.js';
+import { CreateCompanyService } from '@/application/companies/create-company.service.js';
+import { ListCompaniesService } from '@/application/companies/list-companies.service.js';
+import { CreatePresetService } from '@/application/ledger/presets/create-preset.service.js';
+import {
+    PROVISION_COMPANY_SERVICES,
+    ProvisionCompanyService,
+} from '@/application/provisioning/provision-company.service.js';
 import { GrantKontalAccessService } from '@/application/provisioning/grant-kontal-access.service.js';
 import { RevokeKontalAccessService } from '@/application/provisioning/revoke-kontal-access.service.js';
 import { FirebaseAccountsAdapter } from '@/infrastructure/auth/firebase-accounts.adapter.js';
@@ -9,6 +19,42 @@ import { ProvisioningController } from '@/presentation/provisioning/provisioning
 @Module({
     controllers: [ProvisioningController],
     providers: [
+        ProvisionCompanyService,
+        CreateCompanyService,
+        ListCompaniesService,
+        ListBillingPlansService,
+        CreateBillingPlanService,
+        CreateBillingAccountService,
+        CreatePresetService,
+        {
+            provide: PROVISION_COMPANY_SERVICES,
+            inject: [
+                CreateCompanyService,
+                ListCompaniesService,
+                ListBillingPlansService,
+                CreateBillingPlanService,
+                CreateBillingAccountService,
+                CreatePresetService,
+                GrantKontalAccessService,
+            ],
+            useFactory: (
+                createCompany: CreateCompanyService,
+                listCompanies: ListCompaniesService,
+                listPlans: ListBillingPlansService,
+                createPlan: CreateBillingPlanService,
+                createAccount: CreateBillingAccountService,
+                createPreset: CreatePresetService,
+                grantAccess: GrantKontalAccessService,
+            ) => ({
+                createCompany,
+                listCompanies,
+                listPlans,
+                createPlan,
+                createAccount,
+                createPreset,
+                grantAccess,
+            }),
+        },
         GrantKontalAccessService,
         RevokeKontalAccessService,
         ServiceKeyGuard,
