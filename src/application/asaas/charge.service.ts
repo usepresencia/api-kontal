@@ -237,10 +237,10 @@ export class ChargeService {
         );
         if (known) return known;
         const found = await this.parties.findById(title.companyId, title.partyId);
-        if (!found) throw notPossible('Contraparte do título não encontrada.');
+        if (!found) throw notPossible('Cliente do título não encontrado.');
         const { party } = found;
         if (![11, 14].includes(party.document.length))
-            throw notPossible('A contraparte precisa de um CPF ou CNPJ válido.');
+            throw notPossible('O cliente precisa de um CPF ou CNPJ válido.');
         const { id } = await this.gateway.createCustomer(credentials, {
             name: party.name,
             document: party.document,

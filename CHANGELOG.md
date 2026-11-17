@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.16](https://github.com/usepresencia/api-kontal/compare/v0.0.15...v0.0.16) (2026-11-17)
+
+### Bug Fixes
+
+- **convites:** repete conflitos de escrita do adaptador PostgreSQL ([6525098](https://github.com/usepresencia/api-kontal/commit/6525098b5f19235b29fae4aa32dcd26f736df07a))
+- **parties:** nomeia cliente, fornecedor ou os dois conforme o tipo do cadastro ([7831dc8](https://github.com/usepresencia/api-kontal/commit/7831dc8e61e36d325422f2d9c22d01e29351f85b))
+- **parties:** troca contraparte por cliente ou fornecedor nas mensagens ([e22db1b](https://github.com/usepresencia/api-kontal/commit/e22db1b396e656bee94bedc13129d15d6d50d450))
+
 ### [0.0.15](https://github.com/usepresencia/api-kontal/compare/v0.0.14...v0.0.15) (2026-11-17)
 
 ### Features

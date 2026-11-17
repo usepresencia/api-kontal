@@ -107,6 +107,10 @@ export async function emulatorTokenForUid(uid: string): Promise<string> {
     return signIn('accounts:signInWithCustomToken', { token });
 }
 
+export async function emulatorTokenWithPassword(email: string, password: string): Promise<string> {
+    return signIn('accounts:signInWithPassword', { email, password });
+}
+
 async function signIn(endpoint: string, body: object): Promise<string> {
     const res = await fetch(
         `${AUTH_URL}/identitytoolkit.googleapis.com/v1/${endpoint}?key=fake-api-key`,

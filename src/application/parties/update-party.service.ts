@@ -5,6 +5,7 @@ import { requireParty } from '@/application/parties/require-party.js';
 import type { PartyEntity, PartyInput } from '@/domain/entities/party.entity.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
+import { partyDocumentTaken } from '@/domain/parties/party-document-taken.js';
 import type {
     IPartyRepository,
     PartyView,
@@ -31,12 +32,8 @@ export class UpdatePartyService {
         const { party } = await requireParty(this.parties, companyId, id);
         const updated = party.withChanges(input);
         await this.assertKindKeepsTitles(id, party.kind, updated);
-        if (await this.parties.documentTaken(companyId, updated.document, id)) {
-            throw new DomainError(
-                ErrorCode.PARTY_DOCUMENT_TAKEN,
-                'Já existe uma contraparte com este documento',
-            );
-        }
+        const owner = await this.parties.documentOwnerKind(companyId, updated.document, id);
+        if (owner) throw partyDocumentTaken(owner);
         if (updated.defaultPresetId) {
             await requirePreset(this.presets, companyId, updated.defaultPresetId);
         }
