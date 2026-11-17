@@ -66,11 +66,12 @@ it('o convidado novo entra pelo link, define a senha, aceita e depois só entra 
         .set(auth)
         .send({ password: 'outra-senha' })
         .expect(409);
-    const accepted = await api().post(`/api/v1/invitations/${id}/accept`).set(auth).expect(200);
-    expect(accepted.body).toEqual({ companyId: C });
 
     expect((await api().get(`/api/v1/public/invitations/${token}`)).body.account).toBe('PASSWORD');
     await api().post(`/api/v1/public/invitations/${token}/session`).expect(409);
+    const accepted = await api().post(`/api/v1/invitations/${id}/accept`).set(auth).expect(200);
+    expect(accepted.body).toEqual({ companyId: C });
+    await api().get(`/api/v1/public/invitations/${token}`).expect(410);
 });
 
 it('o link de antes do reenvio deixa de valer', async () => {
