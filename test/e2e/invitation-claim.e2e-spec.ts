@@ -4,6 +4,7 @@ import {
 } from '@/domain/whatsapp/credential-cipher.port.js';
 import { bearer, useTestApp } from '@test/e2e/support/app.js';
 import { createCompanyFixture } from '@test/e2e/support/fixtures.js';
+import { emulatorTokenWithPassword } from '@test/e2e/support/firebase-emulator.js';
 
 vi.hoisted(() => {
     process.env.KONTAL_WEB_URL = 'https://app.kontal.test';
@@ -56,11 +57,19 @@ it('o convidado novo entra pelo link, define a senha, aceita e depois só entra 
     expect(me.body.email).toBe('convidado.novo@presencia.test');
 
     await api().post('/api/v1/auth/password').set(auth).send({ password: 'curta' }).expect(400);
+    // O Firebase registra a revogação por segundo; evita depender de salvar a senha
+    // no mesmo segundo em que a sessão do convite foi emitida.
+    await new Promise(resolve => setTimeout(resolve, 1100));
     await api()
         .post('/api/v1/auth/password')
         .set(auth)
         .send({ password: 'senha-segura' })
         .expect(204);
+    await api().get('/api/v1/auth/me').set(auth).expect(401);
+    auth.Authorization = `Bearer ${await emulatorTokenWithPassword(
+        'convidado.novo@presencia.test',
+        'senha-segura',
+    )}`;
     await api()
         .post('/api/v1/auth/password')
         .set(auth)
