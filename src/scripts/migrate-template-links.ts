@@ -145,7 +145,13 @@ export function prismaTemplateLinkStore(db: PrismaService): TemplateLinkStore {
         localTemplates: async () =>
             (
                 await db.whatsAppLocalTemplate.findMany({
-                    select: { id: true, companyId: true, name: true, language: true, content: true },
+                    select: {
+                        id: true,
+                        companyId: true,
+                        name: true,
+                        language: true,
+                        content: true,
+                    },
                 })
             ).map(row => ({ ...row, content: row.content as unknown as TemplateDraft })),
         updateLocalTemplate: async (id, content) => {

@@ -5,9 +5,15 @@ import { migrateTemplateLinks, type TemplateLinkStore } from './migrate-template
 const WEB = 'https://kontal.test';
 
 function memoryStore() {
-    const templates = new Map<string, { id: string; companyId: string; name: string; language: string; content: TemplateDraft }>();
+    const templates = new Map<
+        string,
+        { id: string; companyId: string; name: string; language: string; content: TemplateDraft }
+    >();
     const variables = new Map<string, TemplateVariable[]>();
-    const links = new Map<string, { buttonIndex: number; source: 'ACTION_LINK' | 'PAYMENT_LINK' }[]>();
+    const links = new Map<
+        string,
+        { buttonIndex: number; source: 'ACTION_LINK' | 'PAYMENT_LINK' }[]
+    >();
     const bindings = [
         { connectionId: 'conn', companyId: 'c1', purpose: 'invitation', templateId: 't-convite' },
         { connectionId: 'conn', companyId: 'c1', purpose: 'notification', templateId: 't-aviso' },
@@ -27,7 +33,9 @@ function memoryStore() {
             name: 'kontal_convite_usuario',
             bodyText:
                 'Olá, {{1}}! Você foi convidado para acessar {{2}} no Kontal. Entre com o e-mail {{3}} e clique no botão abaixo para aceitar.',
-            buttons: [{ type: 'URL', text: 'Aceitar convite', url: 'https://app.kontal.com.br/convites' }],
+            buttons: [
+                { type: 'URL', text: 'Aceitar convite', url: 'https://app.kontal.com.br/convites' },
+            ],
         },
     });
     templates.set('t-cobranca', {
@@ -72,7 +80,9 @@ function memoryStore() {
         saveButtonLinks: async (_, id, value) => void links.set(id, structuredClone(value)),
         evolutionBindings: async () => bindings.map(b => ({ ...b })) as never,
         removeBinding: async (connectionId, purpose) => {
-            const index = bindings.findIndex(b => b.connectionId === connectionId && b.purpose === purpose);
+            const index = bindings.findIndex(
+                b => b.connectionId === connectionId && b.purpose === purpose,
+            );
             bindings.splice(index, 1);
         },
         pendingInvitationsWithoutToken: async () =>
@@ -88,7 +98,12 @@ const cipher = { encrypt: (value: string, context: string) => `${value}|${contex
 
 it('leva templates, vínculos e convites ao formato novo e não muda nada na segunda vez', async () => {
     const memory = memoryStore();
-    const deps = { store: memory.store, cipher: cipher as never, webUrl: WEB, log: () => undefined };
+    const deps = {
+        store: memory.store,
+        cipher: cipher as never,
+        webUrl: WEB,
+        log: () => undefined,
+    };
 
     expect(await migrateTemplateLinks(deps)).toEqual({
         templates: 2,
@@ -97,7 +112,12 @@ it('leva templates, vínculos e convites ao formato novo e não muda nada na seg
         invitations: 1,
     });
     expect(memory.templates.get('t-convite')!.content.buttons).toEqual([
-        { type: 'URL', text: 'Aceitar convite', url: 'https://kontal.test/{{1}}', link: 'ACTION_LINK' },
+        {
+            type: 'URL',
+            text: 'Aceitar convite',
+            url: 'https://kontal.test/{{1}}',
+            link: 'ACTION_LINK',
+        },
     ]);
     expect(memory.links.get('t-cobranca')).toEqual([{ buttonIndex: 0, source: 'PAYMENT_LINK' }]);
     expect(memory.variables.get('t-convite')?.[2]).toEqual({ source: 'RECIPIENT_EMAIL' });
@@ -121,7 +141,12 @@ it('sem o endereço do app, só gera os tokens dos convites', async () => {
     const memory = memoryStore();
     const log = vi.fn();
     expect(
-        await migrateTemplateLinks({ store: memory.store, cipher: cipher as never, webUrl: undefined, log }),
+        await migrateTemplateLinks({
+            store: memory.store,
+            cipher: cipher as never,
+            webUrl: undefined,
+            log,
+        }),
     ).toEqual({ templates: 0, removedButtons: 0, unbound: 0, invitations: 1 });
     expect(log).toHaveBeenCalledWith(expect.stringContaining('KONTAL_WEB_URL'));
 });
@@ -132,7 +157,12 @@ it('o link vai para a posição nova do botão quando outro botão é removido',
         { type: 'URL', text: 'Externo', url: 'https://outro.test' },
         { type: 'URL', text: 'Abrir', url: 'https://kontal.test/{{1}}', link: 'ACTION_LINK' },
     ];
-    await migrateTemplateLinks({ store: memory.store, cipher: cipher as never, webUrl: WEB, log: () => undefined });
+    await migrateTemplateLinks({
+        store: memory.store,
+        cipher: cipher as never,
+        webUrl: WEB,
+        log: () => undefined,
+    });
     expect(memory.templates.get('t-aviso')!.content.buttons).toHaveLength(1);
     expect(memory.links.get('t-aviso')).toEqual([{ buttonIndex: 0, source: 'ACTION_LINK' }]);
 });
@@ -140,7 +170,12 @@ it('o link vai para a posição nova do botão quando outro botão é removido',
 it('template padrão sem nenhum mapeamento ganha o mapeamento padrão', async () => {
     const memory = memoryStore();
     memory.variables.delete('t-convite');
-    await migrateTemplateLinks({ store: memory.store, cipher: cipher as never, webUrl: WEB, log: () => undefined });
+    await migrateTemplateLinks({
+        store: memory.store,
+        cipher: cipher as never,
+        webUrl: WEB,
+        log: () => undefined,
+    });
     expect(memory.variables.get('t-convite')).toEqual([
         { source: 'RECIPIENT_NAME' },
         { source: 'COMPANY_NAME' },
