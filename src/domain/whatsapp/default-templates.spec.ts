@@ -58,12 +58,6 @@ describe('templates padrão', () => {
         expect(buttons.map(b => b.text)).toEqual(['Aceito', 'Não quero']);
         expect(buttons.every(b => b.type === 'QUICK_REPLY' && b.text.length <= 25)).toBe(true);
     });
-    it('os botões apontam para o endereço do app configurado', () => {
-        const byPurpose = (purpose: TemplatePurpose) =>
-            DEFAULT_TEMPLATES.find(t => t.purpose === purpose)!.draft.buttons[0].url;
-        expect(byPurpose('invitation')).toBe('https://kontal.test/convites');
-        expect(byPurpose('charge')).toBe('https://kontal.test/pagar/{{1}}');
-    });
     it('sem o endereço do app, não cria os templates que dependem de link', () => {
         expect(defaultTemplates(undefined).map(t => t.purpose)).toEqual([
             'consent',
@@ -73,24 +67,15 @@ describe('templates padrão', () => {
             'title_settled',
         ]);
     });
+    it('os botões de site levam o link do Kontal', () => {
+        const link = (purpose: TemplatePurpose) =>
+            DEFAULT_TEMPLATES.find(t => t.purpose === purpose)!.draft.buttons[0].link;
+        expect(link('invitation')).toBe('ACTION_LINK');
+        expect(link('charge')).toBe('PAYMENT_LINK');
+    });
     it('o convite mapeia o e-mail do convidado', () => {
         const invitation = DEFAULT_TEMPLATES.find(t => t.purpose === 'invitation')!.draft;
         expect(invitation.variables?.[2]).toEqual({ source: 'RECIPIENT_EMAIL' });
-    });
-    it('o convite tem um botão de URL para a página de convites', () => {
-        const invitation = DEFAULT_TEMPLATES.find(t => t.purpose === 'invitation')!.draft;
-        expect(invitation.buttons).toHaveLength(1);
-        expect(invitation.buttons[0]).toMatchObject({
-            type: 'URL',
-            text: expect.stringMatching(/.+/),
-            url: expect.stringContaining('/convites'),
-        });
-    });
-    it('a cobrança tem um botão de URL com variável de sufixo para o link de pagamento', () => {
-        const charge = DEFAULT_TEMPLATES.find(t => t.purpose === 'charge')!.draft;
-        expect(charge.buttons).toHaveLength(1);
-        expect(charge.buttons[0]).toMatchObject({ type: 'URL' });
-        expect(charge.buttons[0].url).toMatch(/\{\{1\}\}/);
     });
     it('são compatíveis com a própria finalidade quando aprovados', () => {
         DEFAULT_TEMPLATES.forEach((t, i) => {

@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { VARIABLE_SOURCES, templateVariables } from '@/domain/whatsapp/whatsapp-template.js';
+import {
+    LINK_FIELDS,
+    VARIABLE_SOURCES,
+    templateVariables,
+} from '@/domain/whatsapp/whatsapp-template.js';
 export const templateDraftSchema = z
     .strictObject({
         name: z
@@ -31,15 +35,7 @@ export const templateDraftSchema = z
                     z.strictObject({
                         type: z.literal('URL'),
                         text: z.string().trim().min(1).max(25),
-                        url: z
-                            .url()
-                            .max(2000)
-                            .refine(
-                                url =>
-                                    ['https:', 'http:'].includes(new URL(url).protocol) &&
-                                    !url.includes('{{'),
-                                'Use uma URL estática HTTP ou HTTPS.',
-                            ),
+                        link: z.enum(LINK_FIELDS),
                     }),
                     z.strictObject({
                         type: z.literal('PHONE_NUMBER'),

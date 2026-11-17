@@ -8,21 +8,16 @@ export interface DefaultTemplate {
 const LANGUAGE = 'pt_BR';
 
 /**
- * Templates criados ao conectar o WhatsApp, com os botões apontando para o endereço do app.
- * Sem o endereço, ficam de fora o convite e a cobrança, que dependem de link.
+ * Templates criados ao conectar o WhatsApp. Sem o endereço do app ficam de fora o convite e a
+ * cobrança, cujo botão de site leva um link do Kontal.
  */
 export function defaultTemplates(webUrl: string | undefined): DefaultTemplate[] {
-    const link = (path: string) => (webUrl ? new URL(path, webUrl).toString() : null);
-    const invitationUrl = link('/convites');
-    const chargeUrl = link('/pagar/');
-    return [
-        ...(invitationUrl ? [invitationTemplate(invitationUrl)] : []),
-        ...DEFAULT_REMINDERS,
-        ...(chargeUrl ? [chargeTemplate(`${chargeUrl}{{1}}`)] : []),
-    ];
+    return webUrl
+        ? [INVITATION_TEMPLATE, ...DEFAULT_REMINDERS, CHARGE_TEMPLATE]
+        : DEFAULT_REMINDERS;
 }
 
-const invitationTemplate = (url: string): DefaultTemplate => ({
+const INVITATION_TEMPLATE: DefaultTemplate = {
     purpose: 'invitation',
     draft: {
         name: 'kontal_convite_usuario',
@@ -35,7 +30,7 @@ const invitationTemplate = (url: string): DefaultTemplate => ({
             {
                 type: 'URL',
                 text: 'Aceitar convite',
-                url,
+                link: 'ACTION_LINK',
             },
         ],
         variables: [
@@ -44,7 +39,7 @@ const invitationTemplate = (url: string): DefaultTemplate => ({
             { source: 'RECIPIENT_EMAIL' },
         ],
     },
-});
+};
 
 /** Consentimento e avisos de título, que não dependem de link. */
 const DEFAULT_REMINDERS: DefaultTemplate[] = [
@@ -140,7 +135,7 @@ const DEFAULT_REMINDERS: DefaultTemplate[] = [
     },
 ];
 
-const chargeTemplate = (url: string): DefaultTemplate => ({
+const CHARGE_TEMPLATE: DefaultTemplate = {
     purpose: 'charge',
     draft: {
         name: 'kontal_cobranca',
@@ -153,7 +148,7 @@ const chargeTemplate = (url: string): DefaultTemplate => ({
             {
                 type: 'URL',
                 text: 'Pagar agora',
-                url,
+                link: 'PAYMENT_LINK',
             },
         ],
         variables: [
@@ -163,7 +158,7 @@ const chargeTemplate = (url: string): DefaultTemplate => ({
             { source: 'TITLE_DUE_DATE' },
         ],
     },
-});
+};
 
 export type AutoReplyKind = 'ACCEPTED' | 'REFUSED';
 

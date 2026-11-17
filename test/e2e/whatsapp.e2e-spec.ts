@@ -951,3 +951,25 @@ it('Evolution conserva mídia do modelo após expirar o upload e não retorna o 
     expect(JSON.stringify(list.body)).not.toContain('/9j/AQ==');
     expect(meta.uploadTemplateMedia).not.toHaveBeenCalled();
 });
+it('botão de site salvo com link do Kontal volta na listagem com a URL do app e o link', async () => {
+    await evolutionConnection();
+    const auth = await bearer('admin');
+    await api()
+        .post('/api/v1/company/whatsapp/templates')
+        .set(auth)
+        .set('X-Tenant-Id', C)
+        .send({
+            ...draftFixture(),
+            bodyExamples: [],
+            buttons: [{ type: 'URL', text: 'Pagar', link: 'PAYMENT_LINK' }],
+        })
+        .expect(201);
+    const list = await api()
+        .get('/api/v1/company/whatsapp/templates?page=1&pageSize=10')
+        .set(auth)
+        .set('X-Tenant-Id', C)
+        .expect(200);
+    expect(list.body.items[0].buttons).toEqual([
+        { type: 'URL', text: 'Pagar', url: 'https://app.kontal.test/{{1}}', link: 'PAYMENT_LINK' },
+    ]);
+});

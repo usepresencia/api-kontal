@@ -38,10 +38,12 @@ const catalog = new WhatsAppTemplateCatalogService(
     repo as IWhatsAppTemplateRepository,
     { decrypt: () => 'token' } as unknown as ICredentialCipher,
 );
+let webUrl: string | undefined;
 const service = new WhatsAppTemplatesService(
     meta as unknown as IMetaClient,
     repo as IWhatsAppTemplateRepository,
     catalog,
+    { get: () => webUrl } as never,
 );
 const delivery = new WhatsAppTemplateDeliveryService(
     connections as unknown as IWhatsAppRepository,
@@ -61,6 +63,7 @@ const draft = () =>
 beforeEach(() => {
     vi.resetAllMocks();
     // Convite padrão: nome, empresa e e-mail no corpo; o botão leva o link de acesso.
+    webUrl = 'https://kontal.test';
     repo.variables.mockResolvedValue({
         '123456789': [
             { source: 'RECIPIENT_NAME' },
@@ -133,10 +136,10 @@ it('monta exemplos e restringe o namespace na criação', async () => {
         [{ type: 'BODY', text: draft().bodyText, example: { body_text: [draft().bodyExamples] } }],
     );
 });
-it('botão de URL com variável vai à Meta com um exemplo da URL completa', async () => {
-    await service.save(company, {
+it('botão de site vai à Meta com a URL do app, o exemplo e o link guardado', async () => {
+    const created = await service.save(company, {
         ...draft(),
-        buttons: [{ type: 'URL', text: 'Pagar', url: 'https://kontal.test/pagar/{{1}}' }],
+        buttons: [{ type: 'URL', text: 'Pagar', link: 'PAYMENT_LINK' }],
     });
     const components = meta.createTemplate.mock.calls[0][5] as Record<string, unknown>[];
     expect(components.find(c => c.type === 'BUTTONS')).toEqual({
@@ -145,11 +148,24 @@ it('botão de URL com variável vai à Meta com um exemplo da URL completa', asy
             {
                 type: 'URL',
                 text: 'Pagar',
-                url: 'https://kontal.test/pagar/{{1}}',
-                example: ['https://kontal.test/pagar/exemplo'],
+                url: 'https://kontal.test/{{1}}',
+                example: ['https://kontal.test/exemplo'],
             },
         ],
     });
+    expect(repo.saveButtonLinks).toHaveBeenCalledWith(company, created.id, [
+        { buttonIndex: 0, source: 'PAYMENT_LINK' },
+    ]);
+});
+it('sem o endereço do app, botão de site é recusado', async () => {
+    webUrl = undefined;
+    await expect(
+        service.save(company, {
+            ...draft(),
+            buttons: [{ type: 'URL', text: 'Pagar', link: 'PAYMENT_LINK' }],
+        }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(meta.createTemplate).not.toHaveBeenCalled();
 });
 it('edição usa o ID validado e conserva vínculos se o provedor falhar', async () => {
     meta.updateTemplate.mockRejectedValue(new Error('failed'));
