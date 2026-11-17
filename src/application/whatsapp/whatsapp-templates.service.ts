@@ -11,7 +11,7 @@ import {
     compatibleTemplate,
     isDynamicUrl,
     templateNamespace,
-    templatePurposes,
+    templateUses,
     templateVariables,
     validateEvolutionDraft,
     type IWhatsAppTemplateRepository,
@@ -75,7 +75,7 @@ export class WhatsAppTemplatesService {
             items: items.slice(pageOffset(page), pageOffset(page) + page.pageSize).map(t => ({
                 ...(row.provider === 'META' ? this.view(companyId, t) : t),
                 variables: variablesFor(t.bodyText, t.variables),
-                purposes: templatePurposes(t, row.provider),
+                purposes: templateUses(t, row.provider),
             })),
             ...page,
             total: items.length,

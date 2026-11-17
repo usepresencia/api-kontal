@@ -1,3 +1,5 @@
+import { DomainError } from '@/domain/errors/domain-error.js';
+import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { appUrl } from '@/domain/web/app-url.js';
 export type TemplatePurpose =
     | 'invitation'
@@ -45,22 +47,66 @@ export type TemplateFields = Partial<Record<VariableField, string>>;
 /** Campos que levam um link do Kontal e podem preencher o botão de site. */
 export const LINK_FIELDS = ['ACTION_LINK', 'PAYMENT_LINK'] as const;
 export type LinkField = (typeof LINK_FIELDS)[number];
+/** Uso do template, como a tela o chama: onde a empresa escolheu usá-lo. */
+export type TemplateUse = TemplatePurpose;
 const TITLE_FIELDS: VariableField[] = [
     'RECIPIENT_NAME',
+    'RECIPIENT_PHONE',
+    'COMPANY_NAME',
     'TITLE_DESCRIPTION',
     'TITLE_AMOUNT',
     'TITLE_DUE_DATE',
 ];
-/** Campos que cada finalidade preenche no envio. */
-export const PURPOSE_FIELDS: Record<TemplatePurpose, VariableField[]> = {
-    invitation: ['RECIPIENT_NAME', 'COMPANY_NAME', 'RECIPIENT_EMAIL', 'ACTION_LINK'],
-    notification: ['REQUEST_TITLE', 'REQUEST_DETAIL', 'ACTION_LINK'],
-    consent: ['RECIPIENT_NAME', 'OWNER_FIRST_NAME', 'COMPANY_NAME'],
-    reminder_due: TITLE_FIELDS,
-    reminder_overdue: TITLE_FIELDS,
-    title_created: TITLE_FIELDS,
-    title_settled: TITLE_FIELDS,
-    charge: [...TITLE_FIELDS, 'PAYMENT_LINK'],
+/**
+ * Campos que cada uso conhece: os que sempre têm valor e os que só às vezes têm.
+ * Serve apenas aos avisos da tela; o envio busca os campos que o template pede.
+ */
+const USE_FIELDS: Record<TemplateUse, { always: VariableField[]; sometimes: VariableField[] }> = {
+    invitation: {
+        always: [
+            'RECIPIENT_NAME',
+            'RECIPIENT_PHONE',
+            'RECIPIENT_EMAIL',
+            'COMPANY_NAME',
+            'ACTION_LINK',
+        ],
+        sometimes: [],
+    },
+    notification: {
+        always: [
+            'RECIPIENT_NAME',
+            'RECIPIENT_PHONE',
+            'COMPANY_NAME',
+            'REQUEST_TITLE',
+            'REQUEST_DETAIL',
+            'ACTION_LINK',
+        ],
+        sometimes: [],
+    },
+    consent: {
+        always: ['RECIPIENT_NAME', 'RECIPIENT_PHONE', 'OWNER_FIRST_NAME', 'COMPANY_NAME'],
+        sometimes: [],
+    },
+    reminder_due: { always: TITLE_FIELDS, sometimes: ['PAYMENT_LINK'] },
+    reminder_overdue: { always: TITLE_FIELDS, sometimes: ['PAYMENT_LINK'] },
+    title_created: { always: TITLE_FIELDS, sometimes: ['PAYMENT_LINK'] },
+    title_settled: { always: TITLE_FIELDS, sometimes: [] },
+    charge: { always: [...TITLE_FIELDS, 'PAYMENT_LINK'], sometimes: [] },
+};
+/** Nome de cada campo no meio de uma frase. */
+const FIELD_LABELS: Record<VariableField, string> = {
+    RECIPIENT_NAME: 'o nome do destinatário',
+    RECIPIENT_PHONE: 'o telefone do destinatário',
+    RECIPIENT_EMAIL: 'o e-mail do destinatário',
+    REQUEST_TITLE: 'o assunto',
+    REQUEST_DETAIL: 'o detalhe',
+    OWNER_FIRST_NAME: 'o primeiro nome do dono',
+    COMPANY_NAME: 'o nome da empresa',
+    TITLE_DESCRIPTION: 'a descrição do título',
+    TITLE_AMOUNT: 'o valor do título',
+    TITLE_DUE_DATE: 'o vencimento do título',
+    PAYMENT_LINK: 'o link de pagamento',
+    ACTION_LINK: 'o link de acesso',
 };
 /** Mapeamento de uma variável: campo do Kontal ou valor fixo, com valor alternativo para campo vazio. */
 export interface TemplateVariable {
@@ -180,105 +226,187 @@ export function appLinkUrl(webUrl: string): string {
     return appUrl(webUrl, '{{1}}');
 }
 
-/** Origem de cada variável do corpo para a finalidade: o campo, o texto fixo ou null se não há de onde vir. */
-function variableOrigins(
-    template: MessageTemplate,
-    purpose: TemplatePurpose,
-): (VariableField | { fixed: string } | null)[] {
-    const fields = PURPOSE_FIELDS[purpose];
-    return templateVariables(template.bodyText).map((_, index) => {
-        const variable = template.variables?.[index];
-        if (!variable || variable.source === 'MANUAL') return null;
-        if (variable.source === 'FIXED') {
-            const fixed = variable.value?.trim();
-            return fixed ? { fixed } : null;
-        }
-        return fields.includes(variable.source) ? variable.source : null;
-    });
-}
-
-/** Links dos botões de site para a finalidade; null se algum botão não tem link dela. */
-function buttonLinks(template: MessageTemplate, purpose: TemplatePurpose): LinkField[] | null {
-    const links = template.buttons.filter(b => b.type === 'URL').map(b => b.link);
-    return links.every(link => link && PURPOSE_FIELDS[purpose].includes(link))
-        ? (links as LinkField[])
-        : null;
-}
-
-/**
- * Parâmetro de cada botão de site: o caminho do link mapeado, relativo ao app, no índice do botão.
- * Null se o link falta, não é da finalidade ou não é um endereço do app.
- */
-export function buttonLinkParameters(
-    template: MessageTemplate,
-    purpose: TemplatePurpose,
-    values: TemplateFields,
-    webUrl: string,
-): { index: number; text: string }[] | null {
-    if (!buttonLinks(template, purpose)) return null;
-    const prefix = `${webUrl.replace(/\/+$/, '')}/`;
-    const parameters: { index: number; text: string }[] = [];
-    for (const [index, button] of template.buttons.entries()) {
-        if (button.type !== 'URL') continue;
-        const value = values[button.link!]?.trim();
-        if (!value?.startsWith(prefix) || value.length === prefix.length) return null;
-        parameters.push({ index, text: value.slice(prefix.length) });
+/** Template não preenchível no envio, com o motivo em português para o histórico. */
+export class TemplateFillError extends DomainError {
+    constructor(message: string) {
+        super(ErrorCode.TEMPLATE_UNFILLED, message);
+        this.name = 'TemplateFillError';
     }
-    return parameters;
 }
 
-/** Valores das variáveis do corpo para o envio, ou null se alguma ficar sem valor. */
-export function resolveTemplateParameters(
-    template: MessageTemplate,
-    purpose: TemplatePurpose,
-    values: TemplateFields,
-): string[] | null {
-    const parameters: string[] = [];
-    for (const [index, origin] of variableOrigins(template, purpose).entries()) {
-        if (!origin) return null;
-        const value =
-            typeof origin === 'string'
-                ? values[origin]?.trim() || template.variables?.[index]?.fallback?.trim()
-                : origin.fixed;
-        if (!value) return null;
-        parameters.push(value);
+/** Nome do template sem o prefixo da empresa usado na Meta. */
+export function templateDisplayName(name: string): string {
+    return name.replace(/^kontal_[0-9a-f]{32}_/, '');
+}
+
+/** Texto fixo da variável, ou o campo que a preenche; null se não há de onde vir. */
+function variableOrigin(
+    variable: TemplateVariable | undefined,
+): VariableField | { fixed: string } | null {
+    if (!variable || variable.source === 'MANUAL') return null;
+    if (variable.source === 'FIXED') {
+        const fixed = variable.value?.trim();
+        return fixed ? { fixed } : null;
     }
-    return parameters;
+    return variable.source;
 }
 
-/** Link que a mensagem da finalidade precisa levar. */
-const REQUIRED_LINK: Partial<Record<TemplatePurpose, LinkField>> = {
-    invitation: 'ACTION_LINK',
-    charge: 'PAYMENT_LINK',
-};
-
-export function compatibleTemplate(
-    template: MessageTemplate,
-    purpose: TemplatePurpose,
-    provider: 'META' | 'EVOLUTION' = 'META',
-): boolean {
-    const origins = variableOrigins(template, purpose);
-    const links = buttonLinks(template, purpose);
-    const required = REQUIRED_LINK[purpose];
+/** Indica se o template pode ser usado em envios automáticos no provedor, em qualquer uso. */
+export function usableTemplate(template: MessageTemplate, provider: 'META' | 'EVOLUTION'): boolean {
+    const numbers = templateVariables(template.bodyText);
     return (
-        links !== null &&
-        (!required || links.includes(required) || origins.includes(required)) &&
-        origins.every(origin => origin !== null) &&
-        !template.requiresExtraParameters &&
         template.status === (provider === 'EVOLUTION' ? 'READY' : 'APPROVED') &&
         template.category === 'UTILITY' &&
-        templateVariables(template.bodyText).every((n, i) => n === i + 1) &&
+        !template.requiresExtraParameters &&
+        numbers.every((n, i) => n === i + 1) &&
+        numbers.every((_, i) => variableOrigin(template.variables?.[i]) !== null) &&
+        template.buttons.every(button => button.type !== 'URL' || !!button.link) &&
         (provider === 'EVOLUTION' || !template.headerFormat || template.headerFormat === 'TEXT') &&
         !templateVariables(template.headerText ?? '').length
     );
 }
 
-/** Finalidades que o template atende na conexão. */
-export function templatePurposes(
+/** Campos que o template pede, pelas variáveis e pelos botões, sem repetir. */
+export function templateFields(template: MessageTemplate): VariableField[] {
+    const fields = [
+        ...templateVariables(template.bodyText).map((_, i) =>
+            variableOrigin(template.variables?.[i]),
+        ),
+        ...template.buttons.map(button => (button.type === 'URL' ? button.link : undefined)),
+    ].filter((origin): origin is VariableField => typeof origin === 'string');
+    return [...new Set(fields)];
+}
+
+/** Link que o uso precisa levar, por botão ou variável. */
+const REQUIRED_LINK: Partial<Record<TemplateUse, { field: LinkField; message: string }>> = {
+    invitation: {
+        field: 'ACTION_LINK',
+        message:
+            'O convite precisa levar o link do convite: um botão de site ou uma variável com ele.',
+    },
+    charge: {
+        field: 'PAYMENT_LINK',
+        message:
+            'A cobrança precisa levar o link de pagamento: um botão de site ou uma variável com ele.',
+    },
+};
+const CONSENT_REQUIREMENT =
+    'O pedido de consentimento precisa de dois botões de resposta rápida, "aceito" e "não aceito", nessa ordem.';
+
+/** O que falta ao template para o uso escolhido; null se atende. */
+export function useRequirementError(template: MessageTemplate, use: TemplateUse): string | null {
+    const required = REQUIRED_LINK[use];
+    if (required)
+        return templateFields(template).includes(required.field) ? null : required.message;
+    if (use === 'consent') {
+        const [first, second] = template.buttons;
+        return first?.type === 'QUICK_REPLY' && second?.type === 'QUICK_REPLY'
+            ? null
+            : CONSENT_REQUIREMENT;
+    }
+    return null;
+}
+
+export function compatibleTemplate(
+    template: MessageTemplate,
+    use: TemplateUse,
+    provider: 'META' | 'EVOLUTION' = 'META',
+): boolean {
+    return usableTemplate(template, provider) && !useRequirementError(template, use);
+}
+
+/** Usos que o template atende na conexão. */
+export function templateUses(
     template: MessageTemplate,
     provider: 'META' | 'EVOLUTION',
-): TemplatePurpose[] {
-    return TEMPLATE_PURPOSES.filter(purpose => compatibleTemplate(template, purpose, provider));
+): TemplateUse[] {
+    return TEMPLATE_PURPOSES.filter(use => compatibleTemplate(template, use, provider));
+}
+
+/** Avisos para a tela sobre campos que o template pede e que podem faltar no uso. */
+export function fieldWarnings(template: MessageTemplate, use: TemplateUse): string[] {
+    const known = USE_FIELDS[use];
+    const warnings: string[] = [];
+    const variables = templateVariables(template.bodyText).map((_, i) => template.variables?.[i]);
+    const warn = (field: VariableField, inButton: boolean, fallback: boolean) => {
+        if (known.always.includes(field)) return;
+        const where = `Usa ${FIELD_LABELS[field]}${inButton ? ' no botão' : ''}`;
+        const outcome = fallback ? 'vale o valor alternativo' : 'o envio falha';
+        warnings.push(
+            known.sometimes.includes(field)
+                ? `${where}: em títulos sem cobrança ${outcome}.`
+                : `${where}, que não existe neste uso: ${outcome}.`,
+        );
+    };
+    const seen = new Set<VariableField>();
+    for (const variable of variables) {
+        const origin = variableOrigin(variable);
+        if (typeof origin !== 'string' || seen.has(origin)) continue;
+        seen.add(origin);
+        warn(origin, false, !!variable?.fallback?.trim());
+    }
+    for (const button of template.buttons)
+        if (button.type === 'URL' && button.link) warn(button.link, true, false);
+    return warnings;
+}
+
+/** Motivo de um campo sem valor no envio. */
+function missingField(template: MessageTemplate, field: VariableField, inButton: boolean): string {
+    const name = templateDisplayName(template.name);
+    const where = `${FIELD_LABELS[field]}${inButton ? ' no botão' : ''}`;
+    return field === 'PAYMENT_LINK'
+        ? `O template ${name} usa ${where}, mas este título não tem cobrança.`
+        : `O template ${name} usa ${where}, que não tem valor neste envio.`;
+}
+
+/**
+ * Parâmetro de cada botão de site: o caminho do link mapeado, relativo ao app, no índice do botão.
+ * @throws TemplateFillError link ausente ou fora do endereço do app
+ */
+export function buttonLinkParameters(
+    template: MessageTemplate,
+    values: TemplateFields,
+    webUrl: string,
+): { index: number; text: string }[] {
+    const prefix = `${webUrl.replace(/\/+$/, '')}/`;
+    const parameters: { index: number; text: string }[] = [];
+    for (const [index, button] of template.buttons.entries()) {
+        if (button.type !== 'URL') continue;
+        if (!button.link)
+            throw new TemplateFillError(
+                `O botão de site do template ${templateDisplayName(template.name)} não tem link mapeado.`,
+            );
+        const value = values[button.link]?.trim();
+        if (!value) throw new TemplateFillError(missingField(template, button.link, true));
+        if (!value.startsWith(prefix) || value.length === prefix.length)
+            throw new TemplateFillError(
+                `O link do botão do template ${templateDisplayName(template.name)} não é um endereço do Kontal.`,
+            );
+        parameters.push({ index, text: value.slice(prefix.length) });
+    }
+    return parameters;
+}
+
+/**
+ * Valores das variáveis do corpo para o envio, pelo mapeamento e pelos valores alternativos.
+ * @throws TemplateFillError variável manual ou sem valor
+ */
+export function resolveTemplateParameters(
+    template: MessageTemplate,
+    values: TemplateFields,
+): string[] {
+    return templateVariables(template.bodyText).map((_, index) => {
+        const variable = template.variables?.[index];
+        const origin = variableOrigin(variable);
+        if (!origin)
+            throw new TemplateFillError(
+                `O template ${templateDisplayName(template.name)} tem variável de preenchimento manual e não serve a envios automáticos.`,
+            );
+        if (typeof origin !== 'string') return origin.fixed;
+        const value = values[origin]?.trim() || variable?.fallback?.trim();
+        if (!value) throw new TemplateFillError(missingField(template, origin, false));
+        return value;
+    });
 }
 
 /** Valida as combinações aceitas pelo endpoint interativo da Evolution. */

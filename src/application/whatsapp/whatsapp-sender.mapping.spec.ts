@@ -156,7 +156,7 @@ it('sem o link de pagamento, o envio é bloqueado antes do provedor', async () =
             ...fields,
             PAYMENT_LINK: undefined,
         }),
-    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    ).rejects.toMatchObject({ code: 'TEMPLATE_UNFILLED' });
     expect(meta.send).not.toHaveBeenCalled();
 });
 
@@ -172,7 +172,7 @@ it('convite sem template vinculado e com a janela fechada não tem como sair', a
 it('campo sem valor e sem alternativo impede o envio, sem chamar o provedor', async () => {
     await expect(
         sender.sendPurpose(company, '11988887777', 'charge', { ...fields, TITLE_AMOUNT: '' }),
-    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    ).rejects.toMatchObject({ code: 'TEMPLATE_UNFILLED' });
     expect(meta.send).not.toHaveBeenCalled();
 });
 

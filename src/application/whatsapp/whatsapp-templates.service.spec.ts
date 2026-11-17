@@ -214,10 +214,17 @@ it('vincula template com qualquer quantidade de variáveis quando todas estão m
         expect.objectContaining({ purpose: 'notification', templateId: template.id }),
     );
 });
-it('a listagem diz para quais finalidades cada template serve', async () => {
+it('a listagem diz em que usos cada template serve, sem restringir pelos campos', async () => {
     const page = await service.list(company, { page: 1, pageSize: 10 });
-    // O corpo usa nome, empresa e e-mail do convidado: campos que só o convite oferece.
-    expect(page.items[0].purposes).toEqual(['invitation']);
+    // Tem o botão com o link do convite; sem respostas rápidas nem link de pagamento.
+    expect(page.items[0].purposes).toEqual([
+        'invitation',
+        'notification',
+        'reminder_due',
+        'reminder_overdue',
+        'title_created',
+        'title_settled',
+    ]);
 });
 it('revalida o status ao disparar e permite limpar a seleção', async () => {
     repo.bindings.mockResolvedValue([

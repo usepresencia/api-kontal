@@ -120,18 +120,15 @@ export class WhatsAppTemplateDeliveryService {
         }
     }
     /** Parâmetro de cada botão de site, pelo link mapeado; vazio sem botão de site. */
-    urlButtonsFor(template: MessageTemplate, purpose: TemplatePurpose, fields: TemplateFields) {
+    urlButtonsFor(template: MessageTemplate, _purpose: TemplatePurpose, fields: TemplateFields) {
         if (!template.buttons.some(b => b.type === 'URL')) return [];
         const webUrl = this.config.get('KONTAL_WEB_URL', { infer: true });
-        const buttons = webUrl && buttonLinkParameters(template, purpose, fields, webUrl);
-        if (!buttons) throw unfilled();
-        return buttons;
+        if (!webUrl) throw unfilled();
+        return buttonLinkParameters(template, fields, webUrl);
     }
     /** Valores das variáveis do template pelo mapeamento, com os campos do envio. */
-    parametersFor(template: MessageTemplate, purpose: TemplatePurpose, fields: TemplateFields) {
-        const parameters = resolveTemplateParameters(template, purpose, fields);
-        if (!parameters) throw unfilled();
-        return parameters;
+    parametersFor(template: MessageTemplate, _purpose: TemplatePurpose, fields: TemplateFields) {
+        return resolveTemplateParameters(template, fields);
     }
     /** Prepara um template escolhido pelo id para a finalidade, preenchendo pelo mapeamento. */
     async resolveForPurpose(
