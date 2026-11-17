@@ -131,7 +131,10 @@ describe('InvitationLifecycleService', () => {
     });
     it('aceita e notifica sem sobrescrever cargo ativo', async () => {
         tx.membership.mockResolvedValue({ isActive: true });
-        await expect(service.accept('i1', user)).resolves.toEqual({ companyId: 'c1' });
+        await expect(service.accept('i1', user)).resolves.toEqual({
+            companyId: 'c1',
+            role: invite.role,
+        });
         expect(tx.grant).not.toHaveBeenCalled();
         expect(tx.notify).toHaveBeenCalledWith(
             expect.objectContaining({ userId: 'admin', type: 'INVITATION_ACCEPTED' }),

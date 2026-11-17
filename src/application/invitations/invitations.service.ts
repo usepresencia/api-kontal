@@ -1,4 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { IFirebaseAccounts } from '@/domain/auth/firebase-accounts.port.js';
+import { grantMembership } from '@/domain/auth/kontal-memberships-claim.js';
+import { FIREBASE_ACCOUNTS } from '@/infrastructure/persistence/persistence.tokens.js';
 import type { PageRequest } from '@/domain/pagination.js';
 import type { SessionUser } from '@/domain/auth/session-user.js';
 import type { ResolvedTenantCtx } from '@/domain/auth/tenant-context.js';
@@ -19,15 +22,29 @@ export class InvitationsService {
         @Inject(INVITATION_REPOSITORY) private readonly invitations: IInvitationRepository,
         private readonly lifecycle: InvitationLifecycleService,
         private readonly delivery: InvitationDeliveryService,
+        @Inject(FIREBASE_ACCOUNTS) private readonly accounts: IFirebaseAccounts,
     ) {}
+    private readonly logger = new Logger(InvitationsService.name);
     listCompany(companyId: string, page: PageRequest, search?: string) {
         return this.invitations.listCompanyUsers(companyId, page, search);
     }
     listMine(user: SessionUser) {
         return this.invitations.listForEmail(user.authenticatedEmail ?? user.email);
     }
-    accept(id: string, user: SessionUser) {
-        return this.lifecycle.accept(id, user);
+    /** Aceita o convite e grava a empresa no acesso ao Kontal da conta, para o login levar ao Kontal. */
+    async accept(id: string, user: SessionUser): Promise<{ companyId: string }> {
+        const { companyId, role } = await this.lifecycle.accept(id, user);
+        try {
+            const account = await this.accounts.findByEmail(user.authenticatedEmail ?? user.email);
+            if (account)
+                await this.accounts.setMemberships(
+                    account.uid,
+                    grantMembership(account.memberships, { companyId, role }),
+                );
+        } catch (error) {
+            this.logger.warn(`Acesso ao Kontal não gravado na conta: ${String(error)}`);
+        }
+        return { companyId };
     }
     async create(ctx: ResolvedTenantCtx, input: InvitationInput) {
         requireInvitationManager(ctx.membershipRole);

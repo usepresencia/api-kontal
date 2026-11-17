@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import type { MembershipRole } from '@/domain/auth/membership-role.js';
 import type { SessionUser } from '@/domain/auth/session-user.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
@@ -158,7 +159,7 @@ export class InvitationLifecycleService {
             await tx.save({ ...invite, status: 'REVOKED' });
         });
     }
-    accept(id: string, user: SessionUser): Promise<{ companyId: string }> {
+    accept(id: string, user: SessionUser): Promise<{ companyId: string; role: MembershipRole }> {
         return this.work.transaction(async tx => {
             const invite = await tx.invitation(id);
             if (!invite) throw unavailable();
@@ -171,7 +172,7 @@ export class InvitationLifecycleService {
             await this.activeCompany(tx, invite.companyId);
             const existing = await tx.membership(invite.companyId, user.userId);
             if (invite.status === 'ACCEPTED' && existing?.isActive)
-                return { companyId: invite.companyId };
+                return { companyId: invite.companyId, role: invite.role };
             const now = new Date();
             requirePendingInvitation(invite, now);
             if (!existing?.isActive)
@@ -184,7 +185,7 @@ export class InvitationLifecycleService {
                 description: `${user.name} aceitou o convite para acessar a empresa.`,
                 type: NotificationType.INVITATION_ACCEPTED,
             });
-            return { companyId: invite.companyId };
+            return { companyId: invite.companyId, role: invite.role };
         });
     }
 }
