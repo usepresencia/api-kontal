@@ -112,12 +112,6 @@ export const envSchema = z
             value => (value === '' ? undefined : value),
             z.string().min(32).optional(),
         ),
-        WHATSAPP_INVITATION_TEMPLATE_NAME: optionalText,
-        WHATSAPP_NOTIFICATION_TEMPLATE_NAME: optionalText,
-        WHATSAPP_TEMPLATE_LANGUAGE: z
-            .string()
-            .regex(/^[a-z]{2}(?:_[A-Z]{2})?$/)
-            .default('pt_BR'),
         CLOUDINARY_CLOUD_NAME: optionalText,
         CLOUDINARY_API_KEY: optionalText,
         CLOUDINARY_API_SECRET: optionalText,

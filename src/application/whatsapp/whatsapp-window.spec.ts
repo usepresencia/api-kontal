@@ -24,15 +24,18 @@ const repo = {
     evolution = { send: vi.fn(), sendTemplate: vi.fn() };
 const deliveryEvolutionTemplate = vi.fn();
 const values: Record<string, unknown> = {};
+/** Template vinculado à notificação; null simula a conexão sem template escolhido. */
+let bound: { name: string; language: string; buttons: [] } | null;
 const service = new WhatsAppSenderService(
     repo as unknown as IWhatsAppRepository,
     evolution as unknown as IEvolutionClient,
     meta as unknown as IMetaClient,
     { decrypt: () => 'token' } as unknown as ICredentialCipher,
-    { get: (key: string) => values[key] } as ConfigService<Env, true>,
     {
-        deliveryTemplate: async () => null,
+        deliveryTemplate: async () => bound,
         deliveryEvolutionTemplate,
+        parametersFor: () => ['Título', 'Detalhes', 'https://app.test'],
+        urlButtonsFor: () => [],
     } as unknown as WhatsAppTemplateDeliveryService,
     { bindApproved: async () => undefined } as never,
 );
@@ -49,8 +52,7 @@ let row: WhatsAppConnection;
 beforeEach(() => {
     vi.resetAllMocks();
     deliveryEvolutionTemplate.mockResolvedValue(null);
-    values.WHATSAPP_NOTIFICATION_TEMPLATE_NAME = 'notification';
-    values.WHATSAPP_TEMPLATE_LANGUAGE = 'pt_BR';
+    bound = { name: 'notification', language: 'pt_BR', buttons: [] };
     row = {
         id: 'conn',
         companyId: 'company',
@@ -81,11 +83,11 @@ it('janela abre somente antes do limite de 24h', () => {
     ).toBe(true);
 });
 const send = () =>
-    service.send('company', '11999999999', 'notification', 'Texto', [
-        'Título',
-        'Detalhes',
-        'https://app.test',
-    ]);
+    service.send('company', '11999999999', 'notification', 'Texto', {
+        REQUEST_TITLE: 'Título',
+        REQUEST_DETAIL: 'Detalhes',
+        ACTION_LINK: 'https://app.test',
+    });
 it('usa texto livre dentro da janela e consulta empresa, conexão e destinatário', async () => {
     repo.lastInboundAt.mockResolvedValue(new Date(Date.now() - 60_000));
     await send();
@@ -106,17 +108,19 @@ it.each([null, new Date(Date.now() - 86400_000 - 1000)])(
             'notification',
             'pt_BR',
             expect.any(Array),
+            undefined,
+            [],
         );
     },
 );
 it('permite texto livre sem template configurado quando a janela está aberta', async () => {
-    delete values.WHATSAPP_NOTIFICATION_TEMPLATE_NAME;
+    bound = null;
     repo.lastInboundAt.mockResolvedValue(new Date());
     await send();
     expect(meta.sendText).toHaveBeenCalledOnce();
 });
 it('sem template e com janela fechada bloqueia antes de chamar o provedor', async () => {
-    delete values.WHATSAPP_NOTIFICATION_TEMPLATE_NAME;
+    bound = null;
     await expect(send()).rejects.toMatchObject({ code: 'WHATSAPP_NOT_CONFIGURED' });
     expect(meta.send).not.toHaveBeenCalled();
     expect(meta.sendText).not.toHaveBeenCalled();

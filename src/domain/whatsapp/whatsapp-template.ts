@@ -296,17 +296,6 @@ export function validateEvolutionDraft(draft: TemplateDraft): string | null {
     return null;
 }
 
-/** Parâmetro de cada botão de URL dinâmica, pela posição do botão no template. */
-export function urlButtonParameters(
-    buttons: TemplateButton[],
-    suffix: string | undefined,
-): { index: number; text: string }[] | undefined {
-    if (!suffix) return undefined;
-    return buttons.flatMap((button, index) =>
-        isDynamicUrl(button) ? [{ index, text: suffix }] : [],
-    );
-}
-
 export function renderEvolutionTemplate(
     template: LocalMessageTemplate,
     parameters: string[],

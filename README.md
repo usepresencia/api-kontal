@@ -196,11 +196,11 @@ Uma recusa explícita de texto por janela fechada permite a tentativa com templa
 falhas de rede não disparam uma segunda mensagem no mesmo processamento.
 Mensagens enviadas pela empresa não renovam a janela.
 
-Os templates aprovados são configurados em
-`WHATSAPP_INVITATION_TEMPLATE_NAME` (parâmetros do corpo: nome, empresa, e-mail, link)
-e `WHATSAPP_NOTIFICATION_TEMPLATE_NAME` (título, descrição, link), com idioma
-`WHATSAPP_TEMPLATE_LANGUAGE`. Credenciais dos provedores e tokens cifrados nunca são
-retornados à web nem armazenados nos jobs.
+Os templates usados em cada envio são os escolhidos em Meu perfil > WhatsApp > Templates.
+Cada variável do corpo é preenchida pelo mapeamento (campo do Kontal ou texto fixo), e o
+botão de site leva um link do Kontal (`<KONTAL_WEB_URL>/{{1}}`, com o link de acesso ou de
+pagamento). Credenciais dos provedores e tokens cifrados nunca são retornados à web nem
+armazenados nos jobs.
 
 O teste real de fila é opcional e exige Redis local com namespace temporário próprio:
 `TEST_REDIS_URL=redis://127.0.0.1:6379 npm test -- src/infrastructure/messaging/bull-message-queue.spec.ts`.

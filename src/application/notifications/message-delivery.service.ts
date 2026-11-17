@@ -120,8 +120,7 @@ export class MessageDeliveryService {
                 purpose,
                 fields,
             );
-        else if (payment && row.chargeToken)
-            await this.sendWithLink(row, party.phone, fields, payment, row.chargeToken);
+        else if (payment) await this.sendWithLink(row, party.phone, fields, payment);
         else await this.whatsapp.sendPurpose(row.companyId, party.phone, purpose, fields);
     }
     /** Usa o template de cobrança; se a conexão ainda não o tem, cai no aviso comum, sem o link. */
@@ -130,16 +129,12 @@ export class MessageDeliveryService {
         phone: string,
         fields: TemplateFields,
         link: string,
-        token: string,
     ) {
         try {
-            await this.whatsapp.sendPurpose(
-                row.companyId,
-                phone,
-                'charge',
-                { ...fields, PAYMENT_LINK: link },
-                token,
-            );
+            await this.whatsapp.sendPurpose(row.companyId, phone, 'charge', {
+                ...fields,
+                PAYMENT_LINK: link,
+            });
         } catch (error) {
             if (!(error instanceof DomainError) || error.code !== ErrorCode.WHATSAPP_NOT_CONFIGURED)
                 throw error;
