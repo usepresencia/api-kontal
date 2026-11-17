@@ -7,7 +7,14 @@ import { PartyConsentService } from './party-consent.service.js';
 
 const connection = { id: 'conn', companyId: 'c1' } as WhatsAppConnection;
 
-function setup(options: { found?: boolean; replyError?: boolean; duplicate?: boolean } = {}) {
+function setup(
+    options: {
+        found?: boolean;
+        replyError?: boolean;
+        duplicate?: boolean;
+        members?: { userId: string; name: string; companyName: string }[];
+    } = {},
+) {
     const repository: IPartyConsentRepository = {
         get: vi.fn(),
         set: vi.fn(async () => undefined),
@@ -15,6 +22,7 @@ function setup(options: { found?: boolean; replyError?: boolean; duplicate?: boo
         requestContext: vi.fn(),
         requestsSince: vi.fn(),
         recordRequest: vi.fn(),
+        enqueueRequest: vi.fn(),
         partiesByPhone: vi.fn(async (_company, phone) =>
             options.found === false || phone !== '5511988887777'
                 ? []
@@ -33,8 +41,18 @@ function setup(options: { found?: boolean; replyError?: boolean; duplicate?: boo
     };
     const replies = { find: vi.fn(async () => null) };
     const consent = new PartyConsentService(repository, { get: () => undefined } as never);
-    const service = new ConsentReplyService(repository, consent, sender as never, replies as never);
-    return { service, repository, sender, replies };
+    const members = {
+        membersByPhone: vi.fn(async () => options.members ?? []),
+        setStatus: vi.fn(async () => undefined),
+    };
+    const service = new ConsentReplyService(
+        repository,
+        consent,
+        sender as never,
+        replies as never,
+        members as never,
+    );
+    return { service, repository, sender, replies, members };
 }
 
 describe('ConsentReplyService.handle', () => {
@@ -128,5 +146,32 @@ describe('contrapartes com o mesmo telefone', () => {
             expect.objectContaining({ partyId: 'p2', status: 'ACCEPTED' }),
         );
         expect(sender.replyWithButton).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('membros da empresa', () => {
+    const ana = { userId: 'u1', name: 'Ana Lima', companyName: 'Kontal Demo' };
+
+    it('telefone de um cliente e de um membro: o clique atualiza os dois', async () => {
+        const { service, repository, members, sender } = setup({ members: [ana] });
+        await service.handle(connection, '5511988887777', 'consent:accept');
+        expect(repository.set).toHaveBeenCalledWith(
+            expect.objectContaining({ partyId: 'p1', status: 'ACCEPTED' }),
+        );
+        expect(members.setStatus).toHaveBeenCalledWith('c1', 'u1', 'ACCEPTED', 'BUTTON');
+        expect(sender.replyWithButton).toHaveBeenCalledTimes(1);
+    });
+
+    it('telefone só de membro: atualiza e responde com o nome do membro', async () => {
+        const { service, repository, members, sender } = setup({ found: false, members: [ana] });
+        await service.handle(connection, '5511988887777', 'consent:refuse');
+        expect(repository.set).not.toHaveBeenCalled();
+        expect(members.setStatus).toHaveBeenCalledWith('c1', 'u1', 'REFUSED', 'BUTTON');
+        expect(sender.replyWithButton).toHaveBeenCalledWith(
+            'c1',
+            '5511988887777',
+            expect.stringContaining('Ana Lima'),
+            expect.anything(),
+        );
     });
 });

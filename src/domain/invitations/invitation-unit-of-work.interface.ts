@@ -15,6 +15,10 @@ export interface InvitationTransaction {
     grant(companyId: string, userId: string, role: MembershipRole, joinedAt: Date): Promise<void>;
     save(invitation: InvitationRecord): Promise<InvitationRecord>;
     notify(input: NotificationInput): Promise<void>;
+    /** Grava o telefone no usuário que ainda não tem um; quem já tem fica como está. */
+    claimMemberPhone(userId: string, phone: string): Promise<void>;
+    /** Cria a entrega do pedido de consentimento de WhatsApp do novo membro. */
+    enqueueMemberConsent(companyId: string, userId: string): Promise<void>;
     sendCounts(
         companyId: string,
         actorId: string,

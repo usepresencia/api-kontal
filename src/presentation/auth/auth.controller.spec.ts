@@ -38,10 +38,11 @@ describe('AuthController.updateMe', () => {
         profiles.execute.mockResolvedValue({ name: 'Ana Silva', phone: '11999999999' });
         const user = { ...base, isPlatformUser: false } as SessionUser;
         const result = await controller.updateMe(user, { name: 'Ana Silva', phone: '11999999999' });
-        expect(profiles.execute).toHaveBeenCalledWith('u1', {
-            name: 'Ana Silva',
-            phone: '11999999999',
-        });
+        expect(profiles.execute).toHaveBeenCalledWith(
+            'u1',
+            { name: 'Ana Silva', phone: '11999999999' },
+            user.phone,
+        );
         expect(result).toMatchObject({
             id: 'u1',
             email: 'a@b.com',

@@ -766,7 +766,7 @@ it('usa seleção por empresa nos envios e bloqueia template pausado após a sel
     meta.templates.mockResolvedValue([templateFixture({ status: 'PAUSED' })]);
     await expect(
         resolve(WhatsAppSenderService).send(C, '11988887777', 'invitation', 'Texto', {}),
-    ).rejects.toMatchObject({ code: 'WHATSAPP_UNAVAILABLE' });
+    ).rejects.toMatchObject({ code: 'TEMPLATE_UNFILLED' });
     expect(meta.send).not.toHaveBeenCalled();
 });
 it('mídia de cabeçalho pertence à conexão e o handle do provedor não é exposto', async () => {

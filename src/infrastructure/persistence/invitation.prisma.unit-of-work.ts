@@ -80,6 +80,25 @@ function transactionAdapter(tx: Prisma.TransactionClient): InvitationTransaction
                 include,
             });
         },
+        claimMemberPhone: async (userId, phone) => {
+            await tx.user.updateMany({
+                where: { id: userId, OR: [{ phone: null }, { phone: '' }] },
+                data: { phone },
+            });
+        },
+        enqueueMemberConsent: async (companyId, userId) => {
+            await tx.notificationDelivery.create({
+                data: {
+                    companyId,
+                    userId,
+                    eventId: `consent:${userId}:${companyId}:${Date.now()}`,
+                    type: 'CONSENT_REQUEST',
+                    channel: 'WHATSAPP',
+                    title: 'Pedido de consentimento',
+                    description: 'Pedido para enviar avisos por WhatsApp.',
+                },
+            });
+        },
         notify: async input => {
             await enqueueNotification(tx, input);
         },

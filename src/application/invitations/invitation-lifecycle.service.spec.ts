@@ -41,6 +41,8 @@ const tx = {
     notify: vi.fn(),
     sendCounts: vi.fn(),
     recordSend: vi.fn(),
+    claimMemberPhone: vi.fn(),
+    enqueueMemberConsent: vi.fn(),
 };
 const cipher = {
     encrypt: vi.fn((value: string, context: string) => `cifrado(${value}|${context})`),
@@ -147,6 +149,18 @@ describe('InvitationLifecycleService', () => {
         await service.accept('i1', user);
         expect(tx.save).not.toHaveBeenCalled();
         expect(tx.notify).not.toHaveBeenCalled();
+        expect(tx.enqueueMemberConsent).not.toHaveBeenCalled();
+    });
+    it('aceitar grava o WhatsApp do convite em quem não tem e pede o consentimento do membro', async () => {
+        tx.invitation.mockResolvedValue({ ...invite, phone: '5511988887777' });
+        await service.accept('i1', user);
+        expect(tx.claimMemberPhone).toHaveBeenCalledWith('u1', '5511988887777');
+        expect(tx.enqueueMemberConsent).toHaveBeenCalledWith('c1', 'u1');
+    });
+    it('convite antigo sem WhatsApp ainda pede o consentimento, que sai se o perfil tiver telefone', async () => {
+        await service.accept('i1', user);
+        expect(tx.claimMemberPhone).not.toHaveBeenCalled();
+        expect(tx.enqueueMemberConsent).toHaveBeenCalledWith('c1', 'u1');
     });
     it('revoga somente convite pendente no tenant informado', async () => {
         await service.revoke('c1', 'i1');

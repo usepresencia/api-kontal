@@ -17,6 +17,7 @@ import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { canReceive } from '@/domain/consent/party-consent.js';
 import { isEventType } from '@/domain/reminders/event-rule.js';
 import { ConsentRequestService } from '@/application/consent/consent-request.service.js';
+import { MemberConsentService } from '@/application/consent/member-consent.service.js';
 import { PartyConsentService } from '@/application/consent/party-consent.service.js';
 import { InvitationDeliveryService } from '@/application/invitations/invitation-delivery.service.js';
 import { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
@@ -37,6 +38,7 @@ const USE_BY_TYPE: Partial<Record<NotificationType, TemplateUse>> = {
     RECEIVABLE_RECEIVED: 'title_settled',
 };
 const EXHAUSTED = 'Não foi possível enviar depois de três tentativas.';
+const MEMBER_REFUSED = 'O membro recusou avisos por WhatsApp.';
 /** Avisos que levam o link de pagamento quando o título tem cobrança ativa. */
 const PAYABLE_BY_LINK = new Set(['RECEIVABLE_DUE', 'RECEIVABLE_OVERDUE', 'RECEIVABLE_CREATED']);
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);
@@ -68,6 +70,7 @@ export class MessageDeliveryService {
         private readonly config: ConfigService<Env, true>,
         private readonly partyConsent: PartyConsentService,
         private readonly consentRequests: ConsentRequestService,
+        private readonly memberConsents: MemberConsentService,
     ) {}
     /** Envia o lembrete à contraparte: e-mail com link de descadastro ou WhatsApp por template. */
     private paymentLink(row: MessageDelivery): string | null {
@@ -150,6 +153,9 @@ export class MessageDeliveryService {
             } else if (row.company.isActive && row.type === 'CONSENT_REQUEST' && row.partyId) {
                 const result = await this.consentRequests.deliver(row.companyId, row.partyId);
                 status = result === 'SENT' ? 'SENT' : 'CANCELLED';
+            } else if (row.company.isActive && row.type === 'CONSENT_REQUEST' && row.userId) {
+                const result = await this.memberConsents.deliver(row.companyId, row.userId);
+                status = result === 'SENT' ? 'SENT' : 'CANCELLED';
             } else if (row.company.isActive && row.party && row.partyId) {
                 const consent = await this.repository.consent(row.partyId, row.channel);
                 if (reminderStillValid(row) && canReceive(row.channel, consent)) {
@@ -165,7 +171,13 @@ export class MessageDeliveryService {
                         ['INTERNAL_ADMIN', 'INTERNAL_BILLING'].includes(
                             row.user.platformAccess?.role ?? '',
                         ));
-                if (permitted) {
+                if (
+                    permitted &&
+                    row.channel === 'WHATSAPP' &&
+                    !(await this.memberConsents.canReceive(row.companyId, row.userId!))
+                ) {
+                    reason = MEMBER_REFUSED;
+                } else if (permitted) {
                     const base = this.config.get('KONTAL_WEB_URL', { infer: true });
                     if (!base) throw new Error('Configuration missing');
                     const path =

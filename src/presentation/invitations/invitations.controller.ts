@@ -47,11 +47,11 @@ const inviteFields = z.strictObject({
     role: z.enum(['OWNER', 'OPERATIONAL', 'ACCOUNTANT', 'SUPPORT']),
 });
 export const inviteBodySchema = inviteFields.superRefine((body, ctx) => {
-    if (body.deliveryChannels.includes('WHATSAPP') && !normalizeWhatsAppPhone(body.phone))
+    if (!normalizeWhatsAppPhone(body.phone))
         ctx.addIssue({
             code: 'custom',
             path: ['phone'],
-            message: 'Informe um WhatsApp válido para enviar o convite.',
+            message: 'Informe o WhatsApp do convidado.',
         });
 });
 

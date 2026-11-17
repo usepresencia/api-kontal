@@ -74,3 +74,14 @@ it('busca o convite pelo hash do token e grava os campos do token', async () => 
         }),
     );
 });
+it('o telefone do convite só é gravado em quem ainda não tem telefone', async () => {
+    const user = { updateMany: vi.fn().mockResolvedValue({ count: 0 }) };
+    const unit = new InvitationPrismaUnitOfWork({
+        $transaction: (run: (tx: unknown) => unknown) => run({ user }),
+    } as unknown as PrismaService);
+    await unit.transaction(async tx => tx.claimMemberPhone('u1', '5511988887777'));
+    expect(user.updateMany).toHaveBeenCalledWith({
+        where: { id: 'u1', OR: [{ phone: null }, { phone: '' }] },
+        data: { phone: '5511988887777' },
+    });
+});

@@ -6,7 +6,9 @@ import { TITLE_CHARGE_REPOSITORY } from '@/domain/asaas/title-charge.repository.
 import { TitleChargePrismaRepository } from '@/infrastructure/persistence/title-charge.prisma.repository.js';
 import { ASAAS_INTEGRATION_REPOSITORY } from '@/domain/asaas/asaas-integration.repository.interface.js';
 import { AsaasIntegrationPrismaRepository } from '@/infrastructure/persistence/asaas-integration.prisma.repository.js';
+import { MEMBER_CONSENT_REPOSITORY } from '@/domain/consent/member-consent.repository.interface.js';
 import { PARTY_CONSENT_REPOSITORY } from '@/domain/consent/party-consent.repository.interface.js';
+import { MemberConsentPrismaRepository } from './member-consent.prisma.repository.js';
 import { PartyConsentPrismaRepository } from './party-consent.prisma.repository.js';
 import { EVENT_RULE_REPOSITORY } from '@/domain/reminders/event-rule.repository.interface.js';
 import { EventRulePrismaRepository } from './event-rule.prisma.repository.js';
@@ -81,6 +83,7 @@ import { UserPrismaRepository } from '@/infrastructure/persistence/user.prisma.r
         { provide: ASAAS_INTEGRATION_REPOSITORY, useClass: AsaasIntegrationPrismaRepository },
         { provide: MESSAGE_DELIVERY_REPOSITORY, useClass: MessageDeliveryPrismaRepository },
         { provide: PARTY_CONSENT_REPOSITORY, useClass: PartyConsentPrismaRepository },
+        { provide: MEMBER_CONSENT_REPOSITORY, useClass: MemberConsentPrismaRepository },
         { provide: EVENT_RULE_REPOSITORY, useClass: EventRulePrismaRepository },
         { provide: REMINDER_RULE_REPOSITORY, useClass: ReminderRulePrismaRepository },
         {
@@ -121,6 +124,7 @@ import { UserPrismaRepository } from '@/infrastructure/persistence/user.prisma.r
         ASAAS_INTEGRATION_REPOSITORY,
         MESSAGE_DELIVERY_REPOSITORY,
         PARTY_CONSENT_REPOSITORY,
+        MEMBER_CONSENT_REPOSITORY,
         EVENT_RULE_REPOSITORY,
         REMINDER_RULE_REPOSITORY,
         REMINDER_DELIVERY_READ_REPOSITORY,

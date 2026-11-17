@@ -42,6 +42,7 @@ const partyConsent = {
     })),
 };
 const consentRequests = { deliver: vi.fn() };
+const memberConsents = { deliver: vi.fn(), canReceive: vi.fn() };
 const service = new MessageDeliveryService(
     repository as IMessageDeliveryRepository,
     mail as IEmailTransport,
@@ -51,6 +52,7 @@ const service = new MessageDeliveryService(
     { get: () => 'https://app.kontal.test' } as unknown as ConfigService<Env, true>,
     partyConsent as never,
     consentRequests as never,
+    memberConsents as never,
 );
 let row: MessageDelivery;
 beforeEach(() => {
@@ -86,6 +88,7 @@ beforeEach(() => {
         chargeToken: null,
     };
     repository.claim.mockImplementation(async () => row);
+    memberConsents.canReceive.mockResolvedValue(true);
     repository.preference.mockResolvedValue({ inApp: true, email: true, whatsapp: true });
     tx.sendCounts.mockResolvedValue({ company: 0, actor: 0 });
     work.transaction.mockImplementation(run => run(tx));
@@ -717,5 +720,39 @@ describe('pedido de consentimento pela fila', () => {
         consentRequests.deliver.mockRejectedValue(new TemplateFillError('Sem os botões.'));
         await service.deliver(row.id);
         expect(repository.finish).toHaveBeenCalledWith(row, 'FAILED', 'Sem os botões.');
+    });
+});
+
+describe('consentimento do membro', () => {
+    it('o pedido do membro é entregue pelo serviço de consentimento do membro', async () => {
+        row.type = 'CONSENT_REQUEST';
+        memberConsents.deliver.mockResolvedValue('SENT');
+        await service.deliver(row.id);
+        expect(memberConsents.deliver).toHaveBeenCalledWith('company', 'user');
+        expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
+    });
+
+    it('aviso interno por WhatsApp sai com consentimento desconhecido', async () => {
+        await service.deliver(row.id);
+        expect(memberConsents.canReceive).toHaveBeenCalledWith('company', 'user');
+        expect(whatsapp.send).toHaveBeenCalled();
+    });
+
+    it('membro que recusou não recebe, e o motivo fica registrado', async () => {
+        memberConsents.canReceive.mockResolvedValue(false);
+        await service.deliver(row.id);
+        expect(whatsapp.send).not.toHaveBeenCalled();
+        expect(repository.finish).toHaveBeenCalledWith(
+            row,
+            'CANCELLED',
+            'O membro recusou avisos por WhatsApp.',
+        );
+    });
+
+    it('e-mail não depende do consentimento de WhatsApp', async () => {
+        row.channel = 'EMAIL';
+        memberConsents.canReceive.mockResolvedValue(false);
+        await service.deliver(row.id);
+        expect(mail.send).toHaveBeenCalled();
     });
 });

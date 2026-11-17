@@ -39,7 +39,7 @@ async function invite(target = email, role = 'OPERATIONAL') {
         .post('/api/v1/company/invitations')
         .set(await bearer('admin'))
         .set('X-Tenant-Id', C)
-        .send({ email: target, name: 'Pessoa convidada', role });
+        .send({ email: target, name: 'Pessoa convidada', role, phone: '(11) 98888-7777' });
     await deliverQueued();
     return result;
 }
@@ -77,7 +77,7 @@ describe('convites e notificações', () => {
             .post('/api/v1/company/invitations')
             .set(auth)
             .set('X-Tenant-Id', C)
-            .send({ email, role: 'OWNER' })
+            .send({ email, role: 'OWNER', phone: '(11) 98888-7777' })
             .expect(403);
         expect(sendMail).not.toHaveBeenCalled();
     });
@@ -89,7 +89,7 @@ describe('convites e notificações', () => {
             .post('/api/v1/company/invitations')
             .set(owner)
             .set('X-Tenant-Id', C)
-            .send({ email, role: 'ACCOUNTANT' })
+            .send({ email, role: 'ACCOUNTANT', phone: '(11) 98888-7777' })
             .expect(201);
         const list = await api()
             .get('/api/v1/company/users')
@@ -400,7 +400,7 @@ it('nega leitura e escrita na empresa inativa mesmo tendo outra empresa ativa', 
         .post('/api/v1/company/invitations')
         .set(auth)
         .set('X-Tenant-Id', C)
-        .send({ email, role: 'OPERATIONAL' })
+        .send({ email, role: 'OPERATIONAL', phone: '(11) 98888-7777' })
         .expect(403);
     await api().get('/api/v1/company').set(auth).set('X-Tenant-Id', D).expect(200);
 });

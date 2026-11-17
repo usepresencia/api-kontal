@@ -10,3 +10,8 @@ export function canReceive(channel: ConsentChannel, status: ConsentStatus | null
     if (channel === 'EMAIL') return status !== 'OPTED_OUT';
     return status === 'ACCEPTED';
 }
+
+/** Membro recebe avisos por WhatsApp enquanto não recusar. */
+export function canReceiveAsMember(status: ConsentStatus | null): boolean {
+    return status !== 'REFUSED';
+}
