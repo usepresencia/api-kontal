@@ -1,6 +1,48 @@
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from './prisma.service.js';
 import { InvitationPrismaUnitOfWork } from './invitation.prisma.unit-of-work.js';
+
+function adapterError(kind: string) {
+    const error = new Error(kind, { cause: { kind } });
+    error.name = 'DriverAdapterError';
+    return error;
+}
+
+it('repete o conflito de escrita exposto diretamente pelo adaptador PostgreSQL', async () => {
+    const transaction = vi
+        .fn()
+        .mockRejectedValueOnce(adapterError('TransactionWriteConflict'))
+        .mockResolvedValueOnce('accepted');
+    const unit = new InvitationPrismaUnitOfWork({
+        $transaction: transaction,
+    } as unknown as PrismaService);
+    await expect(unit.transaction(async () => 'accepted')).resolves.toBe('accepted');
+    expect(transaction).toHaveBeenCalledTimes(2);
+});
+
+it('limita as tentativas do conflito do adaptador e devolve conflito seguro', async () => {
+    const transaction = vi.fn().mockRejectedValue(adapterError('TransactionWriteConflict'));
+    const unit = new InvitationPrismaUnitOfWork({
+        $transaction: transaction,
+    } as unknown as PrismaService);
+    await expect(unit.transaction(async () => null)).rejects.toMatchObject({
+        code: 'INVITATION_CONFLICT',
+    });
+    expect(transaction).toHaveBeenCalledTimes(4);
+});
+
+it.each([adapterError('ConnectionClosed'), new Error('TransactionWriteConflict')])(
+    'não repete nem transforma erros que não são conflitos de transação',
+    async error => {
+        const transaction = vi.fn().mockRejectedValue(error);
+        const unit = new InvitationPrismaUnitOfWork({
+            $transaction: transaction,
+        } as unknown as PrismaService);
+        await expect(unit.transaction(async () => null)).rejects.toBe(error);
+        expect(transaction).toHaveBeenCalledTimes(1);
+    },
+);
+
 it.each(['P2002', 'P2034'])(
     'repete transação %s para reavaliar o estado após concorrência',
     async code => {
