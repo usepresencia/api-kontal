@@ -5,6 +5,8 @@ import { AsaasReconcilerService } from '@/application/asaas/asaas-reconciler.ser
 import { PendingRoleResolver } from '@/application/asaas/pending-role-resolver.service.js';
 import { PendingSettlementRetrier } from '@/application/asaas/pending-settlement-retrier.service.js';
 import { PendingSettlementsService } from '@/application/asaas/pending-settlements.service.js';
+import { SettlementChecker } from '@/application/asaas/settlement-checker.service.js';
+import { SettlementParker } from '@/application/asaas/settlement-parker.service.js';
 import { AutoSettlementService } from '@/application/asaas/auto-settlement.service.js';
 import { SettlementPendingNotifierService } from '@/application/asaas/settlement-pending-notifier.service.js';
 import { AsaasGatewayModule } from '@/infrastructure/asaas/asaas-gateway.module.js';
@@ -20,6 +22,8 @@ import { LedgerModule } from '@/presentation/ledger/ledger.module.js';
     controllers: [PendingSettlementsController, AsaasDevController],
     providers: [
         AutoSettlementService,
+        SettlementChecker,
+        SettlementParker,
         SettlementPendingNotifierService,
         AsaasEventProcessor,
         PendingSettlementsService,

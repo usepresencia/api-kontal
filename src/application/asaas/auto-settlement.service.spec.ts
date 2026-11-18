@@ -11,6 +11,8 @@ import type { IPresetRepository } from '@/domain/repositories/preset.repository.
 import type { ITitleReadRepository } from '@/domain/repositories/title-read.repository.interface.js';
 import type { IEntryReadRepository } from '@/domain/repositories/entry-read.repository.interface.js';
 import type { AsaasIntegrationService } from './asaas-integration.service.js';
+import { SettlementChecker } from './settlement-checker.service.js';
+import { SettlementParker } from './settlement-parker.service.js';
 import { AutoSettlementService } from './auto-settlement.service.js';
 
 const COMPANY = 'company-1';
@@ -115,13 +117,11 @@ function setup(
     const notifier = { notify: vi.fn(async () => undefined) };
     const service = new AutoSettlementService(
         charges,
-        pending,
         integrations,
-        titles,
-        presets,
         entries,
         createEntry as never,
-        notifier as never,
+        new SettlementChecker(titles, presets),
+        new SettlementParker(charges, pending, notifier as never),
     );
     return { service, charges, pending, createEntry, notifier, current: () => charge };
 }
