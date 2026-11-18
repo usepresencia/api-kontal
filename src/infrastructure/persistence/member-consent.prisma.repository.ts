@@ -5,6 +5,7 @@ import type {
 } from '@/domain/consent/member-consent.repository.interface.js';
 import type { ConsentSource, ConsentStatus } from '@/domain/consent/party-consent.js';
 import { normalizeWhatsAppPhone } from '@/domain/whatsapp/whatsapp.ports.js';
+import { consentCompanySelect, ownerFirstName } from './consent-company.select.js';
 import { PrismaService } from './prisma.service.js';
 
 @Injectable()
@@ -32,25 +33,14 @@ export class MemberConsentPrismaRepository implements IMemberConsentRepository {
             where: { companyId, userId, isActive: true, company: { isActive: true } },
             select: {
                 user: { select: { name: true, phone: true } },
-                company: {
-                    select: {
-                        name: true,
-                        memberships: {
-                            where: { role: 'OWNER', isActive: true },
-                            orderBy: { joinedAt: 'asc' },
-                            take: 1,
-                            select: { user: { select: { name: true } } },
-                        },
-                    },
-                },
+                company: consentCompanySelect,
             },
         });
         if (!membership) return null;
-        const owner = membership.company.memberships[0]?.user.name ?? '';
         return {
             name: membership.user.name,
             phone: membership.user.phone,
-            ownerFirstName: owner.trim().split(/\s+/)[0] ?? '',
+            ownerFirstName: ownerFirstName(membership.company),
             companyName: membership.company.name,
         };
     }
