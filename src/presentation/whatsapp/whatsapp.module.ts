@@ -19,6 +19,9 @@ import { WhatsAppTemplatePrismaRepository } from '@/infrastructure/persistence/w
 import { WhatsAppTemplatesController } from './whatsapp-templates.controller.js';
 import { forwardRef, Module } from '@nestjs/common';
 import { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
+import { WhatsAppEvolutionService } from '@/application/whatsapp/whatsapp-evolution.service.js';
+import { WhatsAppMetaService } from '@/application/whatsapp/whatsapp-meta.service.js';
+import { WhatsAppOptionsService } from '@/application/whatsapp/whatsapp-options.service.js';
 import { WhatsAppService } from '@/application/whatsapp/whatsapp.service.js';
 import {
     WHATSAPP_REPOSITORY,
@@ -53,6 +56,9 @@ import { WhatsAppWebhooksController } from './whatsapp-webhooks.controller.js';
         WhatsAppTemplateDeliveryService,
         { provide: WHATSAPP_TEMPLATE_REPOSITORY, useClass: WhatsAppTemplatePrismaRepository },
         WhatsAppService,
+        WhatsAppEvolutionService,
+        WhatsAppMetaService,
+        WhatsAppOptionsService,
         WhatsAppConversationService,
         { provide: WHATSAPP_MESSAGE_REPOSITORY, useClass: WhatsAppMessagePrismaRepository },
         WhatsAppSenderService,

@@ -11,7 +11,7 @@ import {
 } from '@/domain/whatsapp/whatsapp.ports.js';
 import type { ICredentialCipher } from '@/domain/whatsapp/credential-cipher.port.js';
 import { WhatsAppSenderService } from './whatsapp-sender.service.js';
-import { WhatsAppService } from './whatsapp.service.js';
+import { WhatsAppMetaService } from './whatsapp-meta.service.js';
 const repo = {
         find: vi.fn(),
         lastInboundAt: vi.fn(),
@@ -35,14 +35,12 @@ const service = new WhatsAppSenderService(
     { templateFor, prepare } as unknown as WhatsAppTemplateDeliveryService,
     { bindApproved: async () => undefined } as never,
 );
-const connections = new WhatsAppService(
+const connections = new WhatsAppMetaService(
     repo as unknown as IWhatsAppRepository,
-    evolution as unknown as IEvolutionClient,
     meta as unknown as IMetaClient,
     {} as IWhatsAppRouter,
     { decrypt: () => 'token' } as unknown as ICredentialCipher,
-    { get: (key: string) => values[key] } as ConfigService<Env, true>,
-    { provision: vi.fn().mockResolvedValue(undefined) } as never,
+    { provisionOnConnect: vi.fn() } as never,
 );
 let row: WhatsAppConnection;
 beforeEach(() => {

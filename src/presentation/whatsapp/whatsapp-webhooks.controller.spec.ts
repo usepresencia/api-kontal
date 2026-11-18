@@ -1,5 +1,6 @@
 import type { ConfigService } from '@nestjs/config';
 import type { Env } from '@/config/env.schema.js';
+import type { WhatsAppEvolutionService } from '@/application/whatsapp/whatsapp-evolution.service.js';
 import type { WhatsAppService } from '@/application/whatsapp/whatsapp.service.js';
 import type { IWhatsAppMessageRepository } from '@/domain/whatsapp/whatsapp-message.js';
 import type { IWhatsAppRepository } from '@/domain/whatsapp/whatsapp.ports.js';
@@ -8,10 +9,12 @@ import { WhatsAppWebhooksController } from './whatsapp-webhooks.controller.js';
 const row = { id: 'conn', companyId: 'company', provider: 'EVOLUTION', instanceName: 'kontal-1' };
 const repo = { findById: vi.fn() };
 const messages = { record: vi.fn() };
-const whatsapp = { evolutionSecret: () => 'secret', refresh: vi.fn() };
+const whatsapp = { refresh: vi.fn() };
+const evolution = { evolutionSecret: () => 'secret' };
 const consentReplies = { handle: vi.fn() };
 const controller = new WhatsAppWebhooksController(
     whatsapp as unknown as WhatsAppService,
+    evolution as unknown as WhatsAppEvolutionService,
     repo as unknown as IWhatsAppRepository,
     messages as unknown as IWhatsAppMessageRepository,
     {} as ConfigService<Env, true>,

@@ -35,6 +35,14 @@ export class WhatsAppDefaultTemplatesService {
         return defaultTemplates(this.config.get('KONTAL_WEB_URL', { infer: true }));
     }
 
+    /** Ao conectar pela primeira vez, cria os templates e respostas padrão sem travar a conexão. */
+    provisionOnConnect(companyId: string, previous: string, current: string): void {
+        if (current !== 'CONNECTED' || previous === 'CONNECTED') return;
+        void this.provision(companyId).catch(() =>
+            this.logger.warn('Não foi possível preparar os templates padrão.'),
+        );
+    }
+
     /** Idempotente: o que a empresa já tem, inclusive editado, não é recriado nem sobrescrito. */
     async provision(companyId: string): Promise<void> {
         const { templates: existing } = await this.catalogs.catalog(companyId);
