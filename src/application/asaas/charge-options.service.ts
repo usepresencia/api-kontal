@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { AsaasMethod } from '@/domain/asaas/asaas-gateway.port.js';
 import { AsaasIntegrationService } from './asaas-integration.service.js';
 
-interface ChargeOptions {
+export interface ChargeOptions {
     enabled: boolean;
     methods: AsaasMethod[];
     chargeByDefault: boolean;

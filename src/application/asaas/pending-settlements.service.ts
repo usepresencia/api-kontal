@@ -21,7 +21,7 @@ import { PendingSettlementRetrier } from './pending-settlement-retrier.service.j
 
 export type { ResolveAction, ResolveScope };
 
-interface RetryCounts {
+export interface RetryCounts {
     settled: number;
     stillPending: number;
 }

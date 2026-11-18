@@ -2,7 +2,7 @@ import type { AccountNature } from '@/domain/billing/account-nature.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import type { ErrorCode } from '@/domain/errors/error-codes.js';
 
-interface CategoryRules<C extends string> {
+export interface CategoryRules<C extends string> {
     /**
      * Garante que a categoria é aceita para a natureza (sem categoria sempre vale).
      * @throws DomainError com o código da classificação

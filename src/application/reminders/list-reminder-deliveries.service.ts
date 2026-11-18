@@ -9,7 +9,7 @@ import {
 import type { ReminderKind } from '@/domain/reminders/reminder-rule.repository.interface.js';
 import type { ReminderTiming } from '@/domain/reminders/reminder-rule.js';
 
-interface ReminderDeliveryItem {
+export interface ReminderDeliveryItem {
     id: string;
     titleDescription: string | null;
     kind: ReminderKind | null;

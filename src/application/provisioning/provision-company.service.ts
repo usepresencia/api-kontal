@@ -18,7 +18,7 @@ interface ProvisionPlatformCompanyInput {
     phone?: string;
 }
 
-interface ProvisionPlatformCompanyResult {
+export interface ProvisionPlatformCompanyResult {
     companyId: string;
     companyStatus: 'created' | 'existing';
     /** Falso quando o acesso do dono já tinha sido dado por este mesmo cadastro. */

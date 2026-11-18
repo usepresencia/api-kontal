@@ -9,7 +9,7 @@ export interface PlanAccount {
     isActive: boolean;
 }
 
-interface RoleCandidate {
+export interface RoleCandidate {
     accountId: string;
     name: string;
     code: string;

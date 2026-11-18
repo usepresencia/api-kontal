@@ -5,7 +5,7 @@ import type { SessionUser } from '@/domain/auth/session-user.js';
 import type { ICompanyRepository } from '@/domain/repositories/company.repository.interface.js';
 import { COMPANY_REPOSITORY } from '@/infrastructure/persistence/persistence.tokens.js';
 
-interface CompanySummary {
+export interface CompanySummary {
     companyId: string;
     name: string;
     role: MembershipRole;

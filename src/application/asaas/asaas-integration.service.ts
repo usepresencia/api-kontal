@@ -31,7 +31,7 @@ interface ConnectAsaasInput {
     cashAccountId: string;
 }
 
-interface AsaasIntegrationView {
+export interface AsaasIntegrationView {
     id: string;
     environment: AsaasEnvironment;
     apiKeyLast4: string;

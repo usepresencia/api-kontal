@@ -25,7 +25,7 @@ interface OwnerConsentInput {
     confirmOverride?: boolean;
 }
 
-interface ConsentView {
+export interface ConsentView {
     status: ConsentStatus;
     source: ConsentSource;
     changedAt: Date | null;

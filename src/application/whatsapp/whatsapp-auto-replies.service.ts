@@ -14,7 +14,7 @@ const MAX_TEXT = 1024;
 const MAX_BUTTON = 20;
 const PLACEHOLDERS = new Set(['nome', 'empresa']);
 
-interface AutoReplyItem extends AutoReply {
+export interface AutoReplyItem extends AutoReply {
     kind: AutoReplyKind;
 }
 

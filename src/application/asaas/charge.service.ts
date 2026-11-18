@@ -21,7 +21,7 @@ import { AsaasPaymentIssuer } from './asaas-payment-issuer.service.js';
 import { ChargePreparer } from './charge-preparer.service.js';
 import { asaasFailure, notPossible } from './charge.errors.js';
 
-interface ChargeView {
+export interface ChargeView {
     id: string;
     titleId: string;
     status: TitleChargeRecord['status'];

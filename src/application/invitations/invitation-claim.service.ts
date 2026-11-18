@@ -15,7 +15,7 @@ import { AttemptLimiter } from './attempt-limiter.js';
 
 const HOUR_MS = 60 * 60_000;
 
-interface InvitationPreview {
+export interface InvitationPreview {
     id: string;
     companyName: string;
     invitedEmail: string;

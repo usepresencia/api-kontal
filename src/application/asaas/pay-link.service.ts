@@ -21,7 +21,7 @@ import { AsaasIntegrationService } from './asaas-integration.service.js';
 
 type PayLinkState = 'READY' | 'CHOOSE' | 'PAID' | 'CANCELLED' | 'UNAVAILABLE';
 
-interface PayLinkView {
+export interface PayLinkView {
     state: PayLinkState;
     companyName?: string;
     description?: string;

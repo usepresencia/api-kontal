@@ -1,6 +1,6 @@
 import type { AccountNode } from '@/domain/reports/account-tree.js';
 
-interface TreeResponse {
+export interface TreeResponse {
     id: string;
     code: string;
     name: string;

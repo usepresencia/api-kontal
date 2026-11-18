@@ -3,7 +3,7 @@ import type { PresetRole } from '@/domain/ledger/preset-roles.js';
 import type { IPresetRepository } from '@/domain/repositories/preset.repository.interface.js';
 import { PRESET_REPOSITORY } from '@/infrastructure/persistence/persistence.tokens.js';
 
-interface PresetReadiness {
+export interface PresetReadiness {
     presetId: string;
     name: string;
     missingRoles: PresetRole[];
