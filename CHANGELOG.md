@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.21](https://github.com/usepresencia/api-kontal/compare/v0.0.20...v0.0.21) (2026-11-18)
+
+### Bug Fixes
+
+- **deps:** corrige vulnerabilidades altas do npm audit ([7f30d7c](https://github.com/usepresencia/api-kontal/commit/7f30d7c6d3f70eb17aa6d4f386f0d8049967bd5e))
+- **deps:** regenera o lock com npm 10 para o npm ci do CI ([e6573d8](https://github.com/usepresencia/api-kontal/commit/e6573d8a275b1baec339733e40d02130d7b02b90))
+- mantém exports de tipos usados em assinaturas públicas ([5128f35](https://github.com/usepresencia/api-kontal/commit/5128f3574d684bb86fafb4b5ec3b2c89af74fef3))
+
 ### [0.0.20](https://github.com/usepresencia/api-kontal/compare/v0.0.19...v0.0.20) (2026-11-17)
 
 ### Features
