@@ -12,6 +12,8 @@ import { ReminderSchedulerService } from '@/application/reminders/reminder-sched
 import { ConsentModule } from '@/presentation/consent/consent.module.js';
 import { AsaasSettlementModule } from '@/presentation/asaas/asaas-settlement.module.js';
 import { BullMessageQueue } from './bull-message-queue.js';
+import { MessageJobHandler } from './message-job.handler.js';
+import { OutboxDispatcher } from './outbox-dispatcher.js';
 @Module({
     imports: [
         EmailModule,
@@ -28,6 +30,8 @@ import { BullMessageQueue } from './bull-message-queue.js';
         PartyMessageSender,
         MemberMessageSender,
         ReminderSchedulerService,
+        MessageJobHandler,
+        OutboxDispatcher,
         BullMessageQueue,
     ],
     exports: [MessageDeliveryService],
