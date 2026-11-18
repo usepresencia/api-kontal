@@ -2,7 +2,7 @@ import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import type { Cents } from '@/domain/money.js';
 
-export interface OpeningInput {
+interface OpeningInput {
     isOpening?: boolean;
     openingDate?: Date;
     settledAmount?: Cents;

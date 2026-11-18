@@ -24,7 +24,7 @@ export interface ProvisionCompanyServices extends PlanTemplateServices {
     grantAccess: GrantKontalAccessService;
 }
 
-export interface ProvisionCompanyInput {
+interface ProvisionCompanyInput {
     company: CompanyData;
     template: PlanTemplate;
     owners: readonly string[];

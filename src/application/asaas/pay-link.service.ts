@@ -19,7 +19,7 @@ import {
 } from '@/infrastructure/persistence/persistence.tokens.js';
 import { AsaasIntegrationService } from './asaas-integration.service.js';
 
-export type PayLinkState = 'READY' | 'CHOOSE' | 'PAID' | 'CANCELLED' | 'UNAVAILABLE';
+type PayLinkState = 'READY' | 'CHOOSE' | 'PAID' | 'CANCELLED' | 'UNAVAILABLE';
 
 export interface PayLinkView {
     state: PayLinkState;
@@ -88,7 +88,6 @@ export class PayLinkService {
             });
             return { url: updated.invoiceUrl };
         } catch {
-            // Se o Asaas não troca o meio, a página dele mostra os meios da conta.
             return { url: charge.invoiceUrl };
         }
     }

@@ -12,6 +12,8 @@ import type { AsaasIntegrationService } from './asaas-integration.service.js';
 import type { AutoSettlementService } from './auto-settlement.service.js';
 import type { CreateBillingAccountService } from '@/application/billing/create-billing-account.service.js';
 import type { UpdatePresetService } from '@/application/ledger/presets/update-preset.service.js';
+import { PendingRoleResolver } from './pending-role-resolver.service.js';
+import { PendingSettlementRetrier } from './pending-settlement-retrier.service.js';
 import { PendingSettlementsService } from './pending-settlements.service.js';
 
 const COMPANY = 'company-1';
@@ -149,13 +151,20 @@ function setup(
         pendings,
         titles,
         presets,
-        accounts,
-        createAccount,
-        updatePreset as unknown as UpdatePresetService,
-        charges,
-        gateway,
-        integrations,
-        settlement as unknown as AutoSettlementService,
+        new PendingRoleResolver(
+            pendings,
+            titles,
+            presets,
+            accounts,
+            createAccount,
+            updatePreset as unknown as UpdatePresetService,
+        ),
+        new PendingSettlementRetrier(
+            charges,
+            gateway,
+            integrations,
+            settlement as unknown as AutoSettlementService,
+        ),
     );
     return { service, updatePreset, createAccount, settlement, pendings };
 }

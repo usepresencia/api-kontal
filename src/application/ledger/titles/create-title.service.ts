@@ -22,7 +22,7 @@ import type { TitleView } from '@/domain/repositories/title-read.repository.inte
 import { LEDGER_UNIT_OF_WORK } from '@/infrastructure/persistence/persistence.tokens.js';
 import { CLOCK } from '@/infrastructure/time/time.tokens.js';
 
-export interface CreateTitleInput {
+interface CreateTitleInput {
     partyId: string;
     /** Preset do título; sem ele vale o preset padrão da contraparte. */
     presetId?: string;
@@ -95,7 +95,6 @@ export class CreateTitleService {
             await tx.journal.writeAll([creationJournal(title)]);
             return { title, presetName: preset.name, partyName: party.name };
         });
-        // Título de implantação é saldo inicial, não uma operação nova: não avisa.
         let chargeWarning: string | null = null;
         if (!input.isOpening) {
             chargeWarning =

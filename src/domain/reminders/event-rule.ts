@@ -9,7 +9,7 @@ export interface EventRuleSeed {
     isActive: boolean;
 }
 
-/** Padrão por empresa: aviso de criação a receber vem desligado, para não surpreender o cliente. */
+/** Padrão por empresa: o aviso de criação a receber vem desligado. */
 export const DEFAULT_EVENT_RULES: EventRuleSeed[] = [
     { kind: 'PAYABLE', event: 'CREATED', isActive: true },
     { kind: 'PAYABLE', event: 'SETTLED', isActive: true },
@@ -26,7 +26,7 @@ const TYPES = {
     RECEIVABLE: { CREATED: 'RECEIVABLE_CREATED', SETTLED: 'RECEIVABLE_RECEIVED' },
 } as const;
 
-export type EventNotificationType = (typeof TYPES)[ReminderKind][EventKind];
+type EventNotificationType = (typeof TYPES)[ReminderKind][EventKind];
 
 export function eventType(kind: ReminderKind, event: EventKind): EventNotificationType {
     return TYPES[kind][event];

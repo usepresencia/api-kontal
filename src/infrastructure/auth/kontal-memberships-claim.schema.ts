@@ -11,7 +11,7 @@ const entrySchema = z.object({
 });
 
 /** Claim `kontalMemberships`: empresas do Kontal que o usuário acessa e o papel em cada uma. */
-export const kontalMembershipsClaimSchema = z.array(entrySchema).max(MAX_CLAIM_COMPANIES);
+const kontalMembershipsClaimSchema = z.array(entrySchema).max(MAX_CLAIM_COMPANIES);
 
 /** Claim válida ou lista vazia (claim ausente ou malformada não dá acesso). */
 export function parseKontalMembershipsClaim(claim: unknown): KontalMembershipEntry[] {

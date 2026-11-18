@@ -27,7 +27,7 @@ export const USER_PREFERENCE_TYPES = [
     'PAYABLE_CREATED',
     'PAYABLE_PAID',
 ] as const satisfies readonly NotificationType[];
-export interface NotificationRecipient {
+interface NotificationRecipient {
     id: string;
     email: string;
     name: string;

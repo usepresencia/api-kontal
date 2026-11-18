@@ -12,7 +12,6 @@ export function configureApp(app: NestExpressApplication): void {
     const config = app.get<ConfigService<Env, true>>(ConfigService);
 
     app.use(correlationIdMiddleware);
-    // Aceita o envelope base64 do logo (2 MB) só no upload, com parser próprio.
     const parseLogo = json({ limit: '3mb' });
     app.use('/api/v1/company/logo/upload', (req: Request, res: Response, next: NextFunction) =>
         parseLogo(req, res, next),

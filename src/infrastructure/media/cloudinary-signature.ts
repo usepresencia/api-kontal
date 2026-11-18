@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-export type SignableValue = string | number | boolean;
+type SignableValue = string | number | boolean;
 
 /** Assinatura de upload do Cloudinary: SHA-1 dos parâmetros ordenados por nome mais o segredo. */
 export function signUploadParams(params: Record<string, SignableValue>, apiSecret: string): string {

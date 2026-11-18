@@ -33,12 +33,6 @@ export function can(role: MembershipRole, permission: Permission): boolean {
 
 const allRoles = Object.values(MembershipRole);
 
-export const READ_ROLES: readonly MembershipRole[] = allRoles.filter(r => can(r, Permission.READ));
-
-export const EXPORT_ROLES: readonly MembershipRole[] = allRoles.filter(r =>
-    can(r, Permission.EXPORT),
-);
-
 /** Papéis que escrevem em cadastros e no financeiro. */
 export const WRITE_ROLES: readonly MembershipRole[] = allRoles.filter(
     r => can(r, Permission.WRITE_REGISTRY) && can(r, Permission.WRITE_FINANCIAL),

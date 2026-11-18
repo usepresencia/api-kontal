@@ -13,7 +13,6 @@ const include = { company: { select: { name: true } } } as const;
 function isTransactionConflict(error: unknown): boolean {
     if (error instanceof Prisma.PrismaClientKnownRequestError)
         return error.code === 'P2034' || error.code === 'P2002';
-    // O adaptador pg também pode expor o conflito sem convertê-lo em P2034.
     return (
         error instanceof Error &&
         error.name === 'DriverAdapterError' &&

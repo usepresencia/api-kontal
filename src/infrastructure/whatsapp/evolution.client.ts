@@ -158,11 +158,9 @@ export class EvolutionClient implements IEvolutionClient {
         };
     }
     async disconnect(instance: string): Promise<void> {
-        try {
-            await this.request('instance/logout', instance, 'DELETE', undefined, true);
-        } catch {
-            // Segue para a exclusão mesmo se o logout for recusado.
-        }
+        await this.request('instance/logout', instance, 'DELETE', undefined, true).catch(
+            () => undefined,
+        );
         await this.request('instance/delete', instance, 'DELETE', undefined, true);
     }
     async send(instance: string, phone: string, text: string): Promise<void> {

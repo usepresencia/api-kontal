@@ -51,8 +51,7 @@ export interface ITitleChargeRepository {
         afterId?: string,
     ): Promise<TitleChargeRecord[]>;
     /**
-     * Cliente do Asaas já criado para a contraparte desde `since` (a última conexão), para não
-     * duplicá-lo a cada cobrança sem reaproveitar um cliente de outra conta ou chave.
+     * Id do cliente do Asaas já criado para a contraparte desde `since`, ou `null` se não houver.
      */
     customerIdForParty(integrationId: string, partyId: string, since: Date): Promise<string | null>;
     create(charge: NewTitleCharge): Promise<TitleChargeRecord>;

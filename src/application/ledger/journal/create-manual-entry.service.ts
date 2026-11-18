@@ -19,7 +19,7 @@ import {
 } from '@/infrastructure/persistence/persistence.tokens.js';
 import { CLOCK } from '@/infrastructure/time/time.tokens.js';
 
-export interface ManualEntryInput {
+interface ManualEntryInput {
     date: Date;
     description: string;
     lines: { accountId: string; debit?: Cents; credit?: Cents; memo?: string }[];

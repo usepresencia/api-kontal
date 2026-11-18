@@ -3,7 +3,7 @@ import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { requiredText } from '@/domain/required-text.js';
 import { type SeriesFrequency, SeriesKind } from '@/domain/series/series-schedule.js';
 
-export interface SeriesRow {
+interface SeriesRow {
     id: string;
     companyId: string;
     kind: SeriesKind;

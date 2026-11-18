@@ -33,7 +33,7 @@ import {
 import { WhatsAppTemplateCatalogService } from './whatsapp-template-catalog.service.js';
 
 /** Template pronto para o provedor. */
-export type PreparedTemplate =
+type PreparedTemplate =
     | { kind: 'EVOLUTION'; message: EvolutionTemplateMessage }
     | {
           kind: 'META';

@@ -1,5 +1,5 @@
-export type WhatsAppMessageDirection = 'INBOUND' | 'OUTBOUND';
-export type WhatsAppMessageKind = 'TEXT' | 'TEMPLATE' | 'OTHER';
+type WhatsAppMessageDirection = 'INBOUND' | 'OUTBOUND';
+type WhatsAppMessageKind = 'TEXT' | 'TEMPLATE' | 'OTHER';
 
 export interface WhatsAppMessage {
     id: string;

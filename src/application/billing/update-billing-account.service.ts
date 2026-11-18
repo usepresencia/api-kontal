@@ -62,7 +62,6 @@ export class UpdateBillingAccountService {
             account.billingPlanId,
             id,
             changes.parentId ?? null,
-            // Usa a conta relida depois da trava do plano.
             ({ account: locked, newParent, descendants, siblingCodes }) =>
                 planAccountMove({
                     account: { ...locked, accountType: updated.accountType },

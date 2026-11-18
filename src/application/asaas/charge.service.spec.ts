@@ -13,6 +13,8 @@ import type { IPartyRepository } from '@/domain/repositories/party.repository.in
 import type { ITitleReadRepository } from '@/domain/repositories/title-read.repository.interface.js';
 import { AsaasSimulatedGateway } from '@/infrastructure/asaas/asaas-simulated.gateway.js';
 import type { AsaasIntegrationService } from './asaas-integration.service.js';
+import { AsaasPaymentIssuer } from './asaas-payment-issuer.service.js';
+import { ChargePreparer } from './charge-preparer.service.js';
 import { ChargeService } from './charge.service.js';
 
 const COMPANY = 'company-1';
@@ -128,11 +130,9 @@ function setup(
         integrations,
         gateway,
         titles,
-        parties,
-        clock,
         config,
-        presets,
-        accounts,
+        new ChargePreparer(integrations, titles, presets, accounts),
+        new AsaasPaymentIssuer(gateway, repository, parties, clock),
     );
     return { service, rows, gateway, repository };
 }

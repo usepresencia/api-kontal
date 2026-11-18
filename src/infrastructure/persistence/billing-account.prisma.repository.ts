@@ -271,7 +271,6 @@ export class BillingAccountPrismaRepository implements IBillingAccountRepository
         tx: Prisma.TransactionClient,
         draft: NewBillingAccount,
     ): Promise<string | null> {
-        // Usa a mesma trava do plano de `moveWithRecode`.
         await tx.$queryRaw`SELECT "id" FROM "BillingPlan" WHERE "id" = ${draft.billingPlanId} FOR UPDATE`;
         if (!draft.parentId) return null;
         const rows = await tx.$queryRaw<{ code: string }[]>`

@@ -71,7 +71,6 @@ export class WhatsAppTemplatesService {
                 ...(row.provider === 'META' ? this.view(companyId, t) : t),
                 variables: variablesFor(t.bodyText, t.variables),
                 uses: templateUses(t, row.provider),
-                // Nome antigo, mantido para o web anterior a `uses`.
                 purposes: templateUses(t, row.provider),
             })),
             ...page,

@@ -5,6 +5,8 @@ import { AsaasWebhookService } from '@/application/asaas/asaas-webhook.service.j
 import { ChargeOptionsService } from '@/application/asaas/charge-options.service.js';
 import { PresetReadinessService } from '@/application/asaas/preset-readiness.service.js';
 import { PayLinkService } from '@/application/asaas/pay-link.service.js';
+import { AsaasPaymentIssuer } from '@/application/asaas/asaas-payment-issuer.service.js';
+import { ChargePreparer } from '@/application/asaas/charge-preparer.service.js';
 import { ChargeService } from '@/application/asaas/charge.service.js';
 import { CREDENTIAL_CIPHER } from '@/domain/whatsapp/credential-cipher.port.js';
 import { AsaasGatewayModule } from '@/infrastructure/asaas/asaas-gateway.module.js';
@@ -27,6 +29,8 @@ import { ChargesController } from './charges.controller.js';
     providers: [
         AsaasIntegrationService,
         ChargeService,
+        ChargePreparer,
+        AsaasPaymentIssuer,
         ChargeHooksService,
         PayLinkService,
         PresetReadinessService,

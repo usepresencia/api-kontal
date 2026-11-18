@@ -6,10 +6,10 @@ import {
     compatibleTemplate,
     type LinkField,
     type MessageTemplate,
-    type TemplateDraft,
     type TemplatePurpose,
     type TemplateVariable,
 } from '@/domain/whatsapp/whatsapp-template.js';
+import { localTemplateView } from '@/infrastructure/persistence/whatsapp-template.local-view.js';
 import { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 
 /** Dados que a revalidação lê e grava. */
@@ -28,14 +28,14 @@ export interface TemplateRevalidationStore {
     unbind(connectionId: string, purpose: TemplatePurpose): Promise<void>;
 }
 
-export interface RevalidationResult {
+interface RevalidationResult {
     checked: number;
     bound: number;
     unbound: number;
     metaSkipped: number;
 }
 
-/** Etapa que vincula os padrões: roda uma vez, para não desfazer o que a empresa desmarcar depois. */
+/** Etapa que vincula os padrões e roda uma única vez. */
 const BIND_DEFAULTS = 'revalidate-templates:bind-defaults:v1';
 
 /**
@@ -93,7 +93,7 @@ export async function revalidateTemplates(deps: {
 }
 
 /** Store da revalidação sobre o Prisma. */
-export function prismaRevalidationStore(db: PrismaService): TemplateRevalidationStore {
+function prismaRevalidationStore(db: PrismaService): TemplateRevalidationStore {
     return {
         hasRun: async name => (await db.scriptRun.count({ where: { name } })) > 0,
         markRun: async name => {
@@ -120,18 +120,10 @@ export function prismaRevalidationStore(db: PrismaService): TemplateRevalidation
                 }),
             ]);
             return rows.map(row => {
-                const content = row.content as unknown as TemplateDraft;
+                const view = localTemplateView(row);
                 return {
-                    id: row.id,
-                    name: row.name,
-                    language: row.language,
-                    category: content.category,
-                    status: 'READY',
-                    bodyText: content.bodyText,
-                    headerFormat: content.header?.format ?? null,
-                    headerText: content.header?.text ?? null,
-                    footerText: content.footerText ?? null,
-                    buttons: content.buttons.map((button, index) => {
+                    ...view,
+                    buttons: view.buttons.map((button, index) => {
                         const link = links.find(
                             l => l.templateId === row.id && l.buttonIndex === index,
                         );

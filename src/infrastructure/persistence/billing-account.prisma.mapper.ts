@@ -8,7 +8,7 @@ export const ACCOUNT_REFS = {
     billingPlan: { select: { name: true } },
 } as const;
 
-export type AccountWithRefs = Prisma.BillingAccountGetPayload<{ include: typeof ACCOUNT_REFS }>;
+type AccountWithRefs = Prisma.BillingAccountGetPayload<{ include: typeof ACCOUNT_REFS }>;
 
 export function toAccountView(row: AccountWithRefs): BillingAccountWithRefs {
     return {

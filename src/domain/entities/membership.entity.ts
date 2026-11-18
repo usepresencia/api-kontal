@@ -2,7 +2,7 @@ import type { MembershipRole } from '@/domain/auth/membership-role.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 
-export interface MembershipRow {
+interface MembershipRow {
     id: string;
     companyId: string;
     userId: string;

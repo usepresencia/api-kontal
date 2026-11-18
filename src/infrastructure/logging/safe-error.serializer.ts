@@ -1,7 +1,7 @@
 const MAX_MESSAGE_LENGTH = 500;
 const SENSITIVE_KEYS = new Set(['config', 'request', 'authorization', 'cause']);
 
-export interface SerializedError {
+interface SerializedError {
     name: string;
     code?: string;
     message: string;

@@ -21,7 +21,7 @@ import {
 import { LEDGER_UNIT_OF_WORK } from '@/infrastructure/persistence/persistence.tokens.js';
 import { CLOCK } from '@/infrastructure/time/time.tokens.js';
 
-export interface CreateTitleSeriesInput {
+interface CreateTitleSeriesInput {
     kind: SeriesKind;
     partyId: string;
     /** Preset dos títulos; sem ele vale o preset padrão da contraparte. */

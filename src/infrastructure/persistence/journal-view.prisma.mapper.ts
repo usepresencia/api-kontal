@@ -7,7 +7,7 @@ export const JOURNAL_VIEW_INCLUDE = {
     lines: { include: { account: { select: { code: true, name: true } } } },
 } as const;
 
-export type JournalWithAccounts = Prisma.JournalEntryGetPayload<{
+type JournalWithAccounts = Prisma.JournalEntryGetPayload<{
     include: typeof JOURNAL_VIEW_INCLUDE;
 }>;
 

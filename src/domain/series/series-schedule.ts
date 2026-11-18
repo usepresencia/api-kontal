@@ -20,7 +20,7 @@ export type SeriesFrequency = (typeof SeriesFrequency)[keyof typeof SeriesFreque
 export const MAX_PER_GENERATION = 60;
 export const MAX_PER_SERIES = 120;
 
-export interface SeriesOccurrence {
+interface SeriesOccurrence {
     index: number;
     description: string;
     amount: Cents;

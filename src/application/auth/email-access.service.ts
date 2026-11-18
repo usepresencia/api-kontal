@@ -45,7 +45,6 @@ export class EmailAccessService {
             path,
             expiresAt: new Date(Date.now() + 24 * 60 * 60_000),
         });
-        // Fragmento não é enviado em requisições HTTP nem em cabeçalhos Referer.
         return `${appUrl(base, '/acesso-email')}#token=${token}`;
     }
 

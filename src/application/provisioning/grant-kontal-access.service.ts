@@ -13,7 +13,7 @@ import {
 } from '@/infrastructure/persistence/persistence.tokens.js';
 import { runRecorded, wasProcessed } from './provisioning-event.js';
 
-export interface GrantKontalAccessInput {
+interface GrantKontalAccessInput {
     /** Chave de idempotência: o mesmo evento não é processado duas vezes. */
     eventId: string;
     email: string;

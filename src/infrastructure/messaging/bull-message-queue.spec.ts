@@ -5,6 +5,8 @@ import type { PrismaService } from '@/infrastructure/persistence/prisma.service.
 import type { MessageDeliveryService } from '@/application/notifications/message-delivery.service.js';
 import type { ReminderSchedulerService } from '@/application/reminders/reminder-scheduler.service.js';
 import { BullMessageQueue } from './bull-message-queue.js';
+import { MessageJobHandler } from './message-job.handler.js';
+import { OutboxDispatcher } from './outbox-dispatcher.js';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 
@@ -37,9 +39,17 @@ it.skipIf(!redisUrl)(
         };
         const service = new BullMessageQueue(
             { get: (key: string) => values[key] } as ConfigService<Env, true>,
-            db as unknown as PrismaService,
-            { deliver: delivered } as unknown as MessageDeliveryService,
-            { run: vi.fn() } as unknown as ReminderSchedulerService,
+            new MessageJobHandler(
+                { deliver: delivered } as unknown as MessageDeliveryService,
+                { run: vi.fn() } as unknown as ReminderSchedulerService,
+                {} as never,
+                {} as never,
+                {} as never,
+            ),
+            new OutboxDispatcher(
+                db as unknown as PrismaService,
+                { pending: vi.fn().mockResolvedValue([]) } as never,
+            ),
         );
         const redis = new Redis(redisUrl!, { maxRetriesPerRequest: null });
         const queue = new Queue('outbound-messages', { connection: redis, prefix });

@@ -1,6 +1,6 @@
 import type { CompanyData } from '@/domain/entities/company-profile.entity.js';
 
-export interface ProvisionalCompanyInput {
+interface ProvisionalCompanyInput {
     name: string;
     cnpj: string;
     ownerEmail: string;

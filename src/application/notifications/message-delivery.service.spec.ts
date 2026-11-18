@@ -13,7 +13,11 @@ import {
     type TemplateFields,
     type VariableField,
 } from '@/domain/whatsapp/whatsapp-template.js';
+import { ConsentMessageSender } from './consent-message.sender.js';
+import { InvitationMessageSender } from './invitation-message.sender.js';
+import { MemberMessageSender } from './member-message.sender.js';
 import { MessageDeliveryService } from './message-delivery.service.js';
+import { PartyMessageSender } from './party-message.sender.js';
 const titleFields = (name: string, description: string, amount: string, dueDate: string) => ({
     RECIPIENT_NAME: name,
     TITLE_DESCRIPTION: description,
@@ -44,17 +48,29 @@ const partyConsent = {
 const consentRequests = { deliver: vi.fn() };
 const memberConsents = { deliver: vi.fn(), canReceive: vi.fn() };
 const emailAccess = { link: vi.fn() };
+const config = { get: () => 'https://app.kontal.test' } as unknown as ConfigService<Env, true>;
 const service = new MessageDeliveryService(
     repository as IMessageDeliveryRepository,
-    mail as IEmailTransport,
-    whatsapp as unknown as WhatsAppSenderService,
-    invitations as unknown as InvitationDeliveryService,
-    work as IInvitationUnitOfWork,
-    { get: () => 'https://app.kontal.test' } as unknown as ConfigService<Env, true>,
-    partyConsent as never,
-    consentRequests as never,
-    memberConsents as never,
-    emailAccess as never,
+    new InvitationMessageSender(
+        work as IInvitationUnitOfWork,
+        invitations as unknown as InvitationDeliveryService,
+    ),
+    new ConsentMessageSender(consentRequests as never, memberConsents as never),
+    new PartyMessageSender(
+        repository as IMessageDeliveryRepository,
+        mail as IEmailTransport,
+        whatsapp as unknown as WhatsAppSenderService,
+        config,
+        partyConsent as never,
+    ),
+    new MemberMessageSender(
+        repository as IMessageDeliveryRepository,
+        mail as IEmailTransport,
+        whatsapp as unknown as WhatsAppSenderService,
+        config,
+        memberConsents as never,
+        emailAccess as never,
+    ),
 );
 let row: MessageDelivery;
 beforeEach(() => {

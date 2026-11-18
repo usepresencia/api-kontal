@@ -27,7 +27,7 @@ const PAGE_SIZE = 100;
 const REQUEST_TIMEOUT_MS = 10_000;
 
 /** Erro de uma chamada ao Asaas; a mensagem nunca contém a chave. */
-export class AsaasApiError extends Error {
+class AsaasApiError extends Error {
     constructor(
         readonly status: number,
         message: string,

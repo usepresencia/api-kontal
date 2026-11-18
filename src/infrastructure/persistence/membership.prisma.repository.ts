@@ -66,7 +66,6 @@ export class MembershipPrismaRepository implements IMembershipRepository {
 
         await this.prisma.$transaction(async tx => {
             for (const { companyId, role } of toWrite) {
-                // Mantém o vínculo local quando a chave única já existe.
                 await tx.membership.createMany({
                     data: [
                         {

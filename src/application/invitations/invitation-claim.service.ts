@@ -75,7 +75,6 @@ export class InvitationClaimService {
             );
         const invite = await this.pending(token);
         if (!this.byToken.hit(invite.id)) throw tooManyAttempts();
-        // Conta que já existe, com ou sem senha, só entra pelo login: o link não abre sessão nela.
         if (await this.accounts.findByEmail(invite.email))
             throw new DomainError(
                 ErrorCode.INVITATION_CONFLICT,
@@ -84,7 +83,6 @@ export class InvitationClaimService {
         const account = await this.accounts
             .create({ email: invite.email, ...(invite.name ? { name: invite.name } : {}) })
             .catch((error: unknown) => {
-                // Outro clique criou a conta ao mesmo tempo: segue a mesma regra de conta existente.
                 if ((error as { code?: string }).code === 'auth/email-already-exists')
                     throw new DomainError(
                         ErrorCode.INVITATION_CONFLICT,
@@ -92,7 +90,6 @@ export class InvitationClaimService {
                     );
                 throw error;
             });
-        // O dono indicou este e-mail no convite e o link só chega por ele: vale como verificação.
         await this.accounts.verifyEmail(account.uid);
         return this.toolkit.signInWithCustomToken(await this.accounts.customToken(account.uid));
     }

@@ -15,7 +15,7 @@ export const NotificationType = {
     CONSENT_REQUEST: 'CONSENT_REQUEST',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
-export interface UserNotification {
+interface UserNotification {
     id: string;
     title: string;
     description: string;

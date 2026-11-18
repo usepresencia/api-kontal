@@ -5,7 +5,7 @@ import type { PartyView } from '@/domain/repositories/party.repository.interface
 /** Relações lidas junto com a contraparte (nome do preset padrão). */
 export const PARTY_REFS = { defaultPreset: { select: { name: true } } } as const;
 
-export type PartyWithRefs = Prisma.PartyGetPayload<{ include: typeof PARTY_REFS }>;
+type PartyWithRefs = Prisma.PartyGetPayload<{ include: typeof PARTY_REFS }>;
 
 function toAddress(row: PartyWithRefs): PartyAddress | null {
     const { zipCode, street, number, neighborhood, city, state } = row;

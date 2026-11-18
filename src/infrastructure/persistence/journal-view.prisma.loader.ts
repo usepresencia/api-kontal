@@ -7,7 +7,7 @@ import {
 } from '@/infrastructure/persistence/journal-view.prisma.mapper.js';
 import type { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 
-export interface JournalViewQuery {
+interface JournalViewQuery {
     where: Prisma.JournalEntryWhereInput;
     orderBy: Prisma.JournalEntryOrderByWithRelationInput[];
     skip?: number;

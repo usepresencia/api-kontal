@@ -4,7 +4,7 @@ import type { Cents } from '@/domain/money.js';
 export const PENDING_SETTLEMENT_REPOSITORY = Symbol('IPendingSettlementRepository');
 
 export type PendingReason = 'MISSING_ROLE' | 'PERIOD_CLOSED' | 'TITLE_NOT_OPEN' | 'OTHER';
-export type PendingStatus = 'OPEN' | 'RESOLVED';
+type PendingStatus = 'OPEN' | 'RESOLVED';
 
 /** Dados do pagamento que ficaram sem baixa, para reprocessar depois. */
 export interface PendingPayload {

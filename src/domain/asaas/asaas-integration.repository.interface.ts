@@ -2,8 +2,8 @@ import type { AsaasEnvironment, AsaasMethod } from './asaas-gateway.port.js';
 
 export const ASAAS_INTEGRATION_REPOSITORY = Symbol('IAsaasIntegrationRepository');
 
-export type WebhookStatus = 'OK' | 'MANUAL' | 'ERROR';
-export type IntegrationStatus = 'CONNECTED' | 'ERROR' | 'DISCONNECTED';
+type WebhookStatus = 'OK' | 'MANUAL' | 'ERROR';
+type IntegrationStatus = 'CONNECTED' | 'ERROR' | 'DISCONNECTED';
 
 export interface AsaasIntegrationRecord {
     id: string;

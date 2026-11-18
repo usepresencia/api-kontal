@@ -15,6 +15,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
 import { z } from 'zod';
 import type { Env } from '@/config/env.schema.js';
+import { WhatsAppEvolutionService } from '@/application/whatsapp/whatsapp-evolution.service.js';
 import { WhatsAppService } from '@/application/whatsapp/whatsapp.service.js';
 import { Public } from '@/infrastructure/auth/public.decorator.js';
 import {
@@ -119,6 +120,7 @@ const metaSchema = z.object({
 export class WhatsAppWebhooksController {
     constructor(
         private readonly whatsapp: WhatsAppService,
+        private readonly evolutionConnection: WhatsAppEvolutionService,
         @Inject(WHATSAPP_REPOSITORY) private readonly repo: IWhatsAppRepository,
         @Inject(WHATSAPP_MESSAGE_REPOSITORY) private readonly messages: IWhatsAppMessageRepository,
         private readonly config: ConfigService<Env, true>,
@@ -136,7 +138,7 @@ export class WhatsAppWebhooksController {
             !row ||
             row.provider !== 'EVOLUTION' ||
             !signature ||
-            !secureEqual(signature, this.whatsapp.evolutionSecret(row)) ||
+            !secureEqual(signature, this.evolutionConnection.evolutionSecret(row)) ||
             body.instance !== row.instanceName
         )
             throw new UnauthorizedException();
@@ -238,7 +240,7 @@ export class WhatsAppWebhooksController {
         try {
             await this.consentReplies.handle(row, from, buttonId);
         } catch {
-            // O consentimento não pode impedir o registro da mensagem.
+            return;
         }
     }
 }

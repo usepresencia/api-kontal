@@ -18,7 +18,7 @@ import {
 import { signUnsubscribeToken, verifyUnsubscribeToken } from '@/utils/unsubscribe-token.js';
 import { appUrl } from '@/domain/web/app-url.js';
 
-export interface OwnerConsentInput {
+interface OwnerConsentInput {
     email: boolean;
     whatsapp: boolean;
     /** O dono confirmou reativar quem optou por sair por conta própria. */

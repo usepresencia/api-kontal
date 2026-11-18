@@ -1,6 +1,6 @@
 import type { Cents } from '@/domain/money.js';
 
-export type Side = 'D' | 'C';
+type Side = 'D' | 'C';
 
 /** Saldo em valor absoluto com o lado (devedor ou credor). */
 export interface Sided {

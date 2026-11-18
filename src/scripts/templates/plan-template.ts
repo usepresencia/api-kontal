@@ -18,7 +18,7 @@ export interface PlanNode {
     children?: PlanNode[];
 }
 
-export interface PresetTemplate {
+interface PresetTemplate {
     name: string;
     description: string;
     /** Papéis do preset e a `key` da conta de cada um. */

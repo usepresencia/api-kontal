@@ -10,6 +10,9 @@ import {
     UseGuards,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { WhatsAppEvolutionService } from '@/application/whatsapp/whatsapp-evolution.service.js';
+import { WhatsAppMetaService } from '@/application/whatsapp/whatsapp-meta.service.js';
+import { WhatsAppOptionsService } from '@/application/whatsapp/whatsapp-options.service.js';
 import { WhatsAppService } from '@/application/whatsapp/whatsapp.service.js';
 import { Roles } from '@/infrastructure/auth/roles.decorator.js';
 import { RolesGuard } from '@/infrastructure/auth/roles.guard.js';
@@ -29,30 +32,35 @@ const metaSchema = z.strictObject({
 @Controller('company/whatsapp')
 @UseGuards(TenantIsolationGuard, RolesGuard)
 export class WhatsAppController {
-    constructor(private readonly whatsapp: WhatsAppService) {}
+    constructor(
+        private readonly whatsapp: WhatsAppService,
+        private readonly evolution: WhatsAppEvolutionService,
+        private readonly metaConnection: WhatsAppMetaService,
+        private readonly providerOptions: WhatsAppOptionsService,
+    ) {}
     @Get() list(@TenantId() companyId: string) {
         return this.whatsapp.list(companyId);
     }
     @Get('options') options() {
-        return this.whatsapp.options();
+        return this.providerOptions.options();
     }
     @Post('evolution/start')
     @Roles('OWNER')
     @HttpCode(200)
     start(@TenantId() companyId: string) {
-        return this.whatsapp.startEvolution(companyId);
+        return this.evolution.startEvolution(companyId);
     }
     @Post(':id/qrcode')
     @Roles('OWNER')
     @HttpCode(200)
     qr(@TenantId() companyId: string, @Param('id', ParseUUIDPipe) id: string) {
-        return this.whatsapp.qr(companyId, id);
+        return this.evolution.qr(companyId, id);
     }
     @Post('meta/authorize')
     @Roles('OWNER')
     @HttpCode(200)
     authorize(@TenantId() companyId: string, @CurrentUser() user: SessionUser) {
-        return this.whatsapp.authorizeMeta(companyId, user.userId);
+        return this.metaConnection.authorizeMeta(companyId, user.userId);
     }
     @Post('meta/connect')
     @Roles('OWNER')
@@ -62,7 +70,7 @@ export class WhatsAppController {
         @CurrentUser() user: SessionUser,
         @Body(new ZodValidationPipe(metaSchema)) body: z.infer<typeof metaSchema>,
     ) {
-        return this.whatsapp.connectMeta(companyId, user.userId, body);
+        return this.metaConnection.connectMeta(companyId, user.userId, body);
     }
     @Post(':id/refresh')
     @Roles('OWNER')
