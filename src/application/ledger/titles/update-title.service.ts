@@ -14,7 +14,7 @@ import {
     TITLE_READ_REPOSITORY,
 } from '@/infrastructure/persistence/persistence.tokens.js';
 
-export interface UpdateTitleInput {
+interface UpdateTitleInput {
     description?: string;
     expirationDate?: Date;
     feesPercentageMonthly?: number;

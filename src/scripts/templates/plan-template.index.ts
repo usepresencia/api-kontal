@@ -2,7 +2,7 @@ import type { AccountNature } from '@/domain/billing/account-nature.js';
 import { PRESET_ROLE_NATURE, REQUIRED_PRESET_ROLES } from '@/domain/ledger/preset-roles.js';
 import type { PlanNode, PlanTemplate } from '@/scripts/templates/plan-template.js';
 
-export interface IndexedAccount {
+interface IndexedAccount {
     node: PlanNode;
     nature: AccountNature;
 }

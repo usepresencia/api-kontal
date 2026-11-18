@@ -23,7 +23,7 @@ import {
 } from '@/domain/whatsapp/credential-cipher.port.js';
 import { BILLING_ACCOUNT_REPOSITORY } from '@/infrastructure/persistence/persistence.tokens.js';
 
-export interface ConnectAsaasInput {
+interface ConnectAsaasInput {
     apiKey: string;
     environment: AsaasEnvironment;
     methods: AsaasMethod[];
@@ -31,7 +31,7 @@ export interface ConnectAsaasInput {
     cashAccountId: string;
 }
 
-export interface AsaasIntegrationView {
+interface AsaasIntegrationView {
     id: string;
     environment: AsaasEnvironment;
     apiKeyLast4: string;

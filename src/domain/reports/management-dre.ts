@@ -5,7 +5,7 @@ import { amountOf, isResult, isRevenue, type UnclassifiedAccount } from '@/domai
 import type { MonthlyMovement } from '@/domain/reports/ledger-rows.js';
 import type { ReportAccount } from '@/domain/reports/report-account.js';
 
-export interface ManagementDreLines {
+interface ManagementDreLines {
     grossRevenue: Cents;
     revenueDeductions: Cents;
     netRevenue: Cents;
@@ -24,7 +24,7 @@ export interface ManagementDreLines {
     netResult: Cents;
 }
 
-export interface ManagementDreMonth {
+interface ManagementDreMonth {
     month: string;
     netRevenue: Cents;
     contributionMargin: Cents;

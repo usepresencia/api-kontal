@@ -2,7 +2,7 @@ import type { PlatformRole } from '@/domain/auth/platform-role.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 
-export interface PlatformAccessRow {
+interface PlatformAccessRow {
     userId: string;
     role: PlatformRole;
 }

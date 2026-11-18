@@ -1,6 +1,6 @@
 import type { MessageTemplate, EvolutionTemplateMessage } from './whatsapp-template.js';
 export type WhatsAppProvider = 'EVOLUTION' | 'META';
-export type WhatsAppStatus = 'PENDING' | 'CONNECTED' | 'DISCONNECTED' | 'ERROR';
+type WhatsAppStatus = 'PENDING' | 'CONNECTED' | 'DISCONNECTED' | 'ERROR';
 export interface WhatsAppConnection {
     id: string;
     companyId: string;

@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { secureEqual } from './webhook-signature.js';
 
-export interface UnsubscribeSubject {
+interface UnsubscribeSubject {
     partyId: string;
     companyId: string;
 }

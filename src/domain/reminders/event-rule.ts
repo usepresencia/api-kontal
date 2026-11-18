@@ -26,7 +26,7 @@ const TYPES = {
     RECEIVABLE: { CREATED: 'RECEIVABLE_CREATED', SETTLED: 'RECEIVABLE_RECEIVED' },
 } as const;
 
-export type EventNotificationType = (typeof TYPES)[ReminderKind][EventKind];
+type EventNotificationType = (typeof TYPES)[ReminderKind][EventKind];
 
 export function eventType(kind: ReminderKind, event: EventKind): EventNotificationType {
     return TYPES[kind][event];

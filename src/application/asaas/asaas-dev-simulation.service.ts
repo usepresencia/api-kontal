@@ -16,7 +16,7 @@ import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { AsaasSimulatedGateway } from '@/infrastructure/asaas/asaas-simulated.gateway.js';
 import { AsaasEventProcessor } from './asaas-event.processor.js';
 
-export interface SimulatedPaymentInput {
+interface SimulatedPaymentInput {
     interestValue?: number;
     fineValue?: number;
     discountValue?: number;

@@ -10,7 +10,7 @@ import {
     REPORT_ACCOUNT_REPOSITORY,
 } from '@/infrastructure/persistence/persistence.tokens.js';
 
-export interface GetDreInput {
+interface GetDreInput {
     start: Date;
     end: Date;
     billingPlanId?: string;

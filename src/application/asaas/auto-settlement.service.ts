@@ -16,7 +16,7 @@ import { blockerOf, incompleteSettlement, type Blocker } from './settlement-bloc
 import { SettlementChecker } from './settlement-checker.service.js';
 import { SettlementParker } from './settlement-parker.service.js';
 
-export type SettleResult =
+type SettleResult =
     | { result: 'SETTLED'; entryId: string }
     | { result: 'PENDING'; pendingId: string }
     | { result: 'ALREADY' };

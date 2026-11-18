@@ -10,7 +10,7 @@ import {
     DAILY_JOURNAL_REPOSITORY,
 } from '@/infrastructure/persistence/persistence.tokens.js';
 
-export interface GetDailyJournalInput {
+interface GetDailyJournalInput {
     start: Date;
     end: Date;
     billingPlanId?: string;

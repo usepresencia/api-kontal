@@ -5,7 +5,7 @@ export interface ReminderTimingRule {
     days: number;
 }
 
-export type RuleValidation = { ok: true } | { ok: false; message: string };
+type RuleValidation = { ok: true } | { ok: false; message: string };
 
 const MAX_DAYS = 30;
 const MS_PER_DAY = 86_400_000;

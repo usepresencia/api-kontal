@@ -3,7 +3,7 @@ import type { MembershipRole } from '@/domain/auth/membership-role.js';
 import type { PlatformRole } from '@/domain/auth/platform-role.js';
 import type { SessionUser } from '@/domain/auth/session-user.js';
 
-export interface SessionResponse {
+interface SessionResponse {
     user: {
         id: string;
         email: string;

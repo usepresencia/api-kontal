@@ -13,7 +13,7 @@ import type {
     IAsaasGateway,
 } from '@/domain/asaas/asaas-gateway.port.js';
 
-export interface SimulatedPayment {
+interface SimulatedPayment {
     interestValue?: number;
     fineValue?: number;
     discountValue?: number;

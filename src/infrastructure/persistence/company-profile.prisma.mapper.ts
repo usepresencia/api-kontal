@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { CompanyProfileEntity } from '@/domain/entities/company-profile.entity.js';
 
-export type CompanyWithAddress = Prisma.CompanyGetPayload<{ include: { address: true } }>;
+type CompanyWithAddress = Prisma.CompanyGetPayload<{ include: { address: true } }>;
 
 /** Converte a linha do banco (com endereço) na entidade de domínio. */
 export function toCompanyProfile(row: CompanyWithAddress): CompanyProfileEntity {

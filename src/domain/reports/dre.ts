@@ -5,7 +5,7 @@ import { type AccountNode, buildAccountTree, CENTS_OPS } from '@/domain/reports/
 import type { MonthlyMovement } from '@/domain/reports/ledger-rows.js';
 import type { ReportAccount } from '@/domain/reports/report-account.js';
 
-export interface DreLines {
+interface DreLines {
     grossRevenue: Cents;
     revenueDeductions: Cents;
     netRevenue: Cents;
@@ -30,7 +30,7 @@ export interface UnclassifiedAccount {
     amount: Cents;
 }
 
-export interface DreMonth {
+interface DreMonth {
     month: string;
     revenues: Cents;
     expenses: Cents;

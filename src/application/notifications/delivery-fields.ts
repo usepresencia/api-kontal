@@ -9,7 +9,7 @@ const brDate = (date: Date) => {
 };
 
 /** Destinatário e link de pagamento de uma entrega de título. */
-export interface DeliveryRecipient {
+interface DeliveryRecipient {
     name: string;
     phone: string;
     paymentLink: string | null;

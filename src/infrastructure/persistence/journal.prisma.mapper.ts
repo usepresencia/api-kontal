@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { JournalEntryEntity } from '@/domain/entities/journal-entry.entity.js';
 import { toCents, toDecimal } from '@/infrastructure/persistence/money.mapper.js';
 
-export type JournalWithLines = Prisma.JournalEntryGetPayload<{ include: { lines: true } }>;
+type JournalWithLines = Prisma.JournalEntryGetPayload<{ include: { lines: true } }>;
 
 /** Reidrata o lançamento (com valores em centavos) a partir do banco. */
 export function toJournalEntity(row: JournalWithLines): JournalEntryEntity {

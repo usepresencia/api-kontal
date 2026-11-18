@@ -18,7 +18,7 @@ import {
 
 const money = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 });
 
-export interface SettlementInfo {
+interface SettlementInfo {
     entryId: string;
     /** Valor pago, em reais. */
     amount: number;

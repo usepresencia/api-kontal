@@ -19,9 +19,9 @@ import {
 } from '@/infrastructure/persistence/persistence.tokens.js';
 import { AsaasIntegrationService } from './asaas-integration.service.js';
 
-export type PayLinkState = 'READY' | 'CHOOSE' | 'PAID' | 'CANCELLED' | 'UNAVAILABLE';
+type PayLinkState = 'READY' | 'CHOOSE' | 'PAID' | 'CANCELLED' | 'UNAVAILABLE';
 
-export interface PayLinkView {
+interface PayLinkView {
     state: PayLinkState;
     companyName?: string;
     description?: string;

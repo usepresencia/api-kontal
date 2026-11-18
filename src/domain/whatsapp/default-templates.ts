@@ -1,6 +1,6 @@
 import type { TemplateDraft, TemplatePurpose } from './whatsapp-template.js';
 
-export interface DefaultTemplate {
+interface DefaultTemplate {
     purpose: TemplatePurpose;
     draft: TemplateDraft;
 }

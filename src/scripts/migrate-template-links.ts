@@ -46,7 +46,7 @@ export interface TemplateLinkStore {
     setInvitationToken(id: string, hash: string, ciphertext: string): Promise<void>;
 }
 
-export interface MigrationResult {
+interface MigrationResult {
     templates: number;
     removedButtons: number;
     unbound: number;
@@ -139,7 +139,7 @@ export async function migrateTemplateLinks(deps: {
 }
 
 /** Store da migração sobre o Prisma. */
-export function prismaTemplateLinkStore(db: PrismaService): TemplateLinkStore {
+function prismaTemplateLinkStore(db: PrismaService): TemplateLinkStore {
     return {
         localTemplates: async () =>
             (

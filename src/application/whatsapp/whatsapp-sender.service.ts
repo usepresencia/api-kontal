@@ -31,7 +31,7 @@ import { WhatsAppDefaultTemplatesService } from './whatsapp-default-templates.se
 import { WhatsAppTemplateDeliveryService } from './whatsapp-template-delivery.service.js';
 
 /** Valores do envio, ou a função que monta só os campos que o template pede. */
-export type TemplateValues = TemplateFields | ((fields: VariableField[]) => TemplateFields);
+type TemplateValues = TemplateFields | ((fields: VariableField[]) => TemplateFields);
 
 const CONSENT_REQUEST_BUTTON_IDS = [CONSENT_BUTTON_IDS.accept, CONSENT_BUTTON_IDS.refuse];
 

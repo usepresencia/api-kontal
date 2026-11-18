@@ -9,7 +9,7 @@ export const PRESET_REFS = {
     accounts: { include: { account: { select: { name: true } } } },
 } as const;
 
-export type PresetWithRefs = Prisma.PresetGetPayload<{ include: typeof PRESET_REFS }>;
+type PresetWithRefs = Prisma.PresetGetPayload<{ include: typeof PRESET_REFS }>;
 
 function emptyByRole<T>(): Record<PresetRole, T | null> {
     return Object.fromEntries(PRESET_ROLES.map(role => [role, null])) as Record<

@@ -1,7 +1,7 @@
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 
-export interface CompanyRow {
+interface CompanyRow {
     id: string;
     name: string;
     isActive: boolean;

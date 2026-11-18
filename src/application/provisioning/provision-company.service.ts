@@ -8,7 +8,7 @@ import { provisionalCompany } from './provisional-company.js';
 
 export const PROVISION_COMPANY_SERVICES = Symbol('ProvisionCompanyServices');
 
-export interface ProvisionPlatformCompanyInput {
+interface ProvisionPlatformCompanyInput {
     /** Chave de idempotência do cadastro (o tenant do Presencia): repetir não duplica nada. */
     eventId: string;
     name: string;
@@ -18,7 +18,7 @@ export interface ProvisionPlatformCompanyInput {
     phone?: string;
 }
 
-export interface ProvisionPlatformCompanyResult {
+interface ProvisionPlatformCompanyResult {
     companyId: string;
     companyStatus: 'created' | 'existing';
     /** Falso quando o acesso do dono já tinha sido dado por este mesmo cadastro. */

@@ -13,7 +13,7 @@ export interface PartyAddress {
     state: string;
 }
 
-export interface PartyRow {
+interface PartyRow {
     id: string;
     companyId: string;
     kind: PartyKind;

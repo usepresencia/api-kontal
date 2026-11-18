@@ -47,9 +47,9 @@ export function greetingFor(now: Date): string {
 }
 
 /** Quem recebe o e-mail: um membro da empresa ou o cliente dela. */
-export type EmailAudience = 'member' | 'client';
+type EmailAudience = 'member' | 'client';
 
-export interface EmailRecipient {
+interface EmailRecipient {
     name: string;
     audience: EmailAudience;
     actionUrl: string;

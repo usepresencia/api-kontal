@@ -28,7 +28,7 @@ export interface TemplateRevalidationStore {
     unbind(connectionId: string, purpose: TemplatePurpose): Promise<void>;
 }
 
-export interface RevalidationResult {
+interface RevalidationResult {
     checked: number;
     bound: number;
     unbound: number;
@@ -93,7 +93,7 @@ export async function revalidateTemplates(deps: {
 }
 
 /** Store da revalidação sobre o Prisma. */
-export function prismaRevalidationStore(db: PrismaService): TemplateRevalidationStore {
+function prismaRevalidationStore(db: PrismaService): TemplateRevalidationStore {
     return {
         hasRun: async name => (await db.scriptRun.count({ where: { name } })) > 0,
         markRun: async name => {
