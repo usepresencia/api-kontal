@@ -111,6 +111,19 @@ export async function emulatorTokenWithPassword(email: string, password: string)
     return signIn('accounts:signInWithPassword', { email, password });
 }
 
+/** Grava a senha com o código de redefinição, como a tela do auth faz. */
+export async function emulatorDefinePassword(code: string, password: string): Promise<void> {
+    const res = await fetch(
+        `${AUTH_URL}/identitytoolkit.googleapis.com/v1/accounts:resetPassword?key=fake-api-key`,
+        {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ oobCode: code, newPassword: password }),
+        },
+    );
+    if (!res.ok) throw new Error(`Auth Emulator resetPassword falhou: ${res.status}`);
+}
+
 async function signIn(endpoint: string, body: object): Promise<string> {
     const res = await fetch(
         `${AUTH_URL}/identitytoolkit.googleapis.com/v1/${endpoint}?key=fake-api-key`,
