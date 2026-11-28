@@ -169,18 +169,11 @@ recebe `titulo_email`, `preheader`, `categoria_notificacao`, `id_notificacao`,
 `titulo_detalhes`, `detalhes`, `detalhes_html`, `url_acao`, `texto_botao`, `url_preferencias` e `ano`.
 `detalhes` traz as informações do título numa linha, separadas por " · "; `detalhes_html` traz as mesmas, uma por linha, com o rótulo destacado, e deve ser usada com três chaves (`{{{detalhes_html}}}`) no template, porque já vem escapada. `greeting` é "Bom dia" (06:00–12:00), "Boa tarde" (12:01–19:00) ou "Boa noite", pelo horário de Brasília no momento do envio. Os dados vêm da entrega: título e descrição do aviso, categoria e status do evento,
 ID da entrega, nome do destinatário e ano atual no fuso de São Paulo.
-Para usuários, os dois botões usam links pessoais de acesso em `/acesso-email`,
-com tokens independentes, de uso único e válidos por 24 horas. Só o hash fica no
-banco. O resgate por `POST /public/email-access/session` revalida o e-mail, a conta
-Firebase, o vínculo e a empresa ativa antes de abrir a sessão. `url_acao` abre a
-home (ou o título com baixa pendente); `url_preferencias` abre diretamente
-`/meu-perfil?secao=notificacoes&painel=preferencias`, onde o usuário pode desligar
-avisos por tipo e canal. Este acesso exige `FIREBASE_WEB_API_KEY` configurada e a
-migration `20261117150000_email_access_grants` aplicada. O token vai no fragmento
-do link, é retirado da barra ao abrir a página e só é consumido por POST.
-Links expirados ou já usados permitem continuar pelo login normal.
+Para usuários, `url_acao` abre a home (ou o título com baixa pendente) e `url_preferencias` abre
+`/meu-perfil?secao=notificacoes&painel=preferencias`, onde se desligam avisos por tipo e canal. Os
+links não carregam credencial: quem não tem sessão passa pelo login.
 Clientes/fornecedores recebem o descadastro assinado em `url_preferencias`, sem
-ganhar uma sessão de usuário da empresa. Para a contraparte, `url_acao` leva ao pagamento
+ganhar acesso à empresa. Para a contraparte, `url_acao` leva ao pagamento
 quando disponível; caso contrário, permite gerenciar os avisos. Sem esse UUID,
 o envio continua em texto simples. Convites usam `MAILTRAP_INVITATION_TEMPLATE_UUID`
 e suas variáveis próprias.

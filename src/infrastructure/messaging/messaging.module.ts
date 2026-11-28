@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { EmailAccessModule } from '@/presentation/auth/email-access.module.js';
 import { EmailModule } from '@/infrastructure/notifications/email.module.js';
 import { InvitationsModule } from '@/presentation/invitations/invitations.module.js';
 import { WhatsAppModule } from '@/presentation/whatsapp/whatsapp.module.js';
@@ -15,14 +14,7 @@ import { BullMessageQueue } from './bull-message-queue.js';
 import { MessageJobHandler } from './message-job.handler.js';
 import { OutboxDispatcher } from './outbox-dispatcher.js';
 @Module({
-    imports: [
-        EmailModule,
-        EmailAccessModule,
-        InvitationsModule,
-        WhatsAppModule,
-        ConsentModule,
-        AsaasSettlementModule,
-    ],
+    imports: [EmailModule, InvitationsModule, WhatsAppModule, ConsentModule, AsaasSettlementModule],
     providers: [
         MessageDeliveryService,
         InvitationMessageSender,
