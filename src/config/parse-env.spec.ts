@@ -5,7 +5,7 @@ const valid = {
     FIREBASE_PROJECT_ID: 'proj',
     FIREBASE_CLIENT_EMAIL: 'svc@proj.iam.gserviceaccount.com',
     FIREBASE_PRIVATE_KEY: 'KEY',
-    AUTH_ISSUER: 'https://auth.presencia.com.br',
+    AUTH_ISSUER: 'https://auth.web.presencia.com.br',
 };
 
 describe('parseEnv', () => {
