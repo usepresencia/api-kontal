@@ -6,6 +6,7 @@ const auth = {
     createUser: vi.fn(),
     getUser: vi.fn(),
     setCustomUserClaims: vi.fn(),
+    generatePasswordResetLink: vi.fn(),
 };
 vi.mock('@/infrastructure/auth/firebase.config.js', () => ({ firebaseAuth: () => auth }));
 
@@ -27,12 +28,45 @@ describe('FirebaseAccountsAdapter', () => {
         await expect(adapter.findByEmail('a@b.c')).resolves.toEqual({
             uid: 'u1',
             memberships: [{ companyId: A, role: 'OWNER' }],
+            awaitsFirstPassword: false,
         });
     });
 
     it('conta sem claim volta com lista vazia', async () => {
         auth.getUserByEmail.mockResolvedValue({ uid: 'u1' });
-        await expect(adapter.findByEmail('a@b.c')).resolves.toEqual({ uid: 'u1', memberships: [] });
+        await expect(adapter.findByEmail('a@b.c')).resolves.toEqual({
+            uid: 'u1',
+            memberships: [],
+            awaitsFirstPassword: true,
+        });
+    });
+
+    it.each([
+        ['tem senha', { providerData: [{ providerId: 'password' }] }],
+        ['entra com o Google', { providerData: [{ providerId: 'google.com' }] }],
+        ['tem acesso ao Kontal', { customClaims: { kontalMemberships: [] } }],
+        ['tem acesso a outro produto', { customClaims: { platformRole: 'INTERNAL_ADMIN' } }],
+        ['está desativada', { disabled: true }],
+    ])('conta que %s não aguarda a primeira senha', async (_, record) => {
+        auth.getUserByEmail.mockResolvedValue({ uid: 'u1', providerData: [], ...record });
+        await expect(adapter.findByEmail('a@b.c')).resolves.toMatchObject({
+            awaitsFirstPassword: false,
+        });
+    });
+
+    it('devolve o código do link de redefinição de senha', async () => {
+        auth.generatePasswordResetLink.mockResolvedValue(
+            'https://x.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=abc-123&apiKey=k',
+        );
+        await expect(adapter.passwordCode('a@b.c')).resolves.toBe('abc-123');
+        expect(auth.generatePasswordResetLink).toHaveBeenCalledWith('a@b.c');
+    });
+
+    it('link sem código é erro', async () => {
+        auth.generatePasswordResetLink.mockResolvedValue(
+            'https://x.firebaseapp.com/__/auth/action',
+        );
+        await expect(adapter.passwordCode('a@b.c')).rejects.toThrow('código');
     });
 
     it('conta inexistente volta null; outros erros sobem', async () => {

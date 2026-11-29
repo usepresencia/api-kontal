@@ -9,7 +9,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { parseEnv } from '@/config/parse-env.js';
-import { FirebaseAuthGuard } from '@/infrastructure/auth/firebase-auth.guard.js';
+import { AccessTokenGuard } from '@/infrastructure/auth/access-token.guard.js';
 import { KontalAccessGuard } from '@/infrastructure/auth/kontal-access.guard.js';
 import { TenantAccessModule } from '@/infrastructure/auth/tenant-access.module.js';
 import { ErrorLogModule } from '@/infrastructure/logging/error-log.module.js';
@@ -48,7 +48,7 @@ import { ReportsModule } from '@/presentation/reports/reports.module.js';
         HealthModule,
     ],
     providers: [
-        { provide: APP_GUARD, useClass: FirebaseAuthGuard },
+        { provide: APP_GUARD, useClass: AccessTokenGuard },
         { provide: APP_GUARD, useClass: KontalAccessGuard },
     ],
 })

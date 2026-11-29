@@ -8,7 +8,6 @@ import {
     type MessageDelivery,
 } from '@/domain/notifications/message-delivery.repository.interface.js';
 import { appUrl } from '@/domain/web/app-url.js';
-import { EmailAccessService } from '@/application/auth/email-access.service.js';
 import { MemberConsentService } from '@/application/consent/member-consent.service.js';
 import { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
 import {
@@ -27,7 +26,7 @@ const PREFERENCES_PATH = '/meu-perfil?secao=notificacoes';
 
 type Member = NonNullable<MessageDelivery['user']>;
 
-/** Envia o aviso a um membro da empresa, por e-mail com acesso direto ou por WhatsApp. */
+/** Envia o aviso a um membro da empresa, por e-mail ou WhatsApp. */
 @Injectable()
 export class MemberMessageSender {
     constructor(
@@ -37,7 +36,6 @@ export class MemberMessageSender {
         private readonly whatsapp: WhatsAppSenderService,
         private readonly config: ConfigService<Env, true>,
         private readonly memberConsents: MemberConsentService,
-        private readonly emailAccess: EmailAccessService,
     ) {}
 
     /** Envia o aviso se o membro o aceita no canal e o lembrete segue válido. */
@@ -73,20 +71,10 @@ export class MemberMessageSender {
     }
 
     private async sendEmail(row: MessageDelivery, user: Member): Promise<void> {
-        this.requireWebUrl();
+        const base = this.requireWebUrl();
         this.mail.assertReady();
-        const actionUrl = await this.emailAccess.link(
-            row.userId!,
-            user.email,
-            row.companyId,
-            this.pathFor(row, '/home'),
-        );
-        const preferencesUrl = await this.emailAccess.link(
-            row.userId!,
-            user.email,
-            row.companyId,
-            `${PREFERENCES_PATH}&painel=preferencias`,
-        );
+        const actionUrl = appUrl(base, this.pathFor(row, '/home'));
+        const preferencesUrl = appUrl(base, `${PREFERENCES_PATH}&painel=preferencias`);
         await this.mail.send({
             to: user.email,
             subject: row.title,

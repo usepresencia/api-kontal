@@ -29,8 +29,6 @@ import { NOTIFICATION_REPOSITORY } from '@/domain/notifications/notification.rep
 import { InvitationPrismaRepository } from '@/infrastructure/persistence/invitation.prisma.repository.js';
 import { NotificationPrismaRepository } from '@/infrastructure/persistence/notification.prisma.repository.js';
 import { Global, Module } from '@nestjs/common';
-import { EMAIL_ACCESS_REPOSITORY } from '@/domain/auth/email-access.repository.interface.js';
-import { EmailAccessPrismaRepository } from './email-access.prisma.repository.js';
 import { PeriodClosingReadPrismaRepository } from '@/infrastructure/persistence/period-closing-read.prisma.repository.js';
 import { CashFlowPrismaRepository } from '@/infrastructure/persistence/cash-flow.prisma.repository.js';
 import { AccountLedgerPrismaRepository } from '@/infrastructure/persistence/account-ledger.prisma.repository.js';
@@ -79,7 +77,6 @@ import { UserPrismaRepository } from '@/infrastructure/persistence/user.prisma.r
 @Global()
 @Module({
     providers: [
-        { provide: EMAIL_ACCESS_REPOSITORY, useClass: EmailAccessPrismaRepository },
         { provide: PENDING_SETTLEMENT_REPOSITORY, useClass: PendingSettlementPrismaRepository },
         { provide: ASAAS_WEBHOOK_EVENT_REPOSITORY, useClass: AsaasWebhookEventPrismaRepository },
         { provide: TITLE_CHARGE_REPOSITORY, useClass: TitleChargePrismaRepository },
@@ -121,7 +118,6 @@ import { UserPrismaRepository } from '@/infrastructure/persistence/user.prisma.r
         { provide: PERIOD_CLOSING_READ_REPOSITORY, useClass: PeriodClosingReadPrismaRepository },
     ],
     exports: [
-        EMAIL_ACCESS_REPOSITORY,
         PENDING_SETTLEMENT_REPOSITORY,
         ASAAS_WEBHOOK_EVENT_REPOSITORY,
         TITLE_CHARGE_REPOSITORY,

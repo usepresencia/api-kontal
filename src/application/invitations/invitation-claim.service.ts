@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { MembershipRole } from '@/domain/auth/membership-role.js';
-import type { IFirebaseAccounts } from '@/domain/auth/firebase-accounts.port.js';
-import { IDENTITY_TOOLKIT, type IIdentityToolkit } from '@/domain/auth/identity-toolkit.port.js';
+import type { FirebaseAccount, IFirebaseAccounts } from '@/domain/auth/firebase-accounts.port.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import {
@@ -20,7 +19,7 @@ export interface InvitationPreview {
     companyName: string;
     invitedEmail: string;
     role: MembershipRole;
-    /** NEW: ainda não tem conta, entra pelo link e define a senha; PASSWORD: já tem conta, entra pelo login. */
+    /** NEW: cria a senha pelo link; PASSWORD: entra pelo login. */
     account: 'NEW' | 'PASSWORD';
 }
 
@@ -37,8 +36,13 @@ const unavailable = () =>
     );
 const tooManyAttempts = () =>
     new DomainError(ErrorCode.INVITATION_COOLDOWN, 'Muitas tentativas. Tente de novo mais tarde.');
+const mustLogIn = () =>
+    new DomainError(
+        ErrorCode.INVITATION_CONFLICT,
+        'Este e-mail já tem conta. Entre pelo login para aceitar o convite.',
+    );
 
-/** Abre o convite pelo link: mostra o convite e abre a sessão de quem ainda não tem senha. */
+/** Abre o convite pelo link: mostra o convite e libera a primeira senha da conta nova. */
 @Injectable()
 export class InvitationClaimService {
     private readonly byToken = new AttemptLimiter(10, HOUR_MS);
@@ -46,7 +50,6 @@ export class InvitationClaimService {
     constructor(
         @Inject(INVITATION_UNIT_OF_WORK) private readonly work: IInvitationUnitOfWork,
         @Inject(FIREBASE_ACCOUNTS) private readonly accounts: IFirebaseAccounts,
-        @Inject(IDENTITY_TOOLKIT) private readonly toolkit: IIdentityToolkit,
     ) {}
 
     /** @throws DomainError INVITATION_UNAVAILABLE */
@@ -58,40 +61,33 @@ export class InvitationClaimService {
             companyName: invite.company.name,
             invitedEmail: maskEmail(invite.email),
             role: invite.role,
-            account: account ? 'PASSWORD' : 'NEW',
+            account: !account || account.awaitsFirstPassword ? 'NEW' : 'PASSWORD',
         };
     }
 
     /**
-     * Cria a conta do convidado se preciso e devolve um ID token da sessão dele.
-     * @throws DomainError INVITATION_UNAVAILABLE, INVITATION_CONFLICT (conta com senha),
-     *   INVITATION_COOLDOWN (tentativas), INVITATION_LINK_DISABLED (sem chave web do Firebase)
+     * Cria a conta do convidado se preciso e devolve o código para gravar a primeira senha.
+     * @throws DomainError INVITATION_UNAVAILABLE, INVITATION_CONFLICT (deve entrar pelo login),
+     *   INVITATION_COOLDOWN (tentativas)
      */
-    async session(token: string): Promise<{ idToken: string }> {
-        if (!this.toolkit.configured())
-            throw new DomainError(
-                ErrorCode.INVITATION_LINK_DISABLED,
-                'Entrar pelo link do convite não está disponível. Entre pelo login.',
-            );
+    async passwordCode(token: string): Promise<{ code: string }> {
         const invite = await this.pending(token);
         if (!this.byToken.hit(invite.id)) throw tooManyAttempts();
-        if (await this.accounts.findByEmail(invite.email))
-            throw new DomainError(
-                ErrorCode.INVITATION_CONFLICT,
-                'Este e-mail já tem conta. Entre pelo login para aceitar o convite.',
-            );
-        const account = await this.accounts
-            .create({ email: invite.email, ...(invite.name ? { name: invite.name } : {}) })
-            .catch((error: unknown) => {
-                if ((error as { code?: string }).code === 'auth/email-already-exists')
-                    throw new DomainError(
-                        ErrorCode.INVITATION_CONFLICT,
-                        'Este e-mail já tem conta. Entre pelo login para aceitar o convite.',
-                    );
-                throw error;
-            });
-        await this.accounts.verifyEmail(account.uid);
-        return this.toolkit.signInWithCustomToken(await this.accounts.customToken(account.uid));
+        const account =
+            (await this.accounts.findByEmail(invite.email)) ?? (await this.create(invite));
+        if (!account.awaitsFirstPassword) throw mustLogIn();
+        return { code: await this.accounts.passwordCode(invite.email) };
+    }
+
+    private async create({ email, name }: InvitationRecord): Promise<FirebaseAccount> {
+        try {
+            return await this.accounts.create({ email, ...(name ? { name } : {}) });
+        } catch (error) {
+            if ((error as { code?: string }).code !== 'auth/email-already-exists') throw error;
+            const existing = await this.accounts.findByEmail(email);
+            if (!existing) throw error;
+            return existing;
+        }
     }
 
     private async pending(token: string): Promise<InvitationRecord> {

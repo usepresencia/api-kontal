@@ -4,7 +4,11 @@ import {
 } from '@/domain/whatsapp/credential-cipher.port.js';
 import { bearer, useTestApp } from '@test/e2e/support/app.js';
 import { createCompanyFixture } from '@test/e2e/support/fixtures.js';
-import { emulatorTokenWithPassword } from '@test/e2e/support/firebase-emulator.js';
+import {
+    emulatorDefinePassword,
+    emulatorTokenWithPassword,
+} from '@test/e2e/support/firebase-emulator.js';
+import { firebaseAuth } from '@/infrastructure/auth/firebase.config.js';
 
 vi.hoisted(() => {
     process.env.KONTAL_WEB_URL = 'https://app.kontal.test';
@@ -45,42 +49,30 @@ async function invitation(email: string) {
     return { id: row.id, token };
 }
 
-it('o convidado novo entra pelo link, define a senha, aceita e depois só entra pelo login', async () => {
-    const { id, token } = await invitation('convidado.novo@presencia.test');
+it('o convidado novo cria a senha pelo link, aceita e depois só entra pelo login', async () => {
+    const email = 'convidado.novo@presencia.test';
+    const { id, token } = await invitation(email);
 
     const preview = await api().get(`/api/v1/public/invitations/${token}`).expect(200);
     expect(preview.body).toMatchObject({ account: 'NEW', invitedEmail: 'co***@presencia.test' });
 
-    const session = await api().post(`/api/v1/public/invitations/${token}/session`).expect(200);
-    const auth = { Authorization: `Bearer ${session.body.idToken}` };
-    const me = await api().get('/api/v1/auth/me').set(auth).expect(200);
-    expect(me.body.email).toBe('convidado.novo@presencia.test');
-
-    await api().post('/api/v1/auth/password').set(auth).send({ password: 'curta' }).expect(400);
-    // O Firebase registra a revogação por segundo; evita depender de salvar a senha
-    // no mesmo segundo em que a sessão do convite foi emitida.
-    await new Promise(resolve => setTimeout(resolve, 1100));
-    // Trocar a senha revoga a sessão do link: a resposta traz a sessão nova.
-    const renewed = await api()
-        .post('/api/v1/auth/password')
-        .set(auth)
-        .send({ password: 'senha-segura' })
+    const first = await api().post(`/api/v1/public/invitations/${token}/password-code`).expect(200);
+    expect(first.body).toEqual({ code: expect.any(String) });
+    // Quem desiste antes de salvar a senha continua podendo criá-la.
+    expect((await api().get(`/api/v1/public/invitations/${token}`)).body.account).toBe('NEW');
+    const { body } = await api()
+        .post(`/api/v1/public/invitations/${token}/password-code`)
         .expect(200);
-    expect(renewed.body.idToken).toEqual(expect.any(String));
-    await api().get('/api/v1/auth/me').set(auth).expect(401);
-    auth.Authorization = `Bearer ${renewed.body.idToken}`;
-    await api().get('/api/v1/auth/me').set(auth).expect(200);
-    expect(
-        await emulatorTokenWithPassword('convidado.novo@presencia.test', 'senha-segura'),
-    ).toEqual(expect.any(String));
-    await api()
-        .post('/api/v1/auth/password')
-        .set(auth)
-        .send({ password: 'outra-senha' })
-        .expect(409);
+
+    await emulatorDefinePassword(body.code, 'senha-segura');
+    const auth = {
+        Authorization: `Bearer ${await emulatorTokenWithPassword(email, 'senha-segura')}`,
+    };
+    const me = await api().get('/api/v1/auth/me').set(auth).expect(200);
+    expect(me.body.email).toBe(email);
 
     expect((await api().get(`/api/v1/public/invitations/${token}`)).body.account).toBe('PASSWORD');
-    await api().post(`/api/v1/public/invitations/${token}/session`).expect(409);
+    await api().post(`/api/v1/public/invitations/${token}/password-code`).expect(409);
     const accepted = await api().post(`/api/v1/invitations/${id}/accept`).set(auth).expect(200);
     expect(accepted.body).toEqual({ companyId: C });
     // O aceite grava o WhatsApp do convite no novo membro e agenda o pedido de consentimento.
@@ -94,6 +86,26 @@ it('o convidado novo entra pelo link, define a senha, aceita e depois só entra 
         }),
     ).toBe(1);
     await api().get(`/api/v1/public/invitations/${token}`).expect(410);
+});
+
+it('conta que já tem acesso concedido, mesmo sem senha, não recebe código', async () => {
+    const email = 'ja.provisionado@presencia.test';
+    const user = await firebaseAuth().createUser({ email });
+    await firebaseAuth().setCustomUserClaims(user.uid, { kontalMemberships: [] });
+    const token = await invitationToken(email);
+    const preview = await api().get(`/api/v1/public/invitations/${token}`).expect(200);
+    expect(preview.body.account).toBe('PASSWORD');
+    await api().post(`/api/v1/public/invitations/${token}/password-code`).expect(409);
+});
+
+it('as sessões pelo link e a definição de senha da API deixaram de existir', async () => {
+    const token = await invitationToken('removidas@presencia.test');
+    await api().post(`/api/v1/public/invitations/${token}/session`).expect(404);
+    await api()
+        .post('/api/v1/auth/password')
+        .set(await bearer('admin'))
+        .send({ password: 'senha-segura' })
+        .expect(404);
 });
 
 it('o link de antes do reenvio deixa de valer', async () => {

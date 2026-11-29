@@ -112,3 +112,10 @@ it('conta e alcança não lida anterior à primeira página', async () => {
     expect(unread.body.total).toBe(1);
     expect(unread.body.items[0].title).toBe('Antiga não lida');
 });
+
+it('a sessão pelo link do e-mail deixou de existir', async () => {
+    await api()
+        .post('/api/v1/public/email-access/session')
+        .send({ token: 'a'.repeat(43) })
+        .expect(404);
+});

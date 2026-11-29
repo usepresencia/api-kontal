@@ -11,6 +11,10 @@ function toAccount(record: UserRecord): FirebaseAccount {
     return {
         uid: record.uid,
         memberships: parseKontalMembershipsClaim(record.customClaims?.[CLAIM]),
+        awaitsFirstPassword:
+            !record.disabled &&
+            !record.providerData?.length &&
+            Object.keys(record.customClaims ?? {}).length === 0,
     };
 }
 
@@ -39,20 +43,10 @@ export class FirebaseAccountsAdapter implements IFirebaseAccounts {
         await auth.setCustomUserClaims(uid, { ...customClaims, [CLAIM]: memberships });
     }
 
-    async hasPassword(uid: string): Promise<boolean> {
-        const user = await firebaseAuth().getUser(uid);
-        return user.providerData.some(provider => provider.providerId === 'password');
-    }
-
-    customToken(uid: string): Promise<string> {
-        return firebaseAuth().createCustomToken(uid);
-    }
-
-    async setPassword(uid: string, password: string): Promise<void> {
-        await firebaseAuth().updateUser(uid, { password });
-    }
-
-    async verifyEmail(uid: string): Promise<void> {
-        await firebaseAuth().updateUser(uid, { emailVerified: true });
+    async passwordCode(email: string): Promise<string> {
+        const link = await firebaseAuth().generatePasswordResetLink(email);
+        const code = new URL(link).searchParams.get('oobCode');
+        if (!code) throw new Error('O Firebase não devolveu o código de redefinição de senha.');
+        return code;
     }
 }

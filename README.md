@@ -14,12 +14,26 @@ interfaces de repositório; TypeScript puro), `application` (services),
 `infrastructure` (Prisma, Firebase, guards, logging), `presentation`
 (controllers, módulos, filtro global) e `config` (env com Zod).
 
-- **Auth:** Firebase ID token no `Authorization: Bearer` (mesmo projeto
-  da Presencia). Acesso restrito a `INTERNAL_ADMIN` e `INTERNAL_BILLING`.
+- **Auth:** access token do auth no `Authorization: Bearer` (ver [Autenticação](#autenticação)).
+  Acesso restrito a `INTERNAL_ADMIN` e `INTERNAL_BILLING`.
 - **Empresa:** header `X-Tenant-Id` (= `companyId`). `INTERNAL_ADMIN` →
   `OWNER`; `INTERNAL_BILLING` → `SUPPORT` (somente leitura).
 - **Imports:** alias `@/` mantendo o sufixo `.js`
   (`import { x } from '@/utils/x.js'`).
+
+## Autenticação
+
+O login é do auth (`AUTH_ISSUER`). A API valida o access token com `@usepresencia/auth`: assinatura,
+emissor, audience `api-kontal`, escopo `api`, validade e `firebase_project` igual a
+`FIREBASE_PROJECT_ID`. Token recusado responde 401, sem o escopo 403 e, se as chaves do auth não
+puderem ser obtidas, 503. O ID token do Firebase não é aceito.
+
+No `AUTH_CLIENTS` do auth, o client do Kontal precisa pedir as claims `kontalMemberships` e
+`platformRole`: sem elas, os vínculos de origem claim são removidos no login. Um token vale até
+10 minutos após logout, desativação ou mudança de acesso. Foto e telefone não vêm no token.
+
+O pacote é privado: para instalar, exporte `NODE_AUTH_TOKEN` com um token do GitHub com escopo
+`read:packages`. No GitHub, o pacote precisa liberar a leitura para este repositório.
 
 ## Recursos
 
@@ -123,11 +137,12 @@ Cada convite tem um link próprio, `<KONTAL_WEB_URL>/convites/<token>`, enviado 
 WhatsApp. O token é guardado cifrado (`ENCRYPTION_KEY`) e pelo hash; reenviar gera outro e o
 anterior deixa de valer.
 
-- `GET /public/invitations/:token`: empresa, papel, e-mail mascarado e se a conta já tem senha.
-- `POST /public/invitations/:token/session`: para quem ainda não tem senha, cria a conta se
-  preciso e devolve um ID token (custom token trocado na Identity Toolkit). Exige
-  `FIREBASE_WEB_API_KEY`; sem ela responde 503 e o convidado entra pelo login.
-- `POST /auth/password`: define a senha de quem entrou pelo link (só se a conta ainda não tem).
+- `GET /public/invitations/:token`: empresa, papel, e-mail mascarado e se o convidado cria a senha pelo link (`NEW`) ou entra pelo
+  login (`PASSWORD`).
+- `POST /public/invitations/:token/password-code`: somente para conta nova ou nunca usada (ativa,
+  sem forma de entrar e sem acesso concedido). Cria a conta se preciso e devolve o código de
+  redefinição de senha do Firebase. A tela do auth grava a senha em `POST /password/define` e abre
+  a sessão; depois o convidado aceita o convite.
 
 ## Rodando localmente
 
@@ -168,18 +183,11 @@ recebe `titulo_email`, `preheader`, `categoria_notificacao`, `id_notificacao`,
 `titulo_detalhes`, `detalhes`, `detalhes_html`, `url_acao`, `texto_botao`, `url_preferencias` e `ano`.
 `detalhes` traz as informações do título numa linha, separadas por " · "; `detalhes_html` traz as mesmas, uma por linha, com o rótulo destacado, e deve ser usada com três chaves (`{{{detalhes_html}}}`) no template, porque já vem escapada. `greeting` é "Bom dia" (06:00–12:00), "Boa tarde" (12:01–19:00) ou "Boa noite", pelo horário de Brasília no momento do envio. Os dados vêm da entrega: título e descrição do aviso, categoria e status do evento,
 ID da entrega, nome do destinatário e ano atual no fuso de São Paulo.
-Para usuários, os dois botões usam links pessoais de acesso em `/acesso-email`,
-com tokens independentes, de uso único e válidos por 24 horas. Só o hash fica no
-banco. O resgate por `POST /public/email-access/session` revalida o e-mail, a conta
-Firebase, o vínculo e a empresa ativa antes de abrir a sessão. `url_acao` abre a
-home (ou o título com baixa pendente); `url_preferencias` abre diretamente
-`/meu-perfil?secao=notificacoes&painel=preferencias`, onde o usuário pode desligar
-avisos por tipo e canal. Este acesso exige `FIREBASE_WEB_API_KEY` configurada e a
-migration `20261117150000_email_access_grants` aplicada. O token vai no fragmento
-do link, é retirado da barra ao abrir a página e só é consumido por POST.
-Links expirados ou já usados permitem continuar pelo login normal.
+Para usuários, `url_acao` abre a home (ou o título com baixa pendente) e `url_preferencias` abre
+`/meu-perfil?secao=notificacoes&painel=preferencias`, onde se desligam avisos por tipo e canal. Os
+links não carregam credencial: quem não tem sessão passa pelo login.
 Clientes/fornecedores recebem o descadastro assinado em `url_preferencias`, sem
-ganhar uma sessão de usuário da empresa. Para a contraparte, `url_acao` leva ao pagamento
+ganhar acesso à empresa. Para a contraparte, `url_acao` leva ao pagamento
 quando disponível; caso contrário, permite gerenciar os avisos. Sem esse UUID,
 o envio continua em texto simples. Convites usam `MAILTRAP_INVITATION_TEMPLATE_UUID`
 e suas variáveis próprias.
