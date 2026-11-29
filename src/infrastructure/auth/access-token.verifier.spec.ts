@@ -72,6 +72,6 @@ describe('AccessTokenVerifier', () => {
     });
 
     it('não sobe com um emissor sem HTTPS', () => {
-        expect(() => verifierFor('http://auth.presencia.com.br')).toThrow('issuer');
+        expect(() => verifierFor('http://auth.web.presencia.com.br')).toThrow('issuer');
     });
 });
