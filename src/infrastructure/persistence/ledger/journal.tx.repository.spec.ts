@@ -20,7 +20,7 @@ const p2002 = Object.assign(new Error('dup'), { code: 'P2002' });
 function makeRepo() {
     const client = {
         $queryRaw: vi.fn().mockResolvedValue([{ closedThrough: null }]),
-        journalEntry: { findUnique: vi.fn(), createMany: vi.fn() },
+        journalEntry: { findUnique: vi.fn(), findMany: vi.fn(), createMany: vi.fn() },
         journalLine: { createMany: vi.fn() },
     };
     return { client, repo: new JournalTxRepository(client as unknown as Prisma.TransactionClient) };
@@ -76,7 +76,7 @@ describe('JournalTxRepository.find', () => {
 describe('JournalTxRepository.findAll', () => {
     it('busca todos os lançamentos do tipo para os eventos em uma consulta', async () => {
         const { repo, client } = makeRepo();
-        client.journalEntry.findMany = vi.fn().mockResolvedValue([]);
+        client.journalEntry.findMany.mockResolvedValue([]);
         await expect(repo.findAll('TITLE_CREATION', ['t1', 't2'])).resolves.toEqual([]);
         expect(client.journalEntry.findMany).toHaveBeenCalledWith({
             where: { referenceType: 'TITLE_CREATION', referenceId: { in: ['t1', 't2'] } },
@@ -86,7 +86,6 @@ describe('JournalTxRepository.findAll', () => {
 
     it('sem ids não consulta o banco', async () => {
         const { repo, client } = makeRepo();
-        client.journalEntry.findMany = vi.fn();
         await expect(repo.findAll('TITLE_CREATION', [])).resolves.toEqual([]);
         expect(client.journalEntry.findMany).not.toHaveBeenCalled();
     });

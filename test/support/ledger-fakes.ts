@@ -146,6 +146,7 @@ export function titleFixture(overrides: Partial<TitleRow> = {}): TitleEntity {
         id: 't1',
         companyId: 'c1',
         presetId: 'pr1',
+        partyId: 'pt1',
         controlAccountId: 'ar',
         resultAccountId: 'rev',
         seriesId: null,

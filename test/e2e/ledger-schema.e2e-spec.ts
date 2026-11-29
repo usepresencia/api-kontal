@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { useTestApp } from '@test/e2e/support/app.js';
 import { createPartyFixture } from '@test/e2e/support/ledger-fixtures.js';
 import {
@@ -131,7 +132,7 @@ describe('restrições do banco: razão', () => {
     const journal = (
         companyId: string,
         referenceId: string,
-        lines: object[],
+        lines: Prisma.JournalLineUncheckedCreateWithoutJournalEntryInput[],
         totals = '100.00',
     ) => ({
         companyId,

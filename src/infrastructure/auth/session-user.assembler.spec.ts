@@ -7,6 +7,7 @@ import { SessionUserAssembler } from '@/infrastructure/auth/session-user.assembl
 const memberships = {
     findByUserAndCompany: vi.fn(),
     findActiveByUserId: vi.fn(),
+    reconcile: vi.fn(),
 } satisfies IMembershipRepository;
 const assembler = new SessionUserAssembler(memberships);
 const user = UserEntity.create({

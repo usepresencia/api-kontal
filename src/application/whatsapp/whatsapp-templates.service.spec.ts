@@ -31,6 +31,10 @@ const repo = {
     removeBindings: vi.fn(),
     media: vi.fn(),
     saveMedia: vi.fn(),
+    localTemplates: vi.fn(),
+    localTemplate: vi.fn(),
+    saveLocal: vi.fn(),
+    removeLocal: vi.fn(),
 };
 const catalog = new WhatsAppTemplateCatalogService(
     connections as unknown as IWhatsAppRepository,
@@ -50,6 +54,7 @@ const delivery = new WhatsAppTemplateDeliveryService(
     meta as unknown as IMetaClient,
     repo as IWhatsAppTemplateRepository,
     catalog,
+    { get: () => webUrl } as never,
 );
 let template: MessageTemplate;
 const draft = () =>

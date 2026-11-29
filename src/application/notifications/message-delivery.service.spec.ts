@@ -365,6 +365,8 @@ function toParty(overrides: Partial<MessageDelivery> = {}) {
             expirationDate: due,
             description: 'Mensalidade de novembro',
             amount: 1250,
+            partyName: null,
+            partySocialReason: null,
         },
         rule: { isActive: true, templateId: null },
         ...overrides,
@@ -449,6 +451,8 @@ describe('lembretes para a contraparte', () => {
                 expirationDate: new Date('2026-11-15T00:00:00.000Z'),
                 description: 'x',
                 amount: 1,
+                partyName: null,
+                partySocialReason: null,
             },
         });
         await service.deliver(row.id);
@@ -608,6 +612,8 @@ describe('avisos de movimentação', () => {
         expirationDate: new Date('2026-11-20T00:00:00.000Z'),
         description: 'Mensalidade de novembro',
         amount: 1250,
+        partyName: null,
+        partySocialReason: null,
     };
 
     it('o aviso de recebimento sai mesmo com o título já baixado, com o valor e a data do pagamento', async () => {

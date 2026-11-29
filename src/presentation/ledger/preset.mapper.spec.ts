@@ -17,6 +17,7 @@ describe('toPresetResponse', () => {
                 interestExpense: 'Juros pagos',
                 discountObtained: 'Descontos obtidos',
                 debtForgiveness: 'Perdão',
+                openingBalance: 'Saldos iniciais',
             },
         });
         expect(response).toMatchObject({

@@ -5,7 +5,12 @@ import { RevokeKontalAccessService } from '@/application/provisioning/revoke-kon
 const COMPANY = '3f6d0a2e-8b1c-4f5e-9a7d-1c2b3a4d5e6f';
 const OTHER = '4a7e1b3f-9c2d-4a6f-8b8e-2d3c4b5e6f70';
 
-const accounts = { findByEmail: vi.fn(), create: vi.fn(), setMemberships: vi.fn() };
+const accounts = {
+    findByEmail: vi.fn(),
+    create: vi.fn(),
+    setMemberships: vi.fn(),
+    passwordCode: vi.fn(),
+};
 const companies = { findById: vi.fn(), findAllActive: vi.fn() };
 const provisioning = { findById: vi.fn(), save: vi.fn() };
 
