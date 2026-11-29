@@ -123,11 +123,12 @@ Cada convite tem um link próprio, `<KONTAL_WEB_URL>/convites/<token>`, enviado 
 WhatsApp. O token é guardado cifrado (`ENCRYPTION_KEY`) e pelo hash; reenviar gera outro e o
 anterior deixa de valer.
 
-- `GET /public/invitations/:token`: empresa, papel, e-mail mascarado e se a conta já tem senha.
-- `POST /public/invitations/:token/session`: para quem ainda não tem senha, cria a conta se
-  preciso e devolve um ID token (custom token trocado na Identity Toolkit). Exige
-  `FIREBASE_WEB_API_KEY`; sem ela responde 503 e o convidado entra pelo login.
-- `POST /auth/password`: define a senha de quem entrou pelo link (só se a conta ainda não tem).
+- `GET /public/invitations/:token`: empresa, papel, e-mail mascarado e se o convidado cria a senha pelo link (`NEW`) ou entra pelo
+  login (`PASSWORD`).
+- `POST /public/invitations/:token/password-code`: somente para conta nova ou nunca usada (ativa,
+  sem forma de entrar e sem acesso concedido). Cria a conta se preciso e devolve o código de
+  redefinição de senha do Firebase. A tela do auth grava a senha em `POST /password/define` e abre
+  a sessão; depois o convidado aceita o convite.
 
 ## Rodando localmente
 

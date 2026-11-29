@@ -21,7 +21,7 @@ export const envSchema = z
         /** Origens permitidas para CORS, separadas por vírgula. */
         CORS_ALLOWED_ORIGINS: z.string().optional(),
 
-        /** Chave web do Firebase: abre a sessão do convidado pelo link do convite. */
+        /** Chave web do Firebase: abre a sessão pelo link pessoal das notificações. */
         FIREBASE_WEB_API_KEY: optionalText,
         /** Chave de serviço do provisionamento por outros sistemas; sem ela a rota fica desativada. */
         PROVISIONING_API_KEY: z.preprocess(

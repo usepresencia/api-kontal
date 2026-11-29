@@ -1,4 +1,3 @@
-import { AccountPasswordService } from '@/application/auth/account-password.service.js';
 import { FirebaseAccountsAdapter } from '@/infrastructure/auth/firebase-accounts.adapter.js';
 import { IDENTITY_TOOLKIT } from '@/domain/auth/identity-toolkit.port.js';
 import { IdentityToolkitClient } from '@/infrastructure/auth/identity-toolkit.client.js';
@@ -24,7 +23,6 @@ import { ConsentModule } from '@/presentation/consent/consent.module.js';
     exports: [SessionUserAssembler],
     providers: [
         SessionService,
-        AccountPasswordService,
         { provide: FIREBASE_ACCOUNTS, useClass: FirebaseAccountsAdapter },
         { provide: IDENTITY_TOOLKIT, useClass: IdentityToolkitClient },
         UpdateProfileService,

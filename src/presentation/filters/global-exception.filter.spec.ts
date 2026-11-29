@@ -114,8 +114,8 @@ describe('GlobalExceptionFilter', () => {
         const sink = { write: vi.fn().mockResolvedValue(undefined) };
         const { host } = makeHost({
             method: 'POST',
-            url: '/api/v1/public/invitations/tok-secreto/session',
-            path: '/api/v1/public/invitations/tok-secreto/session',
+            url: '/api/v1/public/invitations/tok-secreto/password-code',
+            path: '/api/v1/public/invitations/tok-secreto/password-code',
         });
         new GlobalExceptionFilter(sink as never).catch(
             new DomainError(ErrorCode.INVITATION_CONFLICT, 'já tem conta'),

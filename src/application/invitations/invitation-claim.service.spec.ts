@@ -20,14 +20,12 @@ const invite: InvitationRecord = {
     claimTokenHash: hashInvitationToken(token),
 };
 const tx = { invitationByTokenHash: vi.fn() };
-const accounts = {
-    findByEmail: vi.fn(),
-    create: vi.fn(),
-    hasPassword: vi.fn(),
-    customToken: vi.fn(),
-    verifyEmail: vi.fn(),
-};
-const toolkit = { configured: vi.fn(), signInWithCustomToken: vi.fn() };
+const accounts = { findByEmail: vi.fn(), create: vi.fn(), passwordCode: vi.fn() };
+const account = (awaitsFirstPassword: boolean) => ({
+    uid: 'fb-1',
+    memberships: [],
+    awaitsFirstPassword,
+});
 let service: InvitationClaimService;
 
 beforeEach(() => {
@@ -38,14 +36,11 @@ beforeEach(() => {
         hash === invite.claimTokenHash ? invite : null,
     );
     accounts.findByEmail.mockResolvedValue(null);
-    accounts.create.mockResolvedValue({ uid: 'fb-1', memberships: [] });
-    accounts.customToken.mockResolvedValue('custom');
-    toolkit.configured.mockReturnValue(true);
-    toolkit.signInWithCustomToken.mockResolvedValue({ idToken: 'id-token' });
+    accounts.create.mockResolvedValue(account(true));
+    accounts.passwordCode.mockResolvedValue('codigo');
     service = new InvitationClaimService(
         { transaction: run => run(tx as never) },
         accounts as never,
-        toolkit as never,
     );
 });
 afterEach(() => vi.useRealTimers());
@@ -60,9 +55,12 @@ describe('preview', () => {
             account: 'NEW',
         });
     });
-    it('conta com senha é PASSWORD', async () => {
-        accounts.findByEmail.mockResolvedValue({ uid: 'fb-1', memberships: [] });
-        accounts.hasPassword.mockResolvedValue(true);
+    it('conta criada e nunca usada continua NEW', async () => {
+        accounts.findByEmail.mockResolvedValue(account(true));
+        expect((await service.preview(token)).account).toBe('NEW');
+    });
+    it('conta que já pode entrar ou já tem acesso é PASSWORD', async () => {
+        accounts.findByEmail.mockResolvedValue(account(false));
         expect((await service.preview(token)).account).toBe('PASSWORD');
     });
     it.each([
@@ -79,65 +77,48 @@ describe('preview', () => {
     });
 });
 
-describe('conta que já existe', () => {
-    it('mesmo sem senha, entra pelo login e nunca abre sessão pelo link', async () => {
-        accounts.findByEmail.mockResolvedValue({ uid: 'fb-existente', memberships: [] });
-        accounts.hasPassword.mockResolvedValue(false);
-        expect((await service.preview(token)).account).toBe('PASSWORD');
-        await expect(service.session(token)).rejects.toMatchObject({
-            code: 'INVITATION_CONFLICT',
-        });
-        expect(accounts.verifyEmail).not.toHaveBeenCalled();
-        expect(accounts.customToken).not.toHaveBeenCalled();
-    });
-});
-
-describe('session', () => {
-    it('cria a conta quando não existe e devolve o ID token', async () => {
-        expect(await service.session(token)).toEqual({ idToken: 'id-token' });
+describe('passwordCode', () => {
+    it('cria a conta quando não existe e devolve o código do e-mail do convite', async () => {
+        expect(await service.passwordCode(token)).toEqual({ code: 'codigo' });
         expect(accounts.create).toHaveBeenCalledWith({
             email: 'natanfkainak@gmail.com',
             name: 'Natan',
         });
-        expect(toolkit.signInWithCustomToken).toHaveBeenCalledWith('custom');
+        expect(accounts.passwordCode).toHaveBeenCalledWith('natanfkainak@gmail.com');
     });
-    it('marca o e-mail do convite como verificado antes de abrir a sessão, para o aceite valer', async () => {
-        const order: string[] = [];
-        accounts.verifyEmail.mockImplementation(async () => void order.push('verify'));
-        accounts.customToken.mockImplementation(async () => {
-            order.push('token');
-            return 'custom';
+    it('conta nunca usada recebe um código novo sem ser recriada', async () => {
+        accounts.findByEmail.mockResolvedValue(account(true));
+        await expect(service.passwordCode(token)).resolves.toEqual({ code: 'codigo' });
+        expect(accounts.create).not.toHaveBeenCalled();
+    });
+    it('conta que já pode entrar ou já tem acesso nunca recebe código', async () => {
+        accounts.findByEmail.mockResolvedValue(account(false));
+        await expect(service.passwordCode(token)).rejects.toMatchObject({
+            code: 'INVITATION_CONFLICT',
         });
-        await service.session(token);
-        expect(accounts.verifyEmail).toHaveBeenCalledWith('fb-1');
-        expect(order).toEqual(['verify', 'token']);
+        expect(accounts.passwordCode).not.toHaveBeenCalled();
     });
-    it('dois cliques ao mesmo tempo: a segunda criação vira conflito, não erro 500', async () => {
+    it('dois cliques ao mesmo tempo: a segunda criação usa a conta recém-criada', async () => {
+        accounts.findByEmail.mockResolvedValueOnce(null).mockResolvedValueOnce(account(true));
         accounts.create.mockRejectedValue(
             Object.assign(new Error('exists'), { code: 'auth/email-already-exists' }),
         );
-        await expect(service.session(token)).rejects.toMatchObject({
-            code: 'INVITATION_CONFLICT',
-        });
+        await expect(service.passwordCode(token)).resolves.toEqual({ code: 'codigo' });
     });
-    it('conta com senha não abre sessão pelo link', async () => {
-        accounts.findByEmail.mockResolvedValue({ uid: 'fb-1', memberships: [] });
-        accounts.hasPassword.mockResolvedValue(true);
-        await expect(service.session(token)).rejects.toMatchObject({
-            code: 'INVITATION_CONFLICT',
-        });
-        expect(accounts.customToken).not.toHaveBeenCalled();
+    it('falha do Firebase ao criar a conta sobe sem gerar código', async () => {
+        accounts.create.mockRejectedValue(new Error('rede'));
+        await expect(service.passwordCode(token)).rejects.toThrow('rede');
+        expect(accounts.passwordCode).not.toHaveBeenCalled();
     });
-    it('sem a chave web do Firebase, o link fica desligado', async () => {
-        toolkit.configured.mockReturnValue(false);
-        await expect(service.session(token)).rejects.toMatchObject({
-            code: 'INVITATION_LINK_DISABLED',
+    it('convite que não vale mais não cria conta', async () => {
+        await expect(service.passwordCode('tok-antigo')).rejects.toMatchObject({
+            code: 'INVITATION_UNAVAILABLE',
         });
         expect(accounts.create).not.toHaveBeenCalled();
     });
     it('a 11ª tentativa no mesmo link dentro de uma hora é barrada', async () => {
-        for (let i = 0; i < 10; i++) await service.session(token);
-        await expect(service.session(token)).rejects.toMatchObject({
+        for (let i = 0; i < 10; i++) await service.passwordCode(token);
+        await expect(service.passwordCode(token)).rejects.toMatchObject({
             code: 'INVITATION_COOLDOWN',
         });
     });
@@ -147,6 +128,6 @@ describe('session', () => {
             id: `convite-${hash}`,
         }));
         for (let i = 0; i < 40; i++)
-            await expect(service.session(`tok-${i}`)).resolves.toEqual({ idToken: 'id-token' });
+            await expect(service.passwordCode(`tok-${i}`)).resolves.toEqual({ code: 'codigo' });
     });
 });

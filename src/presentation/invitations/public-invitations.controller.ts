@@ -12,7 +12,7 @@ export class PublicInvitationsController {
         return this.claims.preview(token);
     }
 
-    @Post(':token/session') @HttpCode(200) session(@Param('token') token: string) {
-        return this.claims.session(token);
+    @Post(':token/password-code') @HttpCode(200) passwordCode(@Param('token') token: string) {
+        return this.claims.passwordCode(token);
     }
 }

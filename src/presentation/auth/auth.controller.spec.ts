@@ -2,7 +2,7 @@ import { AuthController } from '@/presentation/auth/auth.controller.js';
 import type { SessionUser } from '@/domain/auth/session-user.js';
 
 const profiles = { execute: vi.fn() };
-const controller = new AuthController({} as never, {} as never, profiles as never, {} as never);
+const controller = new AuthController({} as never, {} as never, profiles as never);
 
 const base = {
     userId: 'u1',
