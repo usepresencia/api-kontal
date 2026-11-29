@@ -14,12 +14,26 @@ interfaces de repositório; TypeScript puro), `application` (services),
 `infrastructure` (Prisma, Firebase, guards, logging), `presentation`
 (controllers, módulos, filtro global) e `config` (env com Zod).
 
-- **Auth:** Firebase ID token no `Authorization: Bearer` (mesmo projeto
-  da Presencia). Acesso restrito a `INTERNAL_ADMIN` e `INTERNAL_BILLING`.
+- **Auth:** access token do auth no `Authorization: Bearer` (ver [Autenticação](#autenticação)).
+  Acesso restrito a `INTERNAL_ADMIN` e `INTERNAL_BILLING`.
 - **Empresa:** header `X-Tenant-Id` (= `companyId`). `INTERNAL_ADMIN` →
   `OWNER`; `INTERNAL_BILLING` → `SUPPORT` (somente leitura).
 - **Imports:** alias `@/` mantendo o sufixo `.js`
   (`import { x } from '@/utils/x.js'`).
+
+## Autenticação
+
+O login é do auth (`AUTH_ISSUER`). A API valida o access token com `@usepresencia/auth`: assinatura,
+emissor, audience `api-kontal`, escopo `api`, validade e `firebase_project` igual a
+`FIREBASE_PROJECT_ID`. Token recusado responde 401, sem o escopo 403 e, se as chaves do auth não
+puderem ser obtidas, 503. O ID token do Firebase não é aceito.
+
+No `AUTH_CLIENTS` do auth, o client do Kontal precisa pedir as claims `kontalMemberships` e
+`platformRole`: sem elas, os vínculos de origem claim são removidos no login. Um token vale até
+10 minutos após logout, desativação ou mudança de acesso. Foto e telefone não vêm no token.
+
+O pacote é privado: para instalar, exporte `NODE_AUTH_TOKEN` com um token do GitHub com escopo
+`read:packages`. No GitHub, o pacote precisa liberar a leitura para este repositório.
 
 ## Recursos
 

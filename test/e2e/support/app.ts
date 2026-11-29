@@ -72,12 +72,12 @@ export function useTestApp() {
     };
 }
 
-/** Header `Authorization` com um ID token emitido pelo Auth Emulator para a identidade. */
+/** Header `Authorization` com o access token da identidade. */
 export async function bearer(key: IdentityKey): Promise<{ Authorization: string }> {
     return { Authorization: `Bearer ${await emulatorToken(key)}` };
 }
 
-/** Header `Authorization` com um ID token novo, emitido com as claims informadas. */
+/** Header `Authorization` com um access token novo, com as claims informadas. */
 export async function bearerWithClaims(
     key: IdentityKey,
     claims: Record<string, unknown>,

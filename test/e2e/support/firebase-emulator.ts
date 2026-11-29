@@ -1,5 +1,6 @@
 import { firebaseAuth } from '@/infrastructure/auth/firebase.config.js';
 import { withoutUndefined } from '@/utils/without-undefined.js';
+import { testIssuer } from './test-issuer.js';
 
 interface Identity {
     uid: string;
@@ -49,7 +50,7 @@ export async function clearEmulators(): Promise<void> {
     tokens.clear();
 }
 
-/** Cria o usuário no Auth Emulator (com claims) e devolve um ID token válido para ele. */
+/** Cria o usuário no Auth Emulator (com claims) e devolve um access token válido para ele. */
 export async function emulatorToken(key: IdentityKey): Promise<string> {
     const cached = tokens.get(key);
     if (cached) return cached;
@@ -66,17 +67,13 @@ export async function emulatorToken(key: IdentityKey): Promise<string> {
     );
     if (identity.claims) await auth.setCustomUserClaims(identity.uid, identity.claims);
 
-    const idToken = identity.email
-        ? await signIn('accounts:signInWithPassword', { email: identity.email, password: PASSWORD })
-        : await signIn('accounts:signInWithCustomToken', {
-              token: await auth.createCustomToken(identity.uid),
-          });
-    tokens.set(key, idToken);
-    return idToken;
+    const token = await accessToken(identity.uid);
+    tokens.set(key, token);
+    return token;
 }
 
 /**
- * Define as claims do usuário (criando-o se preciso) e devolve um ID token novo, sem cache,
+ * Define as claims do usuário (criando-o se preciso) e devolve um access token novo, sem cache,
  * porque o token carrega as claims do momento em que foi emitido.
  */
 export async function emulatorTokenWithClaims(
@@ -98,17 +95,38 @@ export async function emulatorTokenWithClaims(
         );
     }
     await auth.setCustomUserClaims(identity.uid, claims);
-    return signIn('accounts:signInWithPassword', { email: identity.email, password: PASSWORD });
+    return accessToken(identity.uid);
 }
 
-/** ID token novo da conta existente, que traz as claims gravadas nela até o momento. */
-export async function emulatorTokenForUid(uid: string): Promise<string> {
-    const token = await firebaseAuth().createCustomToken(uid);
-    return signIn('accounts:signInWithCustomToken', { token });
-}
+/** Access token novo da conta existente, com as claims gravadas nela até o momento. */
+export const emulatorTokenForUid = (uid: string): Promise<string> => accessToken(uid);
 
+/** Confere a senha no emulador e devolve o access token da conta. */
 export async function emulatorTokenWithPassword(email: string, password: string): Promise<string> {
-    return signIn('accounts:signInWithPassword', { email, password });
+    const { localId } = await signIn(email, password);
+    return accessToken(localId);
+}
+
+/** ID token do Firebase, que a API não aceita como login. */
+export async function emulatorFirebaseIdToken(key: IdentityKey): Promise<string> {
+    await emulatorToken(key);
+    const identity: Identity = identities[key];
+    return (await signIn(identity.email!, PASSWORD)).idToken;
+}
+
+/** Access token como o auth o emite, com o que a conta tem no Firebase neste momento. */
+async function accessToken(uid: string): Promise<string> {
+    const user = await firebaseAuth().getUser(uid);
+    return testIssuer.sign({
+        sub: `sub-${uid}`,
+        firebase_uid: uid,
+        firebase_project: process.env.FIREBASE_PROJECT_ID,
+        email: user.email,
+        email_verified: user.emailVerified,
+        name: user.displayName,
+        platformRole: user.customClaims?.platformRole,
+        kontalMemberships: user.customClaims?.kontalMemberships,
+    });
 }
 
 /** Grava a senha com o código de redefinição, como a tela do auth faz. */
@@ -124,15 +142,15 @@ export async function emulatorDefinePassword(code: string, password: string): Pr
     if (!res.ok) throw new Error(`Auth Emulator resetPassword falhou: ${res.status}`);
 }
 
-async function signIn(endpoint: string, body: object): Promise<string> {
+async function signIn(email: string, password: string) {
     const res = await fetch(
-        `${AUTH_URL}/identitytoolkit.googleapis.com/v1/${endpoint}?key=fake-api-key`,
+        `${AUTH_URL}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-api-key`,
         {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...body, returnSecureToken: true }),
+            body: JSON.stringify({ email, password, returnSecureToken: true }),
         },
     );
-    if (!res.ok) throw new Error(`Auth Emulator ${endpoint} falhou: ${res.status}`);
-    return ((await res.json()) as { idToken: string }).idToken;
+    if (!res.ok) throw new Error(`Auth Emulator signInWithPassword falhou: ${res.status}`);
+    return (await res.json()) as { idToken: string; localId: string };
 }
