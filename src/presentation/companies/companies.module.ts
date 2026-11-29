@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CreateCompanyService } from '@/application/companies/create-company.service.js';
-import { CreateLogoUploadSignatureService } from '@/application/companies/create-logo-upload-signature.service.js';
+import { UploadCompanyLogoService } from '@/application/companies/upload-company-logo.service.js';
 import { DeactivateCompanyService } from '@/application/companies/deactivate-company.service.js';
 import { GetCurrentCompanyService } from '@/application/companies/get-current-company.service.js';
 import { ListCompaniesService } from '@/application/companies/list-companies.service.js';
@@ -21,7 +21,7 @@ import { PlatformCompaniesController } from '@/presentation/companies/platform-c
         DeactivateCompanyService,
         GetCurrentCompanyService,
         UpdateCurrentCompanyService,
-        CreateLogoUploadSignatureService,
+        UploadCompanyLogoService,
         SaveCompanyLogoService,
         RemoveCompanyLogoService,
     ],

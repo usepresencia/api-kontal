@@ -13,6 +13,12 @@ const valid = {
 };
 
 describe('createEntrySchema', () => {
+    it('aceita boleto como forma de pagamento', () => {
+        expect(createEntrySchema.parse({ ...valid, paymentMethod: 'BOLETO' }).paymentMethod).toBe(
+            'BOLETO',
+        );
+    });
+
     it('converte valores em centavos e a data; encargos são opcionais', () => {
         const parsed = createEntrySchema.parse({
             ...valid,
@@ -39,7 +45,7 @@ describe('createEntrySchema', () => {
         ['principal com 3 casas', { principalAmount: '1.234' }],
         ['juros numérico', { interestAmount: 5 }],
         ['data inválida', { paidAt: '10/10/2026' }],
-        ['forma de pagamento desconhecida', { paymentMethod: 'BOLETO' }],
+        ['forma de pagamento desconhecida', { paymentMethod: 'CARTAO' }],
         ['forma em minúsculas', { paymentMethod: 'pix' }],
         ['sem forma de pagamento', { paymentMethod: undefined }],
         ['descrição acima de 255', { description: 'x'.repeat(256) }],

@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { ChargeHooksService } from '@/application/asaas/charge-hooks.service.js';
 import { requireLockedTitle, requireTitleView } from '@/application/ledger/require-title.js';
 import { assertLockedFieldsUnchanged } from '@/domain/entities/title.entity.js';
 import type { TitleType } from '@/domain/ledger/title-type.js';
@@ -13,7 +14,7 @@ import {
     TITLE_READ_REPOSITORY,
 } from '@/infrastructure/persistence/persistence.tokens.js';
 
-export interface UpdateTitleInput {
+interface UpdateTitleInput {
     description?: string;
     expirationDate?: Date;
     feesPercentageMonthly?: number;
@@ -26,6 +27,7 @@ export class UpdateTitleService {
     constructor(
         @Inject(LEDGER_UNIT_OF_WORK) private readonly uow: ILedgerUnitOfWork,
         @Inject(TITLE_READ_REPOSITORY) private readonly titles: ITitleReadRepository,
+        @Optional() private readonly charges?: ChargeHooksService,
     ) {}
 
     /**
@@ -44,6 +46,7 @@ export class UpdateTitleService {
                 }),
             );
         });
+        await this.charges?.afterTitleUpdated(companyId, id);
         return requireTitleView(this.titles, companyId, id);
     }
 }

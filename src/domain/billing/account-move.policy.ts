@@ -5,18 +5,18 @@ import type { AccountType } from '@/domain/billing/account-type.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 
-export interface MoveNode {
+interface MoveNode {
     id: string;
     code: string;
     level: number;
 }
 
-export interface MovingAccount extends MoveNode {
+interface MovingAccount extends MoveNode {
     accountType: AccountType;
     nature: AccountNature;
 }
 
-export interface MoveTarget extends MoveNode {
+interface MoveTarget extends MoveNode {
     accountType: AccountType;
     nature: AccountNature;
 }

@@ -3,7 +3,7 @@ import { AccountType } from '@/domain/billing/account-type.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 
-export interface ParentRef {
+interface ParentRef {
     accountType: AccountType;
     level: number;
 }

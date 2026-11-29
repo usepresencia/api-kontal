@@ -26,14 +26,14 @@ export interface CashPayment {
     amount: Cents;
 }
 
-export interface CashAccountLine {
+interface CashAccountLine {
     account: ReportAccount;
     inflows: Cents;
     outflows: Cents;
     net: Cents;
 }
 
-export interface CashBucket {
+interface CashBucket {
     key: string;
     inflows: Cents;
     outflows: Cents;

@@ -7,6 +7,70 @@ datasource db {
   provider = "postgresql"
 }
 
+enum MembershipSource {
+  CLAIM
+  INVITATION
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+enum NotificationType {
+  INFO
+  INVITATION_RECEIVED
+  INVITATION_ACCEPTED
+  PAYABLE_DUE
+  PAYABLE_OVERDUE
+  RECEIVABLE_DUE
+  RECEIVABLE_OVERDUE
+  PAYABLE_CREATED
+  PAYABLE_PAID
+  RECEIVABLE_CREATED
+  RECEIVABLE_RECEIVED
+  SETTLEMENT_PENDING
+  CONSENT_REQUEST
+}
+
+enum EventKind {
+  CREATED
+  SETTLED
+}
+
+enum ConsentStatus {
+  UNKNOWN
+  PENDING
+  ACCEPTED
+  REFUSED
+  OPTED_OUT
+}
+
+enum ConsentSource {
+  BUTTON
+  LINK
+  OWNER
+  SYSTEM
+}
+
+enum ReminderKind {
+  PAYABLE
+  RECEIVABLE
+}
+
+enum ReminderTiming {
+  BEFORE
+  ON_DUE
+  AFTER
+}
+
 enum MembershipRole {
   OWNER
   OPERATIONAL
@@ -95,6 +159,7 @@ enum PaymentMethod {
   DEBIT
   CREDIT
   PIX
+  BOLETO
 }
 
 enum SeriesKind {
@@ -120,41 +185,74 @@ enum JournalRefType {
 }
 
 model User {
-  id             String          @id @default(uuid())
-  firebaseUid    String          @unique
-  email          String          @unique
-  name           String
-  avatarUrl      String?
-  phone          String?
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  memberships    Membership[]
-  platformAccess PlatformAccess?
+  memberConsents          MemberConsent[]
+  emailAccessGrants       EmailAccessGrant[]
+  notificationPreferences NotificationPreference[]
+  notificationDeliveries  NotificationDelivery[]
+  invitationSendAttempts  InvitationSendAttempt[]  @relation("InvitationSendActor")
+  id                      String                   @id @default(uuid())
+  firebaseUid             String                   @unique
+  email                   String                   @unique
+  name                    String
+  avatarUrl               String?
+  phone                   String?
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+  memberships             Membership[]
+  invitationsSent         CompanyInvitation[]      @relation("InvitationSender")
+  notifications           Notification[]
+  platformAccess          PlatformAccess?
+}
+
+model EmailAccessGrant {
+  tokenHash String    @id
+  userId    String
+  email     String
+  companyId String
+  path      String
+  expiresAt DateTime
+  usedAt    DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
 }
 
 model Company {
-  id             String          @id @default(uuid())
-  name           String
-  socialReason   String
-  cnpj           String          @unique
-  openingDate    DateTime        @db.Date
-  cnae           String
-  taxRegime      String
-  email          String
-  phone          String
-  logoUrl        String?
-  isActive       Boolean         @default(true)
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  closedThrough  DateTime?       @db.Date
-  memberships    Membership[]
-  address        CompanyAddress?
-  billingPlans   BillingPlan[]
-  titles         Title[]
-  titleSeries    TitleSeries[]
-  journalEntries JournalEntry[]
-  periodClosings PeriodClosing[]
-  parties        Party[]
+  memberConsents              MemberConsent[]
+  asaasIntegration            AsaasIntegration?
+  whatsappConnection          WhatsAppConnection?
+  whatsappLocalTemplates      WhatsAppLocalTemplate[]
+  notificationDeliveries      NotificationDelivery[]
+  reminderRules               ReminderRule[]
+  eventRules                  EventRule[]
+  whatsappAutoReplies         WhatsAppAutoReply[]
+  invitationSendAttempts      InvitationSendAttempt[]
+  id                          String                       @id @default(uuid())
+  name                        String
+  socialReason                String
+  cnpj                        String                       @unique
+  openingDate                 DateTime                     @db.Date
+  cnae                        String
+  taxRegime                   String
+  email                       String
+  phone                       String
+  logoUrl                     String?
+  isActive                    Boolean                      @default(true)
+  createdAt                   DateTime                     @default(now())
+  updatedAt                   DateTime                     @updatedAt
+  closedThrough               DateTime?                    @db.Date
+  memberships                 Membership[]
+  invitations                 CompanyInvitation[]
+  notifications               Notification[]
+  address                     CompanyAddress?
+  billingPlans                BillingPlan[]
+  titles                      Title[]
+  titleSeries                 TitleSeries[]
+  journalEntries              JournalEntry[]
+  periodClosings              PeriodClosing[]
+  parties                     Party[]
+  whatsappTemplateVariables   WhatsAppTemplateVariable[]
+  whatsappTemplateButtonLinks WhatsAppTemplateButtonLink[]
 
   @@index([isActive, name])
 }
@@ -184,14 +282,15 @@ model CompanyAddress {
 }
 
 model Membership {
-  id        String         @id @default(uuid())
+  id        String           @id @default(uuid())
   companyId String
   userId    String
   role      MembershipRole
-  isActive  Boolean        @default(true)
-  joinedAt  DateTime       @default(now())
-  company   Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  source    MembershipSource @default(CLAIM)
+  isActive  Boolean          @default(true)
+  joinedAt  DateTime         @default(now())
+  company   Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([companyId, userId])
   @@index([userId])
@@ -220,29 +319,30 @@ model BillingPlan {
 }
 
 model BillingAccount {
-  id              String           @id @default(uuid())
-  billingPlanId   String
-  parentId        String?
-  name            String
-  accountType     AccountType
-  nature          AccountNature
-  dreCategory     DreCategory?
-  balanceCategory BalanceCategory?
-  costBehavior    CostBehavior?
-  isActive        Boolean          @default(true)
-  code            String
-  sortKey         String
-  level           Int
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  billingPlan     BillingPlan      @relation(fields: [billingPlanId], references: [id], onDelete: Restrict)
-  parent          BillingAccount?  @relation("AccountTree", fields: [parentId], references: [id], onDelete: Restrict)
-  children        BillingAccount[] @relation("AccountTree")
-  presetAccounts  PresetAccount[]
-  titlesAsControl Title[]          @relation("TitleControlAccount")
-  titlesAsResult  Title[]          @relation("TitleResultAccount")
-  entries         Entry[]
-  journalLines    JournalLine[]
+  asaasIntegrations AsaasIntegration[]
+  id                String             @id @default(uuid())
+  billingPlanId     String
+  parentId          String?
+  name              String
+  accountType       AccountType
+  nature            AccountNature
+  dreCategory       DreCategory?
+  balanceCategory   BalanceCategory?
+  costBehavior      CostBehavior?
+  isActive          Boolean            @default(true)
+  code              String
+  sortKey           String
+  level             Int
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  billingPlan       BillingPlan        @relation(fields: [billingPlanId], references: [id], onDelete: Restrict)
+  parent            BillingAccount?    @relation("AccountTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children          BillingAccount[]   @relation("AccountTree")
+  presetAccounts    PresetAccount[]
+  titlesAsControl   Title[]            @relation("TitleControlAccount")
+  titlesAsResult    Title[]            @relation("TitleResultAccount")
+  entries           Entry[]
+  journalLines      JournalLine[]
 
   @@unique([billingPlanId, code])
   @@index([billingPlanId, parentId])
@@ -258,28 +358,31 @@ enum PartyKind {
 }
 
 model Party {
-  id              String    @id @default(uuid())
-  companyId       String
-  kind            PartyKind
-  name            String
-  socialReason    String
-  document        String
-  email           String    @default("")
-  phone           String    @default("")
-  zipCode         String?
-  street          String?
-  number          String?
-  complement      String?
-  neighborhood    String?
-  city            String?
-  state           String?
-  isActive        Boolean   @default(true)
-  defaultPresetId String?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  company         Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  defaultPreset   Preset?   @relation(fields: [defaultPresetId], references: [id], onDelete: Restrict)
-  titles          Title[]
+  id                     String                 @id @default(uuid())
+  companyId              String
+  kind                   PartyKind
+  name                   String
+  socialReason           String
+  document               String
+  email                  String                 @default("")
+  phone                  String                 @default("")
+  zipCode                String?
+  street                 String?
+  number                 String?
+  complement             String?
+  neighborhood           String?
+  city                   String?
+  state                  String?
+  isActive               Boolean                @default(true)
+  defaultPresetId        String?
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+  company                Company                @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  defaultPreset          Preset?                @relation(fields: [defaultPresetId], references: [id], onDelete: Restrict)
+  titles                 Title[]
+  notificationDeliveries NotificationDelivery[]
+  consents               PartyConsent[]
+  consentRequests        PartyConsentRequest[]
 
   @@unique([companyId, document])
   @@index([companyId, kind, isActive])
@@ -331,33 +434,36 @@ model TitleSeries {
 }
 
 model Title {
-  id                    String         @id @default(uuid())
-  companyId             String
-  presetId              String
-  partyId               String
-  controlAccountId      String
-  resultAccountId       String
-  seriesId              String?
-  seriesIndex           Int?
-  type                  TitleType
-  status                TitleStatus    @default(OPEN)
-  description           String
-  amount                Decimal        @db.Decimal(12, 2)
-  settledAmount         Decimal        @default(0) @db.Decimal(12, 2)
-  issueDate             DateTime       @db.Date
-  expirationDate        DateTime       @db.Date
-  feesPercentageMonthly Decimal        @default(0) @db.Decimal(5, 2)
-  isOpening             Boolean        @default(false)
-  openingDate           DateTime?      @db.Date
-  createdAt             DateTime       @default(now())
-  updatedAt             DateTime       @updatedAt
-  company               Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  preset                Preset         @relation(fields: [presetId], references: [id], onDelete: Restrict)
-  party                 Party          @relation(fields: [partyId], references: [id], onDelete: Restrict)
-  controlAccount        BillingAccount @relation("TitleControlAccount", fields: [controlAccountId], references: [id], onDelete: Restrict)
-  resultAccount         BillingAccount @relation("TitleResultAccount", fields: [resultAccountId], references: [id], onDelete: Restrict)
-  series                TitleSeries?   @relation(fields: [seriesId], references: [id], onDelete: Restrict)
-  entries               Entry[]
+  notifications          Notification[]
+  charge                 TitleCharge?
+  id                     String                 @id @default(uuid())
+  companyId              String
+  presetId               String
+  partyId                String
+  controlAccountId       String
+  resultAccountId        String
+  seriesId               String?
+  seriesIndex            Int?
+  type                   TitleType
+  status                 TitleStatus            @default(OPEN)
+  description            String
+  amount                 Decimal                @db.Decimal(12, 2)
+  settledAmount          Decimal                @default(0) @db.Decimal(12, 2)
+  issueDate              DateTime               @db.Date
+  expirationDate         DateTime               @db.Date
+  feesPercentageMonthly  Decimal                @default(0) @db.Decimal(5, 2)
+  isOpening              Boolean                @default(false)
+  openingDate            DateTime?              @db.Date
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+  company                Company                @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  preset                 Preset                 @relation(fields: [presetId], references: [id], onDelete: Restrict)
+  party                  Party                  @relation(fields: [partyId], references: [id], onDelete: Restrict)
+  notificationDeliveries NotificationDelivery[]
+  controlAccount         BillingAccount         @relation("TitleControlAccount", fields: [controlAccountId], references: [id], onDelete: Restrict)
+  resultAccount          BillingAccount         @relation("TitleResultAccount", fields: [resultAccountId], references: [id], onDelete: Restrict)
+  series                 TitleSeries?           @relation(fields: [seriesId], references: [id], onDelete: Restrict)
+  entries                Entry[]
 
   @@unique([seriesId, seriesIndex])
   @@index([companyId, status, expirationDate])
@@ -449,4 +555,495 @@ model Provisioning {
 
   @@index([email])
   @@index([companyId])
+}
+
+model CompanyInvitation {
+  deliveries           NotificationDelivery[]
+  deliveryChannels     MessageChannel[]        @default([EMAIL])
+  phone                String?
+  sendAttempts         InvitationSendAttempt[]
+  id                   String                  @id @default(uuid())
+  companyId            String
+  email                String
+  name                 String?
+  role                 MembershipRole
+  status               InvitationStatus        @default(PENDING)
+  deliveryStatus       DeliveryStatus          @default(PENDING)
+  invitedById          String
+  expiresAt            DateTime
+  lastSentAt           DateTime
+  acceptedAt           DateTime?
+  /// sha256 do token do link do convite, para encontrar o convite pelo link.
+  claimTokenHash       String?                 @unique
+  /// Token do link cifrado, para as entregas montarem o link.
+  claimTokenCiphertext String?
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+  company              Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  invitedBy            User                    @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, email])
+  @@index([email, status, expiresAt])
+}
+
+enum AsaasEnvironment {
+  SANDBOX
+  PRODUCTION
+}
+
+enum AsaasMethod {
+  PIX
+  BOLETO
+  CREDIT_CARD
+}
+
+enum ChargeStatus {
+  PENDING
+  CONFIRMED
+  RECEIVED
+  OVERDUE
+  CANCELLED
+}
+
+enum PendingSettlementReason {
+  MISSING_ROLE
+  PERIOD_CLOSED
+  TITLE_NOT_OPEN
+  OTHER
+}
+
+enum PendingSettlementStatus {
+  OPEN
+  RESOLVED
+}
+
+model AsaasIntegration {
+  id               String              @id @default(uuid())
+  companyId        String              @unique
+  environment      AsaasEnvironment
+  apiKeyCiphertext String
+  apiKeyLast4      String
+  webhookTokenHash String
+  webhookId        String?
+  webhookStatus    String              @default("OK")
+  methods          AsaasMethod[]
+  chargeByDefault  Boolean             @default(false)
+  cashAccountId    String
+  status           String              @default("CONNECTED")
+  connectedAt      DateTime            @default(now())
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  company          Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  cashAccount      BillingAccount      @relation(fields: [cashAccountId], references: [id], onDelete: Restrict)
+  charges          TitleCharge[]
+  webhookEvents    AsaasWebhookEvent[]
+
+  @@index([cashAccountId])
+}
+
+model TitleCharge {
+  id              String              @id @default(uuid())
+  companyId       String
+  titleId         String              @unique
+  integrationId   String
+  asaasPaymentId  String
+  asaasCustomerId String
+  publicToken     String              @unique
+  methods         AsaasMethod[]
+  billingType     AsaasMethod?
+  status          ChargeStatus        @default(PENDING)
+  amount          Decimal             @db.Decimal(12, 2)
+  invoiceUrl      String
+  outdated        Boolean             @default(false)
+  lastError       String?
+  settledEntryId  String?             @unique
+  paidMethod      PaymentMethod?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  title           Title               @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  integration     AsaasIntegration    @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  pending         PendingSettlement[]
+
+  @@unique([integrationId, asaasPaymentId])
+  @@index([companyId, status])
+}
+
+model AsaasWebhookEvent {
+  id             String           @id @default(uuid())
+  integrationId  String
+  eventId        String
+  type           String
+  asaasPaymentId String
+  receivedAt     DateTime         @default(now())
+  processedAt    DateTime?
+  attempts       Int              @default(0)
+  lastAttemptAt  DateTime?
+  integration    AsaasIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@unique([integrationId, eventId])
+}
+
+model PendingSettlement {
+  id             String                  @id @default(uuid())
+  companyId      String
+  chargeId       String
+  titleId        String
+  reason         PendingSettlementReason
+  missingRole    PresetRole?
+  status         PendingSettlementStatus @default(OPEN)
+  payload        Json
+  lastNotifiedAt DateTime?
+  resolvedAt     DateTime?
+  resolvedById   String?
+  createdAt      DateTime                @default(now())
+  charge         TitleCharge             @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status])
+  @@index([chargeId])
+}
+
+model Notification {
+  id          String           @id @default(uuid())
+  userId      String
+  companyId   String
+  title       String
+  description String
+  type        NotificationType @default(INFO)
+  titleId     String?
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company     Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  titleRecord Title?           @relation(fields: [titleId], references: [id], onDelete: SetNull)
+
+  @@index([userId, companyId, createdAt])
+  @@index([titleId])
+}
+
+model InvitationSendAttempt {
+  id           String            @id @default(uuid())
+  invitationId String
+  companyId    String
+  actorId      String
+  createdAt    DateTime          @default(now())
+  invitation   CompanyInvitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  company      Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  actor        User              @relation("InvitationSendActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, createdAt])
+  @@index([actorId, createdAt])
+}
+
+enum MessageChannel {
+  EMAIL
+  WHATSAPP
+}
+
+enum WhatsAppProvider {
+  EVOLUTION
+  META
+}
+
+enum WhatsAppStatus {
+  PENDING
+  CONNECTED
+  DISCONNECTED
+  ERROR
+}
+
+model WhatsAppConnection {
+  id              String           @id @default(uuid())
+  companyId       String           @unique
+  provider        WhatsAppProvider
+  status          WhatsAppStatus   @default(PENDING)
+  instanceName    String?          @unique
+  phoneNumberId   String?          @unique
+  wabaId          String?
+  phoneNumber     String?
+  displayName     String?
+  tokenCiphertext String?
+  pinCiphertext   String?
+  canSend         Boolean          @default(false)
+  blockers        Json             @default("[]")
+  qualityRating   String?
+  checkedAt       DateTime?
+  operationUntil  DateTime?
+  lastOperationAt DateTime?
+  oauthStateHash  String?
+  oauthUserId     String?
+  oauthExpiresAt  DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  company         Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  customerWindows  WhatsAppCustomerWindow[]
+  messages         WhatsAppMessage[]
+  templateBindings WhatsAppTemplateBinding[]
+  templateMedia    WhatsAppTemplateMedia[]
+
+  @@index([wabaId])
+}
+
+model NotificationPreference {
+  userId            String
+  type              NotificationType
+  inApp             Boolean          @default(true)
+  email             Boolean          @default(false)
+  whatsapp          Boolean          @default(false)
+  whatsappConsentAt DateTime?
+  updatedAt         DateTime         @updatedAt
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, type])
+}
+
+model NotificationDelivery {
+  invitationId       String?
+  invitationSentAt   DateTime?
+  invitation         CompanyInvitation? @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  partyId            String?
+  titleId            String?
+  ruleId             String?
+  expirationSnapshot DateTime?          @db.Date
+  templateId         String?
+  amount             Decimal?           @db.Decimal(12, 2)
+  party              Party?             @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  titleRecord        Title?             @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  rule               ReminderRule?      @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  id                 String             @id @default(uuid())
+  eventId            String
+  userId             String?
+  companyId          String
+  type               NotificationType
+  title              String
+  description        String
+  channel            MessageChannel
+  status             String             @default("PENDING")
+  attempts           Int                @default(0)
+  availableAt        DateTime           @default(now())
+  lockedUntil        DateTime?
+  /// Motivo curto, em português, da falha do envio.
+  failureReason      String?
+  createdAt          DateTime           @default(now())
+  user               User?              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company            Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, channel])
+  @@index([status, availableAt])
+  @@index([companyId, createdAt])
+}
+
+/// Pedidos de consentimento por WhatsApp enviados, para limitar o reenvio.
+model PartyConsentRequest {
+  id        String   @id @default(uuid())
+  partyId   String
+  createdAt DateTime @default(now())
+  party     Party    @relation(fields: [partyId], references: [id], onDelete: Cascade)
+
+  @@index([partyId, createdAt])
+}
+
+/// Consentimento de WhatsApp do membro em cada empresa: só a recusa bloqueia os avisos.
+model MemberConsent {
+  companyId String
+  userId    String
+  status    ConsentStatus
+  source    ConsentSource
+  changedAt DateTime      @default(now())
+  company   Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, userId])
+}
+
+model PartyConsent {
+  partyId     String
+  channel     MessageChannel
+  status      ConsentStatus
+  source      ConsentSource
+  changedAt   DateTime       @default(now())
+  actorUserId String?
+  party       Party          @relation(fields: [partyId], references: [id], onDelete: Cascade)
+
+  @@id([partyId, channel])
+}
+
+/// Aviso disparado por um evento (título criado, baixa), sem momento nem dias.
+model EventRule {
+  id         String       @id @default(uuid())
+  companyId  String
+  kind       ReminderKind
+  event      EventKind
+  isActive   Boolean      @default(true)
+  templateId String?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  company    Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, kind, event])
+}
+
+model ReminderRule {
+  id         String                 @id @default(uuid())
+  companyId  String
+  kind       ReminderKind
+  timing     ReminderTiming
+  days       Int
+  isActive   Boolean                @default(true)
+  templateId String?
+  createdAt  DateTime               @default(now())
+  updatedAt  DateTime               @updatedAt
+  company    Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  deliveries NotificationDelivery[]
+
+  @@unique([companyId, kind, timing, days])
+  @@index([companyId, kind])
+}
+
+model WhatsAppCustomerWindow {
+  connectionId   String
+  recipientPhone String
+  lastInboundAt  DateTime
+  connection     WhatsAppConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, recipientPhone])
+}
+
+enum WhatsAppTemplatePurpose {
+  invitation
+  notification
+  consent
+  reminder_due
+  reminder_overdue
+  title_created
+  title_settled
+  charge
+}
+
+enum WhatsAppAutoReplyKind {
+  ACCEPTED
+  REFUSED
+}
+
+/// Resposta enviada dentro da janela de 24 horas depois de o cliente aceitar ou recusar.
+model WhatsAppAutoReply {
+  companyId String
+  kind      WhatsAppAutoReplyKind
+  text      String
+  button    String
+  updatedAt DateTime              @updatedAt
+  company   Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, kind])
+}
+
+model WhatsAppTemplateBinding {
+  connectionId String
+  purpose      WhatsAppTemplatePurpose
+  templateId   String
+  name         String
+  language     String
+  connection   WhatsAppConnection      @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, purpose])
+}
+
+model WhatsAppTemplateMedia {
+  id           String             @id @default(uuid())
+  connectionId String
+  handle       String
+  format       String
+  createdAt    DateTime           @default(now())
+  connection   WhatsAppConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([connectionId, createdAt])
+}
+
+// Evolution templates belong to the company and survive reconnection.
+model WhatsAppLocalTemplate {
+  id          String   @id @default(uuid())
+  companyId   String
+  name        String
+  language    String
+  content     Json
+  headerMedia String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, name, language])
+}
+
+enum WhatsAppMessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum WhatsAppMessageKind {
+  TEXT
+  TEMPLATE
+  OTHER
+}
+
+model WhatsAppMessage {
+  id                String                   @id @default(uuid())
+  connectionId      String
+  companyId         String
+  contactPhone      String
+  direction         WhatsAppMessageDirection
+  kind              WhatsAppMessageKind
+  body              String
+  providerMessageId String?
+  sentAt            DateTime
+  createdAt         DateTime                 @default(now())
+  connection        WhatsAppConnection       @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, providerMessageId])
+  @@index([companyId, connectionId, contactPhone, sentAt])
+}
+
+enum WhatsAppVariableSource {
+  MANUAL
+  RECIPIENT_NAME
+  RECIPIENT_PHONE
+  REQUEST_TITLE
+  REQUEST_DETAIL
+  FIXED
+  OWNER_FIRST_NAME
+  COMPANY_NAME
+  TITLE_DESCRIPTION
+  TITLE_AMOUNT
+  TITLE_DUE_DATE
+  PAYMENT_LINK
+  RECIPIENT_EMAIL
+  ACTION_LINK
+}
+
+/// Link do Kontal que preenche o botão de site de um template.
+model WhatsAppTemplateButtonLink {
+  companyId   String
+  templateId  String
+  buttonIndex Int
+  source      WhatsAppVariableSource
+  company     Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, templateId, buttonIndex])
+}
+
+model WhatsAppTemplateVariable {
+  companyId  String
+  templateId String
+  position   Int
+  source     WhatsAppVariableSource
+  value      String?
+  fallback   String?
+  company    Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, templateId, position])
+}
+
+/// Etapas únicas de scripts de deploy já executadas neste banco.
+model ScriptRun {
+  name  String   @id
+  ranAt DateTime @default(now())
 }

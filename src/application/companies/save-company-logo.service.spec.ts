@@ -10,7 +10,11 @@ const companies = {
     update: vi.fn(),
     list: vi.fn(),
 } satisfies ICompanyProfileRepository;
-const storage = { signUpload: vi.fn(), isOwnLogoUrl: vi.fn() } satisfies ICompanyLogoStorage;
+const storage = {
+    upload: vi.fn(),
+    isOwnLogoUrl: vi.fn(),
+    remove: vi.fn(),
+} satisfies ICompanyLogoStorage;
 const service = new SaveCompanyLogoService(companies, storage);
 const url = 'https://res.cloudinary.com/demo/image/upload/v1/kontal/companies/c1/logo.png';
 

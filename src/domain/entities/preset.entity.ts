@@ -7,7 +7,7 @@ import {
 } from '@/domain/ledger/preset-roles.js';
 import { optionalText, requiredText } from '@/domain/required-text.js';
 
-export interface PresetRow {
+interface PresetRow {
     id: string;
     billingPlanId: string;
     name: string;

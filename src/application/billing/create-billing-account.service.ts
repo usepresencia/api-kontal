@@ -22,7 +22,7 @@ import {
     BILLING_PLAN_REPOSITORY,
 } from '@/infrastructure/persistence/persistence.tokens.js';
 
-export interface CreateBillingAccountInput {
+interface CreateBillingAccountInput {
     billingPlanId: string;
     parentId?: string | null;
     name: string;

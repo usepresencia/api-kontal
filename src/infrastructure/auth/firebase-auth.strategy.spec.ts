@@ -37,7 +37,11 @@ beforeEach(() => {
 
 describe('FirebaseAuthStrategy', () => {
     it('orquestra token → usuário → papel → sessão e devolve o SessionUser', async () => {
-        await expect(strategy.validate(withBearer)).resolves.toBe(session);
+        await expect(strategy.validate(withBearer)).resolves.toEqual({
+            ...session,
+            emailVerified: false,
+            authenticatedEmail: decoded.email,
+        });
         expect(verifier.verify).toHaveBeenCalledWith('tok');
         expect(provisioner.provision).toHaveBeenCalledWith(decoded);
         expect(platformRoles.resolve).toHaveBeenCalledWith('u1', 'INTERNAL_ADMIN');
@@ -58,7 +62,7 @@ describe('FirebaseAuthStrategy', () => {
         expect(order).toEqual(['reconcile', 'assemble']);
     });
 
-    it('sem a claim, o alinhamento recebe undefined (e remove os acessos)', async () => {
+    it('sem a claim, o alinhamento recebe undefined para reconciliar os vínculos de origem CLAIM)', async () => {
         await strategy.validate(withBearer);
         expect(reconciler.reconcile).toHaveBeenCalledWith('u1', undefined);
     });

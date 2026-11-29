@@ -62,7 +62,6 @@ export class UpdateBillingAccountService {
             account.billingPlanId,
             id,
             changes.parentId ?? null,
-            // Usa a conta lida com o plano travado: a lida antes da trava pode estar desatualizada.
             ({ account: locked, newParent, descendants, siblingCodes }) =>
                 planAccountMove({
                     account: { ...locked, accountType: updated.accountType },

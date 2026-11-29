@@ -15,6 +15,6 @@ export async function requireParty(
     id: string,
 ): Promise<PartyView> {
     const view = await parties.findById(companyId, id);
-    if (!view) throw new DomainError(ErrorCode.PARTY_NOT_FOUND, 'Contraparte não encontrada');
+    if (!view) throw new DomainError(ErrorCode.PARTY_NOT_FOUND, 'Cadastro não encontrado');
     return view;
 }

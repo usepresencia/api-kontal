@@ -10,7 +10,7 @@ export interface JournalLine {
     memo: string;
 }
 
-export interface JournalEntryRow {
+interface JournalEntryRow {
     id: string;
     companyId: string;
     date: Date;

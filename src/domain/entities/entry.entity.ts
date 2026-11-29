@@ -16,6 +16,7 @@ export const PaymentMethod = {
     DEBIT: 'DEBIT',
     CREDIT: 'CREDIT',
     PIX: 'PIX',
+    BOLETO: 'BOLETO',
 } as const;
 
 export type PaymentMethod = (typeof PaymentMethod)[keyof typeof PaymentMethod];

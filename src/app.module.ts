@@ -1,3 +1,10 @@
+import { AsaasModule } from '@/presentation/asaas/asaas.module.js';
+import { ConsentModule } from '@/presentation/consent/consent.module.js';
+import { RemindersModule } from '@/presentation/reminders/reminders.module.js';
+import { NotificationsModule } from '@/presentation/notifications/notifications.module.js';
+import { InvitationsModule } from '@/presentation/invitations/invitations.module.js';
+import { MessagingModule } from '@/infrastructure/messaging/messaging.module.js';
+import { WhatsAppModule } from '@/presentation/whatsapp/whatsapp.module.js';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
@@ -26,6 +33,13 @@ import { ReportsModule } from '@/presentation/reports/reports.module.js';
         ErrorLogModule,
         TenantAccessModule,
         AuthModule,
+        InvitationsModule,
+        WhatsAppModule,
+        NotificationsModule,
+        RemindersModule,
+        ConsentModule,
+        AsaasModule,
+        MessagingModule,
         CompaniesModule,
         BillingModule,
         LedgerModule,

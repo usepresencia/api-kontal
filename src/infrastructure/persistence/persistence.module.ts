@@ -1,4 +1,36 @@
+import { PENDING_SETTLEMENT_REPOSITORY } from '@/domain/asaas/pending-settlement.repository.interface.js';
+import { PendingSettlementPrismaRepository } from '@/infrastructure/persistence/pending-settlement.prisma.repository.js';
+import { ASAAS_WEBHOOK_EVENT_REPOSITORY } from '@/domain/asaas/asaas-webhook-event.repository.interface.js';
+import { AsaasWebhookEventPrismaRepository } from '@/infrastructure/persistence/asaas-webhook-event.prisma.repository.js';
+import { TITLE_CHARGE_REPOSITORY } from '@/domain/asaas/title-charge.repository.interface.js';
+import { TitleChargePrismaRepository } from '@/infrastructure/persistence/title-charge.prisma.repository.js';
+import { ASAAS_INTEGRATION_REPOSITORY } from '@/domain/asaas/asaas-integration.repository.interface.js';
+import { AsaasIntegrationPrismaRepository } from '@/infrastructure/persistence/asaas-integration.prisma.repository.js';
+import { MEMBER_CONSENT_REPOSITORY } from '@/domain/consent/member-consent.repository.interface.js';
+import { PARTY_CONSENT_REPOSITORY } from '@/domain/consent/party-consent.repository.interface.js';
+import { MemberConsentPrismaRepository } from './member-consent.prisma.repository.js';
+import { PartyConsentPrismaRepository } from './party-consent.prisma.repository.js';
+import { EVENT_RULE_REPOSITORY } from '@/domain/reminders/event-rule.repository.interface.js';
+import { EventRulePrismaRepository } from './event-rule.prisma.repository.js';
+import { REMINDER_RULE_REPOSITORY } from '@/domain/reminders/reminder-rule.repository.interface.js';
+import { REMINDER_SCHEDULE_REPOSITORY } from '@/domain/reminders/reminder-schedule.repository.interface.js';
+import { ReminderSchedulePrismaRepository } from './reminder-schedule.prisma.repository.js';
+import { REMINDER_DELIVERY_READ_REPOSITORY } from '@/domain/reminders/reminder-delivery.read-repository.interface.js';
+import { ReminderDeliveryReadPrismaRepository } from './reminder-delivery.read.prisma.repository.js';
+import { ReminderRulePrismaRepository } from './reminder-rule.prisma.repository.js';
+import { MESSAGE_DELIVERY_REPOSITORY } from '@/domain/notifications/message-delivery.repository.interface.js';
+import { MessageDeliveryPrismaRepository } from './message-delivery.prisma.repository.js';
+import { NOTIFICATION_PREFERENCES } from '@/domain/notifications/notification-preference.interface.js';
+import { NotificationPreferencesPrismaRepository } from './notification-preferences.prisma.repository.js';
+import { INVITATION_UNIT_OF_WORK } from '@/domain/invitations/invitation-unit-of-work.interface.js';
+import { InvitationPrismaUnitOfWork } from '@/infrastructure/persistence/invitation.prisma.unit-of-work.js';
+import { INVITATION_REPOSITORY } from '@/domain/invitations/invitation.repository.interface.js';
+import { NOTIFICATION_REPOSITORY } from '@/domain/notifications/notification.repository.interface.js';
+import { InvitationPrismaRepository } from '@/infrastructure/persistence/invitation.prisma.repository.js';
+import { NotificationPrismaRepository } from '@/infrastructure/persistence/notification.prisma.repository.js';
 import { Global, Module } from '@nestjs/common';
+import { EMAIL_ACCESS_REPOSITORY } from '@/domain/auth/email-access.repository.interface.js';
+import { EmailAccessPrismaRepository } from './email-access.prisma.repository.js';
 import { PeriodClosingReadPrismaRepository } from '@/infrastructure/persistence/period-closing-read.prisma.repository.js';
 import { CashFlowPrismaRepository } from '@/infrastructure/persistence/cash-flow.prisma.repository.js';
 import { AccountLedgerPrismaRepository } from '@/infrastructure/persistence/account-ledger.prisma.repository.js';
@@ -47,6 +79,25 @@ import { UserPrismaRepository } from '@/infrastructure/persistence/user.prisma.r
 @Global()
 @Module({
     providers: [
+        { provide: EMAIL_ACCESS_REPOSITORY, useClass: EmailAccessPrismaRepository },
+        { provide: PENDING_SETTLEMENT_REPOSITORY, useClass: PendingSettlementPrismaRepository },
+        { provide: ASAAS_WEBHOOK_EVENT_REPOSITORY, useClass: AsaasWebhookEventPrismaRepository },
+        { provide: TITLE_CHARGE_REPOSITORY, useClass: TitleChargePrismaRepository },
+        { provide: ASAAS_INTEGRATION_REPOSITORY, useClass: AsaasIntegrationPrismaRepository },
+        { provide: MESSAGE_DELIVERY_REPOSITORY, useClass: MessageDeliveryPrismaRepository },
+        { provide: PARTY_CONSENT_REPOSITORY, useClass: PartyConsentPrismaRepository },
+        { provide: MEMBER_CONSENT_REPOSITORY, useClass: MemberConsentPrismaRepository },
+        { provide: EVENT_RULE_REPOSITORY, useClass: EventRulePrismaRepository },
+        { provide: REMINDER_RULE_REPOSITORY, useClass: ReminderRulePrismaRepository },
+        {
+            provide: REMINDER_DELIVERY_READ_REPOSITORY,
+            useClass: ReminderDeliveryReadPrismaRepository,
+        },
+        { provide: REMINDER_SCHEDULE_REPOSITORY, useClass: ReminderSchedulePrismaRepository },
+        { provide: NOTIFICATION_PREFERENCES, useClass: NotificationPreferencesPrismaRepository },
+        { provide: INVITATION_UNIT_OF_WORK, useClass: InvitationPrismaUnitOfWork },
+        { provide: INVITATION_REPOSITORY, useClass: InvitationPrismaRepository },
+        { provide: NOTIFICATION_REPOSITORY, useClass: NotificationPrismaRepository },
         { provide: USER_REPOSITORY, useClass: UserPrismaRepository },
         { provide: COMPANY_REPOSITORY, useClass: CompanyPrismaRepository },
         { provide: COMPANY_PROFILE_REPOSITORY, useClass: CompanyProfilePrismaRepository },
@@ -70,6 +121,22 @@ import { UserPrismaRepository } from '@/infrastructure/persistence/user.prisma.r
         { provide: PERIOD_CLOSING_READ_REPOSITORY, useClass: PeriodClosingReadPrismaRepository },
     ],
     exports: [
+        EMAIL_ACCESS_REPOSITORY,
+        PENDING_SETTLEMENT_REPOSITORY,
+        ASAAS_WEBHOOK_EVENT_REPOSITORY,
+        TITLE_CHARGE_REPOSITORY,
+        ASAAS_INTEGRATION_REPOSITORY,
+        MESSAGE_DELIVERY_REPOSITORY,
+        PARTY_CONSENT_REPOSITORY,
+        MEMBER_CONSENT_REPOSITORY,
+        EVENT_RULE_REPOSITORY,
+        REMINDER_RULE_REPOSITORY,
+        REMINDER_DELIVERY_READ_REPOSITORY,
+        REMINDER_SCHEDULE_REPOSITORY,
+        NOTIFICATION_PREFERENCES,
+        INVITATION_UNIT_OF_WORK,
+        INVITATION_REPOSITORY,
+        NOTIFICATION_REPOSITORY,
         USER_REPOSITORY,
         COMPANY_REPOSITORY,
         COMPANY_PROFILE_REPOSITORY,

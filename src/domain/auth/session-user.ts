@@ -12,6 +12,8 @@ interface SessionUserBase {
     userId: string;
     firebaseUid: string;
     email: string;
+    emailVerified?: boolean;
+    authenticatedEmail?: string;
     name: string;
     avatarUrl: string | null;
     phone: string | null;

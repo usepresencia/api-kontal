@@ -105,6 +105,30 @@ npm run commit
 
 Commits fora do padrão não passam no CI (`commitlint`).
 
+## Provisionamento por outros sistemas
+
+Com a chave `PROVISIONING_API_KEY` (cabeçalho `X-Service-Key`), o console do Presencia cria o acesso
+dos clientes do plano Kontal. As rotas são idempotentes pela chave `eventId`.
+
+- `POST /provisioning/companies` cria a empresa (pelo CNPJ), aplica o plano de contas de tecnologia
+  e dá acesso de dono ao e-mail informado. O console só informa nome, CNPJ e dono; abertura, CNAE,
+  regime, telefone e endereço entram com valores provisórios (`A informar`) para o dono completar em
+  Meu perfil > Empresa.
+- `POST /provisioning/access` e `POST /provisioning/access/revoke` dão e tiram o acesso a uma
+  empresa que já existe.
+
+## Convite com link
+
+Cada convite tem um link próprio, `<KONTAL_WEB_URL>/convites/<token>`, enviado por e-mail e
+WhatsApp. O token é guardado cifrado (`ENCRYPTION_KEY`) e pelo hash; reenviar gera outro e o
+anterior deixa de valer.
+
+- `GET /public/invitations/:token`: empresa, papel, e-mail mascarado e se a conta já tem senha.
+- `POST /public/invitations/:token/session`: para quem ainda não tem senha, cria a conta se
+  preciso e devolve um ID token (custom token trocado na Identity Toolkit). Exige
+  `FIREBASE_WEB_API_KEY`; sem ela responde 503 e o convidado entra pelo login.
+- `POST /auth/password`: define a senha de quem entrou pelo link (só se a conta ainda não tem).
+
 ## Rodando localmente
 
 ```bash
@@ -134,3 +158,215 @@ Emulators, que o `npm run test:e2e` sobe e desliga sozinho; requer Java 21+):
 ```bash
 docker compose up -d db && npm run prisma:deploy && npm run test:e2e
 ```
+
+## Mensageria e WhatsApp
+
+Para usar o template de e-mail das notificações, configure
+`MAILTRAP_NOTIFICATION_TEMPLATE_UUID` com o UUID do template no Mailtrap. O template
+recebe `titulo_email`, `preheader`, `categoria_notificacao`, `id_notificacao`,
+`titulo_notificacao`, `resumo_notificacao`, `status_notificacao`, `greeting`, `nome`, `mensagem`,
+`titulo_detalhes`, `detalhes`, `detalhes_html`, `url_acao`, `texto_botao`, `url_preferencias` e `ano`.
+`detalhes` traz as informações do título numa linha, separadas por " · "; `detalhes_html` traz as mesmas, uma por linha, com o rótulo destacado, e deve ser usada com três chaves (`{{{detalhes_html}}}`) no template, porque já vem escapada. `greeting` é "Bom dia" (06:00–12:00), "Boa tarde" (12:01–19:00) ou "Boa noite", pelo horário de Brasília no momento do envio. Os dados vêm da entrega: título e descrição do aviso, categoria e status do evento,
+ID da entrega, nome do destinatário e ano atual no fuso de São Paulo.
+Para usuários, os dois botões usam links pessoais de acesso em `/acesso-email`,
+com tokens independentes, de uso único e válidos por 24 horas. Só o hash fica no
+banco. O resgate por `POST /public/email-access/session` revalida o e-mail, a conta
+Firebase, o vínculo e a empresa ativa antes de abrir a sessão. `url_acao` abre a
+home (ou o título com baixa pendente); `url_preferencias` abre diretamente
+`/meu-perfil?secao=notificacoes&painel=preferencias`, onde o usuário pode desligar
+avisos por tipo e canal. Este acesso exige `FIREBASE_WEB_API_KEY` configurada e a
+migration `20261117150000_email_access_grants` aplicada. O token vai no fragmento
+do link, é retirado da barra ao abrir a página e só é consumido por POST.
+Links expirados ou já usados permitem continuar pelo login normal.
+Clientes/fornecedores recebem o descadastro assinado em `url_preferencias`, sem
+ganhar uma sessão de usuário da empresa. Para a contraparte, `url_acao` leva ao pagamento
+quando disponível; caso contrário, permite gerenciar os avisos. Sem esse UUID,
+o envio continua em texto simples. Convites usam `MAILTRAP_INVITATION_TEMPLATE_UUID`
+e suas variáveis próprias.
+
+Os convites e as notificações externas usam uma outbox PostgreSQL gravada na mesma
+transação do evento. O dispatcher encaminha os registros ao BullMQ (`outbound-messages`,
+prefixo `kontal`) a cada dez segundos. O worker usa três tentativas com intervalo
+exponencial, revalida empresa, acesso e preferências e registra o resultado no banco.
+A resposta de criação/reenvio do convite informa `deliveryStatus: PENDING`; isso ainda
+não significa que o provedor aceitou a mensagem. Jobs contêm somente o ID da entrega.
+
+Configure `REDIS_URL` e inicie `docker compose up -d redis` no desenvolvimento.
+`KONTAL_REDIS_PORT` permite outra porta local quando já houver Redis de outro projeto.
+Use Redis persistente com política `noeviction` em produção. Sem Redis, a outbox
+permanece pendente e pode ser retomada. Workers podem escalar com novas instâncias
+da API; a identidade do job e a reserva atômica no banco evitam consumo concorrente.
+O transporte é pelo menos uma vez: se o provedor aceitar uma mensagem e a resposta
+se perder, uma repetição pode ocorrer. Não há garantia de envio externo exatamente uma vez.
+
+`GET/PUT /notifications/preferences` edita as preferências da identidade autenticada,
+compartilhadas entre suas empresas. Notificações automáticas por WhatsApp exigem
+preferência habilitada. Convites por WhatsApp dispensam esse opt-in e usam o telefone
+salvo na conta identificada pelo e-mail; o formulário não escolhe um número arbitrário.
+Novos eventos para clientes/fornecedores devem reutilizar a outbox e os transportes,
+com política própria de destinatário e autorização.
+
+Para conectar via Evolution, configure `API_PUBLIC_URL` (incluindo `/api/v1`),
+`EVOLUTION_API_URL`, `EVOLUTION_API_KEY` e `EVOLUTION_WEBHOOK_SECRET` (32+ caracteres).
+As instâncias usam `kontal-<UUID>` e callback autenticado por segredo derivado para cada
+conexão. Somente o proprietário gerencia a conexão da empresa.
+
+A conexão oficial usa Embedded Signup do mesmo app Meta do Presencia. Configure
+`META_APP_ID`, `META_APP_SECRET`, `META_CONFIG_ID`, `ENCRYPTION_KEY` (32 bytes em hexadecimal),
+`WHATSAPP_ROUTER_URL` (base da api-presencia com `/api/v1`) e `WHATSAPP_ROUTING_SECRET`.
+Autorize a origem da web Kontal no app Meta. O callback principal da Meta permanece no Presencia.
+Antes de habilitar o Kontal, publique a migration e o roteador da api-presencia, com
+o mesmo `WHATSAPP_ROUTING_SECRET` e `KONTAL_WHATSAPP_WEBHOOK_URL` apontando para
+`<API_PUBLIC_URL>/webhooks/whatsapp/meta`. O registro compartilhado impede o mesmo
+número de ser reservado pelos dois produtos. O roteador repassa somente sinais de
+saúde da conexão e metadados mínimos de mensagens recebidas (ID, remetente e horário),
+sem conteúdo ou contatos; o processamento contábil de mensagens recebidas será uma etapa separada.
+
+No envio pela Meta, a última mensagem recebida do destinatário abre uma janela de
+24 horas por conexão/empresa. Webhooks assinados atualizam esse horário de forma
+monotônica: reentregas antigas, status de entrega, ecos de saída e horários futuros
+não reabrem a janela. O worker consulta o horário no disparo, incluindo cada repetição.
+Com janela aberta, envia texto livre; sem histórico ou com janela encerrada, usa template.
+Uma recusa explícita de texto por janela fechada permite a tentativa com template;
+falhas de rede não disparam uma segunda mensagem no mesmo processamento.
+Mensagens enviadas pela empresa não renovam a janela.
+
+Os templates usados em cada envio são os escolhidos em Meu perfil > WhatsApp > Templates.
+Cada variável do corpo é preenchida pelo mapeamento (campo do Kontal ou texto fixo), e o
+botão de site leva um link do Kontal (`<KONTAL_WEB_URL>/{{1}}`, com o link de acesso ou de
+pagamento). Credenciais dos provedores e tokens cifrados nunca são retornados à web nem
+armazenados nos jobs.
+
+O teste real de fila é opcional e exige Redis local com namespace temporário próprio:
+`TEST_REDIS_URL=redis://127.0.0.1:6379 npm test -- src/infrastructure/messaging/bull-message-queue.spec.ts`.
+
+### Templates no perfil
+
+O proprietário gerencia templates em Meu perfil → WhatsApp → Templates para
+conexões Meta e Evolution: busca em tempo real, filtros, criação, edição,
+duplicação, exclusão com confirmação e seleção do uso no campo de cada modelo.
+As rotas `/company/whatsapp/templates` mantêm o isolamento por empresa e o
+acesso exclusivo do proprietário. IDs Meta são numéricos; modelos locais usam UUID.
+
+Na API oficial, catálogo, aprovação e status vêm da Meta. Os nomes têm namespace
+do produto/empresa para separar catálogos em um mesmo WABA. Os exemplos de todas
+as variáveis são obrigatórios antes da submissão. Templates de autenticação
+continuam usando o formato OTP da Meta. A seleção é revalidada no envio e a
+janela de 24 horas continua restrita ao fluxo Meta.
+
+Na Evolution, os modelos são persistidos no Kontal por empresa e ficam `READY`
+ao salvar, sem submissão ou aprovação na Meta. Permanecem salvos ao desconectar
+e reconectar o número; a seleção de uso pertence à conexão e precisa ser refeita
+após uma reconexão. Editar ou excluir limpa a seleção para evitar disparos com
+uma configuração que foi alterada. O envio consulta o modelo selecionado,
+preenche as variáveis com os dados do evento e usa a Evolution sem consultar a
+janela de 24 horas. Sem modelo selecionado, conserva o texto padrão do evento.
+
+Para convites, as quatro variáveis representam nome, empresa, e-mail e link.
+Para notificações, são título, descrição e link. O vínculo aceita modelos de
+utilidade compatíveis com essa quantidade de variáveis. As variáveis de ambiente
+de template permanecem como fallback apenas no transporte Meta.
+
+O editor aceita texto, cabeçalho, rodapé, mídia e botões estáticos. Imagens PNG/JPEG
+têm limite de 5 MB; vídeos MP4 e PDFs, 16 MB. Na Meta, o upload é resumível e o
+handle fica restrito ao servidor. Na Evolution, o upload temporário é validado
+pelo conteúdo, limitado à conexão e copiado para o armazenamento privado do
+modelo ao salvar; expirar o upload não invalida o modelo. A listagem nunca retorna
+os dados binários. A Evolution aceita até três respostas rápidas ou dois botões
+CTA (link/telefone), sem misturar respostas com CTA. Imagem pode acompanhar botões;
+vídeo e PDF são enviados sem botões. Templates sem botões usam texto ou mídia.
+Um resultado incerto no envio interativo não provoca um segundo envio em texto.
+
+A migration `20261110010000_evolution_local_templates` cria somente a tabela de
+modelos locais e sua relação com a empresa. Segue o fluxo normal de migrations
+no boot da API pelo CD; não exige alterar a stack Evolution nem o pipeline.
+
+No desenvolvimento, o Evolution pode ser acessado por túnel SSH local; neste
+ambiente `EVOLUTION_WEBHOOK_ENABLED=false` desativa callbacks para localhost,
+e a UI confirma o pareamento consultando o provedor. Em produção, a variável
+padrão é `true`. O QR expira visualmente, mas a consulta continua enquanto a tela
+estiver aberta, permitindo reconhecer um pareamento concluído no celular.
+
+### Lembretes de vencimento
+
+O proprietário define em Meu perfil → Notificações → Lembretes de vencimento
+quando o Kontal avisa. Cada regra tem um momento (`BEFORE`, `ON_DUE` ou `AFTER`) e
+dias (1 a 30; `ON_DUE` não usa dias), em até cinco regras por tipo, com um
+template escolhido entre os compatíveis. Contas a pagar avisam os proprietários;
+contas a receber avisam a contraparte do título. A empresa começa com o padrão
+(pagar: 3 dias antes e no dia; receber: 3 dias antes, no dia e 3 dias depois) e
+as rotas ficam em `/company/reminder-rules` e `/company/reminder-deliveries`,
+exclusivas do proprietário.
+
+Um job diário às 08:00 de São Paulo (BullMQ, no mesmo Redis da mensageria)
+cria as entregas. Cada envio tem a identidade `título:momento:dias:destinatário`,
+e a unicidade `(evento, canal)` impede repetição se o job rodar de novo ou se
+recuperar a véspera. No envio, o título (em aberto, mesmo vencimento), a regra e o
+consentimento são revalidados; se algo mudou, a entrega é cancelada. Contraparte
+sem canal permitido gera um registro "Sem canal" no histórico, sem erro.
+
+### Consentimento da contraparte
+
+- **E-mail:** presumido. Todo e-mail leva um link assinado de descadastro
+  (`/descadastro` na web, `POST /public/consent/unsubscribe/:token` na API) e os
+  cabeçalhos `List-Unsubscribe` e `List-Unsubscribe-Post`. A chave do link deriva de
+  `ENCRYPTION_KEY`; não há variável nova.
+- **WhatsApp:** explícito. Ao cadastrar um cliente com telefone, e com o WhatsApp da
+  empresa conectado, sai o pedido de consentimento (template `consent`) com os botões
+  Aceito e Não quero. Só o clique em um botão altera o estado; texto digitado é
+  ignorado. A contraparte é achada pelo telefone de quem enviou e pela conexão.
+  Cada resposta traz o botão oposto (Parar lembretes, Receber lembretes) e usa as
+  respostas automáticas da empresa, editáveis em Meu perfil → WhatsApp → Respostas.
+- **Dono:** corrige o consentimento pelos checkboxes do cadastro; reativar quem optou
+  por sair exige confirmação e o registro guarda a origem (`OWNER`).
+
+Ao conectar o WhatsApp, o Kontal cria os templates padrão (pedido de consentimento,
+lembrete de vencimento e aviso de atraso) e as respostas automáticas, sem
+sobrescrever o que a empresa já editou. Na API oficial os templates seguem para
+aprovação da Meta e só são vinculados depois de aprovados; a Meta pode reclassificar
+um template como marketing, o que o torna incompatível até o dono ajustá-lo.
+
+## Cobranças pelo Asaas
+
+Cada empresa recebe na **própria conta Asaas**: o dono cola a chave em Meu perfil →
+Integrações. O Kontal gera a cobrança dos títulos a receber, envia o link de pagamento
+ao cliente e dá a baixa sozinho quando o Asaas avisa o pagamento.
+
+- **Conexão** (`/company/integrations/asaas`, só `OWNER`): valida a chave, guarda-a
+  cifrada com `ENCRYPTION_KEY` (contexto `<companyId>:asaas`) e **nunca a devolve** (a
+  API mostra só os 4 últimos caracteres). O webhook é registrado no Asaas com um token
+  por empresa; só o hash do token é guardado. Se o registro falhar, a resposta traz a
+  URL e o token para colar no painel do Asaas. O dono escolhe a conta de caixa do plano
+  que representa o saldo no Asaas e os meios aceitos (PIX, boleto, cartão de crédito).
+- **Cobrança:** título a receber gera uma cobrança por título (`/titles/:id/charge`),
+  ao criar o título (padrão da integração ou pedido do formulário) ou depois. Com um
+  só meio, a cobrança já nasce nele; com vários, o cliente escolhe na página
+  `/pagar/<token>` do web. Baixa manual cancela a cobrança (parcial: reemite com o
+  saldo e o mesmo link); excluir o título também a cancela.
+- **Webhook** (`POST /public/integrations/asaas/webhook/:integrationId`): autentica
+  pelo cabeçalho `asaas-access-token`, grava o evento (dedupe por id) e responde 200.
+  A fila processa: o Kontal consulta o pagamento no Asaas e dá a baixa pelo valor
+  principal e pelos juros/multa (conta `interestIncome` do histórico padrão), no meio
+  realmente usado e na conta de caixa da integração. A baixa acontece **uma única
+  vez** por cobrança. Uma conferência horária recupera pagamentos cujo webhook se
+  perdeu.
+- **Pendências:** o que não pode ser lançado (falta a conta de juros no histórico
+  padrão, período fechado, título já baixado, valor diferente do cobrado) vira uma
+  pendência, avisa o dono (sino, e-mail e WhatsApp, repetindo a cada 24 horas) e abre
+  no título, com a correção em um clique: copiar o vínculo de outro histórico padrão
+  do plano, escolher uma conta compatível ou criar a conta padrão. Nada é vinculado
+  sem a confirmação do dono; ao corrigir, as baixas pendentes são reprocessadas.
+- **Mensagens:** lembretes e avisos de título criado levam o link como 5ª variável do
+  template `kontal_cobranca` (conexões antigas sem esse template seguem com o aviso
+  comum). O e-mail traz o link no texto e como ação, mantendo o descadastro.
+- **Desenvolvimento:** `ASAAS_SIMULATED=true` troca o Asaas por um simulador em
+  memória (recusado com `NODE_ENV=production`). Com ele a chave pode ser qualquer
+  texto e o botão "Simular pagamento" do título dispara o mesmo fluxo do webhook real
+  (`POST /company/integrations/asaas/dev/titles/:id/simulate-payment`).
+
+Pendências conhecidas: botão de URL dinâmico no template (hoje o link vai no corpo da
+mensagem), taxas do Asaas e antecipação de cartão como despesa, parcelamento no cartão
+e cobrança de séries parceladas. Os nomes dos campos do Asaas (juros e multa chegam
+somados em `interestValue`; não há campo de desconto pago) foram conferidos na
+documentação, mas ainda **não** foram validados contra a conta Asaas real: valide em
+sandbox antes de ligar em produção.

@@ -22,7 +22,7 @@ export interface CompanyData {
     address: AddressInput;
 }
 
-export interface CompanyProfileRow {
+interface CompanyProfileRow {
     id: string;
     name: string;
     socialReason: string;

@@ -17,9 +17,9 @@ import {
     REPORT_ACCOUNT_REPOSITORY,
 } from '@/infrastructure/persistence/persistence.tokens.js';
 
-export const MAX_CASH_DAYS = 366;
+const MAX_CASH_DAYS = 366;
 
-export interface GetCashFlowInput {
+interface GetCashFlowInput {
     start: Date;
     end: Date;
     billingPlanId?: string;

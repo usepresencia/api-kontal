@@ -2,7 +2,7 @@ import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { requiredText } from '@/domain/required-text.js';
 
-export interface BillingPlanRow {
+interface BillingPlanRow {
     id: string;
     companyId: string;
     name: string;

@@ -43,6 +43,14 @@ export class TenantRoleResolver {
         if (!membership?.isActive) {
             throw new CodedHttpException(403, ErrorCode.FORBIDDEN, 'Acesso negado a esta empresa');
         }
+        const company = await this.companies.findById(companyId);
+        if (!company?.isActive) {
+            throw new CodedHttpException(
+                403,
+                ErrorCode.FORBIDDEN,
+                'Empresa inativa ou indisponível.',
+            );
+        }
         return membership.role;
     }
 }

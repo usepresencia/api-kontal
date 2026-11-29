@@ -199,7 +199,7 @@ describe('validações da baixa', () => {
         const title = await createTitle();
         for (const overrides of [
             { principalAmount: '10.123' },
-            { paymentMethod: 'BOLETO' },
+            { paymentMethod: 'CARTAO' },
             { paidAt: '10/10/2026' },
             { interestAmount: 5 },
         ]) {

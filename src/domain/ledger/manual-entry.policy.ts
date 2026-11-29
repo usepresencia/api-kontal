@@ -5,8 +5,8 @@ import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { JournalRefType } from '@/domain/ledger/journal-ref-type.js';
 
-export const MANUAL_LINES_MIN = 2;
-export const MANUAL_LINES_MAX = 50;
+const MANUAL_LINES_MIN = 2;
+const MANUAL_LINES_MAX = 50;
 
 const positive = (value: number) => Number.isSafeInteger(value) && value > 0;
 

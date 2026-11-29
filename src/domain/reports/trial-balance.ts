@@ -4,7 +4,7 @@ import type { TrialBalanceRow } from '@/domain/reports/ledger-rows.js';
 import type { ReportAccount } from '@/domain/reports/report-account.js';
 import { type Sided, sided } from '@/domain/reports/sided.js';
 
-export interface TrialBalanceLine {
+interface TrialBalanceLine {
     account: ReportAccount;
     openingBalance: Sided;
     debits: Cents;
@@ -12,7 +12,7 @@ export interface TrialBalanceLine {
     closingBalance: Sided;
 }
 
-export interface TrialBalanceTotals {
+interface TrialBalanceTotals {
     debits: Cents;
     credits: Cents;
     openingDebitBalances: Cents;

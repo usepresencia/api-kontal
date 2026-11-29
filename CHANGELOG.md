@@ -2,6 +2,218 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.21](https://github.com/usepresencia/api-kontal/compare/v0.0.20...v0.0.21) (2026-11-18)
+
+### Bug Fixes
+
+- **deps:** corrige vulnerabilidades altas do npm audit ([7f30d7c](https://github.com/usepresencia/api-kontal/commit/7f30d7c6d3f70eb17aa6d4f386f0d8049967bd5e))
+- **deps:** regenera o lock com npm 10 para o npm ci do CI ([e6573d8](https://github.com/usepresencia/api-kontal/commit/e6573d8a275b1baec339733e40d02130d7b02b90))
+- mantém exports de tipos usados em assinaturas públicas ([5128f35](https://github.com/usepresencia/api-kontal/commit/5128f3574d684bb86fafb4b5ec3b2c89af74fef3))
+
+### [0.0.20](https://github.com/usepresencia/api-kontal/compare/v0.0.19...v0.0.20) (2026-11-17)
+
+### Features
+
+- **whatsapp:** envia a imagem de prévia do link junto do botão de site ([022f648](https://github.com/usepresencia/api-kontal/commit/022f6484910dac6b40d1767f5084f6dc1cf73549))
+
+### [0.0.19](https://github.com/usepresencia/api-kontal/compare/v0.0.18...v0.0.19) (2026-11-17)
+
+### Features
+
+- **notificacoes:** dá contexto e tom humano aos textos do e-mail ([20d84b7](https://github.com/usepresencia/api-kontal/commit/20d84b7c09ffc107c006d9ac76f84be15f69b7a6))
+- **notificacoes:** envia o template de e-mail com as variáveis da notificação ([95a4ad7](https://github.com/usepresencia/api-kontal/commit/95a4ad71147f1f421ee3a2fedf7ec664f1ab2b48))
+- **notificacoes:** mostra os detalhes do e-mail uma informação por linha ([1d3d4f3](https://github.com/usepresencia/api-kontal/commit/1d3d4f3c8b2dfe92d7593cdc88812cb6a7b58b88))
+- **notificacoes:** saúda por horário no e-mail com bom dia, boa tarde e boa noite ([4a2d631](https://github.com/usepresencia/api-kontal/commit/4a2d6315fefb6d5c496e050cc03008cfbed3c680))
+
+### Bug Fixes
+
+- **notificacoes:** chama o fornecedor do e-mail pela razão social ([3b2b301](https://github.com/usepresencia/api-kontal/commit/3b2b301fd7d7e24978b334e86cb9658b435e4f7b))
+
+### [0.0.18](https://github.com/usepresencia/api-kontal/compare/v0.0.17...v0.0.18) (2026-11-17)
+
+### Features
+
+- **consentimento:** envia o pedido do cliente pela fila de entregas ([c54ac17](https://github.com/usepresencia/api-kontal/commit/c54ac17f5b419b32c7877788bcc48e5f0aab3ecd))
+- **consentimento:** pede o consentimento do membro ao aceitar o convite ([0414b58](https://github.com/usepresencia/api-kontal/commit/0414b58d76b96929b9db069cfadd60575ab9fa35))
+- **notificacoes:** envia pelos campos do template e registra o motivo da falha ([b04cc7f](https://github.com/usepresencia/api-kontal/commit/b04cc7fc952a9dca712b676a820dfa61dae95c4b))
+- **notificacoes:** mostra avisos de movimentação e o motivo da falha nos envios recentes ([2a09187](https://github.com/usepresencia/api-kontal/commit/2a09187380bf7cb34c499f8425edc9239dfb063c))
+- **whatsapp:** lista todos os templates prontos em cada uso, com avisos ([5145259](https://github.com/usepresencia/api-kontal/commit/51452590db8960c2ef19899a9ca1af81c07e2743))
+- **whatsapp:** revalida os vínculos dos templates no deploy ([5fd7e94](https://github.com/usepresencia/api-kontal/commit/5fd7e94319fc49e3d2797779d9621e28f8fa4538))
+
+### Bug Fixes
+
+- **whatsapp:** aceita vincular o template a qualquer uso pela API ([0b6a39e](https://github.com/usepresencia/api-kontal/commit/0b6a39e6ebcafb35ffe218e40b8a473f7a077335))
+- **whatsapp:** mantém os vínculos válidos ao editar um template local ([621427b](https://github.com/usepresencia/api-kontal/commit/621427b806c590792bedeb2d0be2a3f11540876b))
+- **whatsapp:** vincula os templates padrão uma vez só e registra cada mudança ([be3d2eb](https://github.com/usepresencia/api-kontal/commit/be3d2eba9ac22044006988f14aae49e91ee0b8b1))
+
+### [0.0.17](https://github.com/usepresencia/api-kontal/compare/v0.0.16...v0.0.17) (2026-11-17)
+
+### Bug Fixes
+
+- **auth:** devolve uma sessão nova ao definir a senha pelo convite ([9b94efe](https://github.com/usepresencia/api-kontal/commit/9b94efeee0a3623fc74b172b735a7e7c354f545f))
+
+### [0.0.16](https://github.com/usepresencia/api-kontal/compare/v0.0.15...v0.0.16) (2026-11-17)
+
+### Bug Fixes
+
+- **convites:** repete conflitos de escrita do adaptador PostgreSQL ([6525098](https://github.com/usepresencia/api-kontal/commit/6525098b5f19235b29fae4aa32dcd26f736df07a))
+- **parties:** nomeia cliente, fornecedor ou os dois conforme o tipo do cadastro ([7831dc8](https://github.com/usepresencia/api-kontal/commit/7831dc8e61e36d325422f2d9c22d01e29351f85b))
+- **parties:** troca contraparte por cliente ou fornecedor nas mensagens ([e22db1b](https://github.com/usepresencia/api-kontal/commit/e22db1b396e656bee94bedc13129d15d6d50d450))
+
+### [0.0.15](https://github.com/usepresencia/api-kontal/compare/v0.0.14...v0.0.15) (2026-11-17)
+
+### Features
+
+- **convites:** abre a sessão pelo link do convite e define a senha ([4582f80](https://github.com/usepresencia/api-kontal/commit/4582f80f825a61133b63376e4e5f13033cda4403))
+- **convites:** gera o link do convite com token próprio ([5e5d6bc](https://github.com/usepresencia/api-kontal/commit/5e5d6bc980986d6fe3842196693d2c3b79d4198a))
+- **convites:** grava o acesso ao Kontal na conta ao aceitar o convite ([4f5a6ad](https://github.com/usepresencia/api-kontal/commit/4f5a6ad508a31875126b2ca8eaeb10f3d5d40a56))
+- **whatsapp:** guarda os links dos botões e o token do convite ([e532e87](https://github.com/usepresencia/api-kontal/commit/e532e87e68e3f6bb7fcee73f9b485000d95bbc47))
+- **whatsapp:** mapeia o link do botão e exige o mapeamento das variáveis ([e309bc0](https://github.com/usepresencia/api-kontal/commit/e309bc0bc71b1cf9d65a93c72bc30d486bf62a06))
+- **whatsapp:** migra templates e convites para o link do Kontal ([647e9f3](https://github.com/usepresencia/api-kontal/commit/647e9f362c4361d25f6065ff12d39c83d2e2a1fb))
+- **whatsapp:** preenche o botão de link no envio dos templates ([a4247a4](https://github.com/usepresencia/api-kontal/commit/a4247a4d1f9231e793722653382ae1e7377ccf38))
+- **whatsapp:** salva botões com o link do Kontal nos templates ([ab9a07a](https://github.com/usepresencia/api-kontal/commit/ab9a07ae18bd8ca0a288635eae78af2e1429b86e))
+
+### Bug Fixes
+
+- **convites:** devolve o papel que vale no aceite e trata o clique duplo no link ([a7a9569](https://github.com/usepresencia/api-kontal/commit/a7a956922b545554a15f37265140312f4d4f44f7))
+- **convites:** marca o e-mail do convite como verificado ao entrar pelo link ([7e93042](https://github.com/usepresencia/api-kontal/commit/7e930422b56e2326ab8e4461da67c57b3f8d2c29))
+- **convites:** o link só abre sessão de conta nova e o limite conta por convite ([c0a3777](https://github.com/usepresencia/api-kontal/commit/c0a37772f9824028dfe3a6489fb0f3b7d5c67968))
+- **convites:** tira o limite por IP e devolve o id do convite no link ([3867c9c](https://github.com/usepresencia/api-kontal/commit/3867c9c5231701d3db14b819804a700fef3f9521))
+- **links:** mantém o caminho do endereço do app nos links enviados ([73d11ca](https://github.com/usepresencia/api-kontal/commit/73d11ca284fdc7451a334a8728905cf6fcec9930))
+- **logs:** esconde os tokens dos links públicos nos logs de erro ([3527d2c](https://github.com/usepresencia/api-kontal/commit/3527d2cd58497fbbffa5e40766b7364641f4ac30))
+- **whatsapp:** corrige a posição do link e o mapeamento vazio na migração dos templates ([203cc21](https://github.com/usepresencia/api-kontal/commit/203cc210979cf6e4754e9edefa60578406d997ae))
+- **whatsapp:** recusa na conversa template com botão de site ([9fe7c56](https://github.com/usepresencia/api-kontal/commit/9fe7c566cd62eb7f4e451230165d48b17680282f))
+- **whatsapp:** versiona o script de migração dos links dos templates ([cefb819](https://github.com/usepresencia/api-kontal/commit/cefb8194b5af8cf762ed9686118e6a00b71bd83a))
+
+### [0.0.14](https://github.com/usepresencia/api-kontal/compare/v0.0.13...v0.0.14) (2026-11-17)
+
+### Features
+
+- **provisionamento:** cria a empresa de um cliente do console com o dono ([6837c1c](https://github.com/usepresencia/api-kontal/commit/6837c1c2d7a942ce2ee92aae61b18d7e7401c21e))
+
+### [0.0.13](https://github.com/usepresencia/api-kontal/compare/v0.0.12...v0.0.13) (2026-11-17)
+
+### Bug Fixes
+
+- **whatsapp:** liga o e-mail do convite padrão ao campo de e-mail do destinatário ([e51fb68](https://github.com/usepresencia/api-kontal/commit/e51fb688330dd487a79334a8897ac2068764aec6))
+
+### [0.0.12](https://github.com/usepresencia/api-kontal/compare/v0.0.11...v0.0.12) (2026-11-16)
+
+### [0.0.11](https://github.com/usepresencia/api-kontal/compare/v0.0.10...v0.0.11) (2026-11-16)
+
+### Features
+
+- **whatsapp:** monta os envios automáticos pelo mapeamento das variáveis ([e19e346](https://github.com/usepresencia/api-kontal/commit/e19e346ef0746f49bd8df2a964d9ef11d5040501))
+
+### Bug Fixes
+
+- **whatsapp:** aponta os botões dos templates padrão para o endereço do app ([b5f50e4](https://github.com/usepresencia/api-kontal/commit/b5f50e485cd56fee87823cca0f1f817269392dba))
+- **whatsapp:** vincula os templates padrão aprovados pela Meta no primeiro envio ([6e7e047](https://github.com/usepresencia/api-kontal/commit/6e7e047c52501d98cfd9e306c1983b60dc8d90f2))
+
+### [0.0.10](https://github.com/usepresencia/api-kontal/compare/v0.0.9...v0.0.10) (2026-11-14)
+
+### Features
+
+- **prisma:** adiciona migration para atualizar templates com botões de URL ([944fe98](https://github.com/usepresencia/api-kontal/commit/944fe980cbb2750ab0b3afee96d78e42e1688ebb))
+- **whatsapp:** adiciona suporte e obrigatoriedade de botões URL em convites e cobranças ([3f28ec4](https://github.com/usepresencia/api-kontal/commit/3f28ec4cdfe56693454f7007d7530648e9a1a642))
+
+### Bug Fixes
+
+- **notifications:** remove parâmetro não utilizado em sendWithLink ([63d6d70](https://github.com/usepresencia/api-kontal/commit/63d6d701ce6b5cf5042ae9b85cebfb8e4e30a876))
+- **test:** adiciona retry com backoff contra deadlock no resetDatabase do e2e ([e100b2d](https://github.com/usepresencia/api-kontal/commit/e100b2d095cdfefbfcb081ec99f0beed8ec7016b))
+- **whatsapp:** adiciona template padrão de convite de usuário ([c71af76](https://github.com/usepresencia/api-kontal/commit/c71af7657db04087745b9613cf938da5693a583a))
+
+### [0.0.9](https://github.com/usepresencia/api-kontal/compare/v0.0.8...v0.0.9) (2026-11-14)
+
+### Features
+
+- **cobrancas:** adiciona a página pública de pagamento ([661c64f](https://github.com/usepresencia/api-kontal/commit/661c64ffbd9e0f50a8040c93ea092b6f4643a5db))
+- **cobrancas:** adiciona a porta do gateway do Asaas e o simulador ([219b2ba](https://github.com/usepresencia/api-kontal/commit/219b2ba9d6d06cacb4cdf6048762b0d487c84de4))
+- **cobrancas:** adiciona a simulação de pagamento para desenvolvimento ([f951169](https://github.com/usepresencia/api-kontal/commit/f951169dcb3ead111e24265b37c4bedc8cf9b01f))
+- **cobrancas:** adiciona o adaptador HTTP do Asaas ([4bc97b3](https://github.com/usepresencia/api-kontal/commit/4bc97b388bfa948de659ca375dbc4f0165dbb585))
+- **cobrancas:** adiciona o esquema das cobranças do Asaas e o meio boleto ([14d8362](https://github.com/usepresencia/api-kontal/commit/14d8362eaa939e8e0b0871b78d1ed3cd1d7a0794))
+- **cobrancas:** conecta a conta Asaas de cada empresa ([e57ef77](https://github.com/usepresencia/api-kontal/commit/e57ef773b8861ae665ae057759509a7ae05c18d9))
+- **cobrancas:** corrige o histórico padrão e reprocessa baixas pendentes ([3833d88](https://github.com/usepresencia/api-kontal/commit/3833d88846222e158cf9170a3b63f15f539f5667))
+- **cobrancas:** dá baixa automática nos pagamentos do Asaas ([547f155](https://github.com/usepresencia/api-kontal/commit/547f15571072e5fb21cb96da237ee2dc99df52a2))
+- **cobrancas:** envia o link de pagamento pelo template e pelo e-mail ([a69160e](https://github.com/usepresencia/api-kontal/commit/a69160e8fac5e0eee342aa95f620f8da6546e4f4))
+- **cobrancas:** expõe as opções de cobrança para o formulário de título ([4c451f0](https://github.com/usepresencia/api-kontal/commit/4c451f06163065d6c05f16dfc7c573789eb1d26b))
+- **cobrancas:** gera, atualiza e cancela a cobrança do título ([f32b702](https://github.com/usepresencia/api-kontal/commit/f32b70275008faeb0c71fd22bbf40e8036428ae8))
+- **cobrancas:** recebe o webhook do Asaas com token por empresa ([dd46e26](https://github.com/usepresencia/api-kontal/commit/dd46e265c207dec51a761b1e4880cf2a58527a9a))
+- **cobrancas:** reconcilia cobranças e verifica o histórico padrão ao ativar ([4604df7](https://github.com/usepresencia/api-kontal/commit/4604df78df23c7fb820d80a917199518898d884d))
+- **consentimento:** adiciona descadastro de e-mail por link assinado ([ccb8469](https://github.com/usepresencia/api-kontal/commit/ccb8469ae9771171f910d39ba6a70d629da10551))
+- **consentimento:** adiciona o modelo de consentimento por canal ([58af9bd](https://github.com/usepresencia/api-kontal/commit/58af9bd4dac1afb5071736c4dce33ad29e5a4159))
+- **consentimento:** pede consentimento de WhatsApp ao cadastrar a contraparte ([f6c2484](https://github.com/usepresencia/api-kontal/commit/f6c2484a7b3e681d398356b325ba17bac8436744))
+- **consentimento:** permite ao dono corrigir o consentimento no cadastro ([5341ece](https://github.com/usepresencia/api-kontal/commit/5341ece357164669e581cb1f49b3e389145090c0))
+- **consentimento:** trata aceite, recusa e parada pelos botões do WhatsApp ([639c884](https://github.com/usepresencia/api-kontal/commit/639c884fa277f3ae4598f64c00594b66af3b8223))
+- **lembretes:** adiciona API de regras de lembrete por empresa ([8216c58](https://github.com/usepresencia/api-kontal/commit/8216c58e709c1880a667ed5debfa909047fe7a2f))
+- **lembretes:** adiciona regra pura de data-alvo e validação ([8a23d0e](https://github.com/usepresencia/api-kontal/commit/8a23d0e6b17b41b55c518dfd7ba82624f2ccade6))
+- **lembretes:** agenda e enfileira lembretes de vencimento todos os dias ([561d671](https://github.com/usepresencia/api-kontal/commit/561d6711c2e4417f7e0a95d5a0263ea4e70cbb2b))
+- **lembretes:** avisa o dono e o cliente quando um título é criado ou baixado ([a0040ca](https://github.com/usepresencia/api-kontal/commit/a0040ca30ffe4e1ef748afc4fe769e91eec561f8))
+- **lembretes:** envia lembretes de contas a receber à contraparte ([1407467](https://github.com/usepresencia/api-kontal/commit/140746784d43e05074e1dee0179658b444a81f35))
+- **lembretes:** escolhe o template de cada regra ([0d45415](https://github.com/usepresencia/api-kontal/commit/0d45415d44e7bdbebeb2982a47a8b6ea6b5d77d4))
+- **lembretes:** lista o histórico de envios de lembrete ([6b56f14](https://github.com/usepresencia/api-kontal/commit/6b56f14fbd6561925c1a8b29d38e72078aeb969c))
+- **lembretes:** valida e envia lembretes de contas a pagar ao dono ([fbaa7ba](https://github.com/usepresencia/api-kontal/commit/fbaa7bab142f4937db0232b3e8dce414f78fe7c1))
+- **notificacoes:** guarda o título de origem em cada notificação ([aae0fbd](https://github.com/usepresencia/api-kontal/commit/aae0fbd1c5672b46f093dcc8936fa9c04862b23f))
+- **prisma:** adiciona regras de lembrete e vínculos de entrega ([43c779e](https://github.com/usepresencia/api-kontal/commit/43c779e2b24dde6a5fa712aa0fc1a2afea64933a))
+- **whatsapp:** permite editar as respostas automáticas de consentimento ([8ff0121](https://github.com/usepresencia/api-kontal/commit/8ff012144491c1670b9ba6e0bada90575988fc9f))
+- **whatsapp:** provisiona os templates e respostas padrão ao conectar ([50371c5](https://github.com/usepresencia/api-kontal/commit/50371c54a053f31ab0d7d2643770f7402f5248d2))
+
+### Bug Fixes
+
+- **cobrancas:** fecha as lacunas da revisão final na baixa, na conferência e nas pendências ([e69d722](https://github.com/usepresencia/api-kontal/commit/e69d7224c62ed137f22051049818bf93cf803cd1))
+- **cobrancas:** responde com objeto quando não há integração ou cobrança ([30cbc17](https://github.com/usepresencia/api-kontal/commit/30cbc17cff2114532028772131a5f3903d30f75c))
+- **cobrancas:** usa o dia do fuso de negócio no pagamento simulado do Asaas ([b919eef](https://github.com/usepresencia/api-kontal/commit/b919eef11251e28ef3ee0ed866ad8aff31ef3492))
+- **consentimento:** aplica o clique a todas as contrapartes com o mesmo telefone ([e1ea13c](https://github.com/usepresencia/api-kontal/commit/e1ea13c5a7e35c9b0ae61279ddce9a1a2ed849df))
+- **lembretes:** aviso ao dono usa o template escolhido na regra ([b1e609e](https://github.com/usepresencia/api-kontal/commit/b1e609efb9a97cad7260fead0db1db35fa1d1d55))
+- **lembretes:** remove import não usado ([1474c6b](https://github.com/usepresencia/api-kontal/commit/1474c6b1810b8b773f97c4b596ea00f7c42499b3))
+
+### [0.0.8](https://github.com/usepresencia/api-kontal/compare/v0.0.7...v0.0.8) (2026-11-13)
+
+### Features
+
+- **convites:** envia convites por vários canais com telefone do convidado ([e92e5b8](https://github.com/usepresencia/api-kontal/commit/e92e5b8d6f827b6c4e04b93d6753f5505ea455db))
+- **notificacoes:** entrega por canal via fila com preferências ([e7301c2](https://github.com/usepresencia/api-kontal/commit/e7301c2c661b0eae2dc67e37ac10af47a8a65a2a))
+- **prisma:** adiciona modelos e migrations de WhatsApp, mensagens e convites ([b6182f8](https://github.com/usepresencia/api-kontal/commit/b6182f891e04367b5cdb9d89bf18ab9f7125e0dc))
+- **whatsapp:** adiciona domínio, clientes Evolution e Meta e serviços ([bfa15e5](https://github.com/usepresencia/api-kontal/commit/bfa15e583148f3dad1398344a80c2941ccdf7d32))
+- **whatsapp:** expõe conexões, templates, conversa e webhooks ([c03e4d8](https://github.com/usepresencia/api-kontal/commit/c03e4d8c08979b5d502aa567273730028ed5c581))
+
+### Bug Fixes
+
+- **deps:** sincroniza peer TypeScript no lockfile do CI ([7970167](https://github.com/usepresencia/api-kontal/commit/7970167ed14b7145dd5505238387340db1961e9f))
+- **whatsapp:** alinha o e2e ao serviço de envio e ao telefone do convite ([28856a0](https://github.com/usepresencia/api-kontal/commit/28856a03b4088590553f316734052c6aaf267fa0))
+- **whatsapp:** informa o telefone no convite que aguarda a janela ([90d1838](https://github.com/usepresencia/api-kontal/commit/90d1838e21bd2bfc14da350394a58a2c3badbf7f))
+
+### [0.0.7](https://github.com/usepresencia/api-kontal/compare/v0.0.6...v0.0.7) (2026-11-08)
+
+### Features
+
+- **perfil:** integra dados pessoais, convites e notificações ([af0d17f](https://github.com/usepresencia/api-kontal/commit/af0d17fbb0e8255d913fe20a370ff08f865b5b02))
+
+### Bug Fixes
+
+- **deps:** sincroniza peer TypeScript no lockfile do CI ([d0b7228](https://github.com/usepresencia/api-kontal/commit/d0b72284e95393f6f217d9ddb70e0554538a186f))
+
+### [0.0.6](https://github.com/usepresencia/api-kontal/compare/v0.0.5...v0.0.6) (2026-10-24)
+
+### Bug Fixes
+
+- **scripts:** troca os travessões dos nomes do plano de tecnologia ([e050856](https://github.com/usepresencia/api-kontal/commit/e0508569cea93394150664d7dca82111e3f2c810))
+- **series:** troca a numeração (n) pela referência de mês/ano no título ([75d5079](https://github.com/usepresencia/api-kontal/commit/75d5079b958fbebe3b6de82825afc91fe8247a52))
+- **series:** troca o formato da referência para "Ref.: mês/ano" ([1e741e7](https://github.com/usepresencia/api-kontal/commit/1e741e7b2a3ac7266e9e48c92cac449a2f61e987))
+
+### [0.0.5](https://github.com/usepresencia/api-kontal/compare/v0.0.4...v0.0.5) (2026-10-20)
+
+### Features
+
+- **auth:** alinha os vínculos à claim kontalMemberships do Firebase ([0ea249b](https://github.com/usepresencia/api-kontal/commit/0ea249baee432632d0a3ab64f5979eb846c0bdab))
+- **auth:** libera o Kontal a usuários com empresa e restringe a lista de empresas à plataforma ([2f9f5d7](https://github.com/usepresencia/api-kontal/commit/2f9f5d72476e4c659c6fd740276a2a26f303df96))
+- **provisioning:** adiciona a regra de conceder e revogar acesso por claim ([a7a85b3](https://github.com/usepresencia/api-kontal/commit/a7a85b3dcd47156bf84aa799485ea32a082e213e))
+- **provisioning:** expõe POST /provisioning/access e a revogação ([9caf502](https://github.com/usepresencia/api-kontal/commit/9caf50207937ec3496759cacc84fc430b2c9f058))
+- **provisioning:** persiste os eventos e integra o Firebase Admin e a chave de serviço ([2fdb60b](https://github.com/usepresencia/api-kontal/commit/2fdb60bfd9c22ad117db97a3fb5340f9019a3bbc))
+- **scripts:** adiciona o plano de contas padrão de empresa de tecnologia ([dfd5097](https://github.com/usepresencia/api-kontal/commit/dfd509740b71ea0334e5726b43b0b24241671ff5))
+- **scripts:** aplica o modelo de plano pelos serviços de domínio ([11c3da5](https://github.com/usepresencia/api-kontal/commit/11c3da5204cd9c46a112064a05aff095f5e1cec0))
+- **scripts:** provisiona a Presencia Ltda com plano de contas e acesso dos sócios ([95aee91](https://github.com/usepresencia/api-kontal/commit/95aee91a7c561ba3a6c9689fee97dfc7033a5e6a))
+
 ### [0.0.4](https://github.com/usepresencia/api-kontal/compare/v0.0.3...v0.0.4) (2026-10-19)
 
 ### [0.0.3](https://github.com/usepresencia/api-kontal/compare/v0.0.2...v0.0.3) (2026-10-19)

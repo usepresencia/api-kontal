@@ -3,7 +3,7 @@ import { isoDateSchema } from '@/presentation/common/iso-date.js';
 import { pageQuerySchema } from '@/presentation/common/page-query.schema.js';
 
 /** Período inclusivo e plano opcional, comuns aos relatórios de período. */
-export const periodQuerySchema = z.object({
+const periodQuerySchema = z.object({
     start: isoDateSchema,
     end: isoDateSchema,
     billingPlanId: z.uuid().optional(),

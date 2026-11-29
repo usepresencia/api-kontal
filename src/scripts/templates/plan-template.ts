@@ -18,7 +18,7 @@ export interface PlanNode {
     children?: PlanNode[];
 }
 
-export interface PresetTemplate {
+interface PresetTemplate {
     name: string;
     description: string;
     /** Papéis do preset e a `key` da conta de cada um. */
@@ -49,5 +49,3 @@ export const group = (
     children: PlanNode[],
     rest: Partial<Omit<PlanNode, 'name' | 'type' | 'children'>> = {},
 ): PlanNode => ({ name, type: S, ...rest, children });
-
-export { A as ANALYTIC, S as SYNTHETIC };

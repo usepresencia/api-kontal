@@ -1,6 +1,6 @@
 import type { TitleType } from '@/domain/ledger/title-type.js';
 import { normalizePartyDocument } from '@/domain/parties/party-document.js';
-import { PartyKind } from '@/domain/parties/party-kind.js';
+import { PartyKind, partyNoun } from '@/domain/parties/party-kind.js';
 import { optionalText, requiredText } from '@/domain/required-text.js';
 
 export interface PartyAddress {
@@ -13,7 +13,7 @@ export interface PartyAddress {
     state: string;
 }
 
-export interface PartyRow {
+interface PartyRow {
     id: string;
     companyId: string;
     kind: PartyKind;
@@ -43,7 +43,7 @@ export interface PartyInput {
 function normalize(input: PartyInput) {
     return {
         kind: input.kind,
-        name: requiredText(input.name, 'Nome da contraparte'),
+        name: requiredText(input.name, `Nome do ${partyNoun(input.kind)}`),
         socialReason: requiredText(input.socialReason, 'Razão social'),
         document: normalizePartyDocument(input.document),
         email: optionalText(input.email, 'E-mail'),

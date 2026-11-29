@@ -26,7 +26,7 @@ import {
 } from '@/infrastructure/persistence/persistence.tokens.js';
 import { CLOCK } from '@/infrastructure/time/time.tokens.js';
 
-export interface ClosePeriodInput {
+interface ClosePeriodInput {
     month: string;
     billingPlanId?: string;
     retainedEarningsAccountId?: string;

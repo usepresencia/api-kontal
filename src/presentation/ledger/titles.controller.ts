@@ -69,7 +69,10 @@ export class TitlesController {
         @Body(new ZodValidationPipe(createTitleSchema)) body: CreateTitleBody,
     ) {
         const view = await this.createTitle.execute(companyId, body);
-        return toTitleResponse(view.title, view.presetName, view.partyName);
+        return {
+            ...toTitleResponse(view.title, view.presetName, view.partyName),
+            ...(view.chargeWarning ? { chargeWarning: view.chargeWarning } : {}),
+        };
     }
 
     @Get(':id')

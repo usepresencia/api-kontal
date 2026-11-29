@@ -1,3 +1,4 @@
+import { json, type Request, type Response, type NextFunction } from 'express';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { buildCorsOptions, parseCorsOrigins } from '@/config/cors.config.js';
@@ -11,6 +12,19 @@ export function configureApp(app: NestExpressApplication): void {
     const config = app.get<ConfigService<Env, true>>(ConfigService);
 
     app.use(correlationIdMiddleware);
+    const parseLogo = json({ limit: '3mb' });
+    app.use('/api/v1/company/logo/upload', (req: Request, res: Response, next: NextFunction) =>
+        parseLogo(req, res, next),
+    );
+    const parseWebhook = json({
+        limit: '256kb',
+        verify: (req: Request & { rawBody?: Buffer }, _res, bytes: Buffer) => {
+            req.rawBody = Buffer.from(bytes);
+        },
+    });
+    app.use('/api/v1/webhooks/whatsapp/meta', (req: Request, res: Response, next: NextFunction) =>
+        parseWebhook(req, res, next),
+    );
     app.setGlobalPrefix('api/v1');
     app.enableCors(
         buildCorsOptions(parseCorsOrigins(config.get('CORS_ALLOWED_ORIGINS', { infer: true }))),

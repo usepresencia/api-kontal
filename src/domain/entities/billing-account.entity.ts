@@ -5,7 +5,7 @@ import { type CostBehavior, costBehaviorRules } from '@/domain/billing/cost-beha
 import { type DreCategory, dreCategoryRules } from '@/domain/billing/dre-category.js';
 import { requiredText } from '@/domain/required-text.js';
 
-export interface BillingAccountRow {
+interface BillingAccountRow {
     id: string;
     billingPlanId: string;
     parentId: string | null;

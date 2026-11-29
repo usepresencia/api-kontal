@@ -18,7 +18,7 @@ const TRANSACTION_TIMEOUT_MS = 20_000;
 const TRANSACTION_MAX_WAIT_MS = 10_000;
 
 /** Liga os repositórios à transação do cliente Prisma. */
-export function buildLedgerTx(client: Prisma.TransactionClient): ILedgerTx {
+function buildLedgerTx(client: Prisma.TransactionClient): ILedgerTx {
     return {
         journal: new JournalTxRepository(client),
         presets: new PresetTxRepository(client),
