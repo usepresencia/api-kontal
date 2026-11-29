@@ -20,7 +20,7 @@ describe('dreCategoryRules', () => {
                 DreCategory.INCOME_TAX,
             ],
         ],
-    ])('aceita para %s exatamente as categorias do CPC 26', (nature, categories) => {
+    ])('aceita para %s exatamente as categorias do CPC 26', (nature, categories: DreCategory[]) => {
         for (const category of Object.values(DreCategory)) {
             const call = () => dreCategoryRules.assert(nature, category);
             if (categories.includes(category)) expect(call).not.toThrow();

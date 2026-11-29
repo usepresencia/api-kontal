@@ -11,6 +11,7 @@ import { TenantRoleResolver } from '@/infrastructure/auth/tenant-role.resolver.j
 const memberships = {
     findByUserAndCompany: vi.fn(),
     findActiveByUserId: vi.fn(),
+    reconcile: vi.fn(),
 } satisfies IMembershipRepository;
 const companies = { findById: vi.fn(), findAllActive: vi.fn() } satisfies ICompanyRepository;
 const resolver = new TenantRoleResolver(memberships, companies);

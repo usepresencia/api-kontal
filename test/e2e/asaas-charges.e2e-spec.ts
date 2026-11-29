@@ -73,7 +73,7 @@ describe('cobrança do título no Asaas', () => {
             .send(titleBody(seed, { charge: { enabled: true, methods: ['CREDIT_CARD'] } }))
             .expect(201);
         expect(body.chargeWarning).toMatch(/meios de pagamento/);
-        expect(await chargeOf(body.id)).toBeNull();
+        expect(await chargeOf(body.id as string)).toBeNull();
         expect(await db().title.count({ where: { id: body.id } })).toBe(1);
     });
 

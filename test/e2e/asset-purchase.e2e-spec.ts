@@ -64,7 +64,7 @@ describe('compra de ativo: título a pagar com conta de destino', () => {
         const res = await purchase();
         expect(res.status).toBe(201);
         expect(res.body.resultAccountId).toBe(imob);
-        const journal = await journalOf(db(), 'TITLE_CREATION', res.body.id);
+        const journal = await journalOf(db(), 'TITLE_CREATION', res.body.id as string);
         expect(journal).toMatchObject({ date: isoDay(-3), total: '5000.00' });
         expect(journal.lines).toEqual(
             sorted([d(imob, '5000.00'), c(seed.accounts.payable, '5000.00')]),
@@ -100,7 +100,7 @@ describe('compra de ativo: título a pagar com conta de destino', () => {
             .expect(201);
         const unpaid = (await purchase({ description: 'Outra máquina', amount: '800.00' })).body;
         await api().delete(`/api/v1/titles/${unpaid.id}`).set(headers).expect(204);
-        const cancel = await journalOf(db(), 'TITLE_CANCELLATION', unpaid.id);
+        const cancel = await journalOf(db(), 'TITLE_CANCELLATION', unpaid.id as string);
         expect(cancel.date).toBe(isoDay(0));
         expect(cancel.lines).toEqual(
             sorted([c(imob, '800.00'), d(seed.accounts.payable, '800.00')]),

@@ -169,7 +169,9 @@ describe('GET /reports/management-dre', () => {
 
     it('período sem movimento: zeros e margem nula', async () => {
         const body = await get(`reports/management-dre?start=${isoDay(-200)}&end=${isoDay(-100)}`);
-        expect(Object.values(body.lines).every(value => value === '0.00')).toBe(true);
+        expect(
+            Object.values(body.lines as Record<string, unknown>).every(value => value === '0.00'),
+        ).toBe(true);
         expect(body.contributionMarginPercent).toBeNull();
         expect(body.unclassified).toEqual([]);
     });

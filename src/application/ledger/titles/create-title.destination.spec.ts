@@ -4,6 +4,7 @@ import { bankRef, fakeClock, fakeUow, presetFixture } from '@test/support/ledger
 
 const imobRef = { ...bankRef, id: 'imob' };
 const input = {
+    partyId: 'pt1',
     presetId: 'pr1',
     type: 'EXPENSE' as const,
     description: 'Compra de equipamento',

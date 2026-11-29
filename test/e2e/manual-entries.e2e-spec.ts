@@ -7,6 +7,7 @@ import {
     type ReportLedger,
     seedReportLedger,
 } from '@test/e2e/support/report-fixtures.js';
+import type { Identified } from './support/identified.js';
 
 const { api, db } = useTestApp();
 let seed: ReportLedger;
@@ -178,7 +179,7 @@ describe('POST /journal-entries', () => {
 
 describe('POST /journal-entries/:id/reverse', () => {
     it('201 com as linhas invertidas na data de hoje; o original passa a apontar para o estorno', async () => {
-        const original = (await post(body())).body;
+        const original = (await post(body())).body as Identified;
         const res = await reverse(original.id, { description: 'Lançado em duplicidade' });
         expect(res.status).toBe(201);
         expect(res.body).toMatchObject({
@@ -205,8 +206,8 @@ describe('POST /journal-entries/:id/reverse', () => {
     });
 
     it('409 JOURNAL_ALREADY_REVERSED no segundo estorno; 409 JOURNAL_NOT_REVERSIBLE para estorno e lançamento automático', async () => {
-        const original = (await post(body())).body;
-        const reversal = (await reverse(original.id)).body;
+        const original = (await post(body())).body as Identified;
+        const reversal = (await reverse(original.id)).body as Identified;
         expect((await reverse(original.id)).body.code).toBe('JOURNAL_ALREADY_REVERSED');
         expect((await reverse(reversal.id)).body.code).toBe('JOURNAL_NOT_REVERSIBLE');
         const title = (
@@ -233,7 +234,7 @@ describe('POST /journal-entries/:id/reverse', () => {
     });
 
     it('oito estornos simultâneos: um 201, os demais 409 JOURNAL_ALREADY_REVERSED, um único estorno gravado', async () => {
-        const original = (await post(body())).body;
+        const original = (await post(body())).body as Identified;
         const results = await Promise.all(Array.from({ length: 8 }, () => reverse(original.id)));
         expect(results.filter(r => r.status === 201)).toHaveLength(1);
         const losers = results.filter(r => r.status !== 201);
@@ -262,7 +263,7 @@ describe('POST /journal-entries/:id/reverse', () => {
                     ],
                 })
                 .expect(201)
-        ).body;
+        ).body as Identified;
         const res = await reverse(foreign.id);
         expect(res.status).toBe(404);
         expect(res.body.code).toBe('JOURNAL_ENTRY_NOT_FOUND');

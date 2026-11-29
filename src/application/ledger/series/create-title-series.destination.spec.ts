@@ -11,6 +11,7 @@ function setup() {
     return { tx, service: new CreateTitleSeriesService(uow, fakeClock) };
 }
 const input = {
+    partyId: 'pt1',
     kind: 'INSTALLMENT' as const,
     presetId: 'pr1',
     type: 'EXPENSE' as const,

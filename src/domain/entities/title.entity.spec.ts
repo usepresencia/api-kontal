@@ -15,6 +15,7 @@ const create = (overrides: Record<string, unknown> = {}) =>
         id: 't1',
         companyId: 'c1',
         presetId: 'pr1',
+        partyId: 'pt1',
         accounts: { controlAccountId: 'ar', resultAccountId: 'rev' },
         type: TitleType.INCOME,
         description: ' Venda ',
@@ -187,6 +188,7 @@ describe('TitleEntity.fromPersistence', () => {
             id: 't9',
             companyId: 'c9',
             presetId: 'p9',
+            partyId: 'party-9',
             controlAccountId: 'ar',
             resultAccountId: 'rev',
             seriesId: null,
@@ -199,6 +201,8 @@ describe('TitleEntity.fromPersistence', () => {
             issueDate: today,
             expirationDate: due,
             feesPercentageMonthly: 0,
+            isOpening: false,
+            openingDate: null,
             createdAt,
         });
         expect(title.createdAt).toBe(createdAt);

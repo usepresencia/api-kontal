@@ -92,12 +92,13 @@ describe('GET /reports/cash-flow', () => {
     it('as três visões somam o mesmo líquido', async () => {
         const byDay = await flow(`start=${isoDay(-60)}&end=${isoDay(0)}&groupBy=day`);
         const byMonth = await flow(`start=${isoDay(-60)}&end=${isoDay(0)}&groupBy=month`);
-        const sum = (items: { net: string }[]) =>
+        type Movement = { net: string };
+        const sum = (items: Movement[]) =>
             items.reduce((total, item) => total + cents(item.net), 0);
-        expect(sum(byDay.days)).toBe(31500);
-        expect(sum(byMonth.months)).toBe(31500);
-        expect(sum(byDay.accounts)).toBe(31500);
-        expect(cents(byDay.totals.net)).toBe(31500);
+        expect(sum(byDay.days as Movement[])).toBe(31500);
+        expect(sum(byMonth.months as Movement[])).toBe(31500);
+        expect(sum(byDay.accounts as Movement[])).toBe(31500);
+        expect(cents(byDay.totals.net as string)).toBe(31500);
         const keys = byMonth.months.map((item: { month: string }) => item.month);
         expect(keys).toEqual([...keys].sort());
     });

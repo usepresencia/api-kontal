@@ -5,6 +5,7 @@ const base = {
     id: 't1',
     companyId: 'c1',
     presetId: 'pr1',
+    partyId: 'pt1',
     accounts: { controlAccountId: 'ar', resultAccountId: 'open' },
     type: 'INCOME' as const,
     description: 'Cliente antigo',

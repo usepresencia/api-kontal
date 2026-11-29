@@ -27,6 +27,7 @@ const title = TitleEntity.fromPersistence({
     id: 't1',
     companyId: 'c1',
     presetId: 'pr1',
+    partyId: 'pt1',
     controlAccountId: 'ar',
     resultAccountId: 'rev',
     seriesId: null,
@@ -39,6 +40,8 @@ const title = TitleEntity.fromPersistence({
     issueDate: day,
     expirationDate: day,
     feesPercentageMonthly: 0,
+    isOpening: false,
+    openingDate: null,
     createdAt: day,
 });
 

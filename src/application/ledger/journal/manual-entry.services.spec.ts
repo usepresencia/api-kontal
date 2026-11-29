@@ -144,7 +144,9 @@ describe('ReverseManualEntryService', () => {
 
     it('lançamento automático: JOURNAL_NOT_REVERSIBLE; já estornado: JOURNAL_ALREADY_REVERSED', async () => {
         const { tx, service } = setup();
-        tx.journal.lock.mockResolvedValueOnce(journalFixture('SETTLEMENT', 'e1', original.lines));
+        tx.journal.lock.mockResolvedValueOnce(
+            journalFixture('SETTLEMENT', 'e1', [...original.lines]),
+        );
         await expect(service.execute('c1', 'j-e1', {})).rejects.toMatchObject({
             code: 'JOURNAL_NOT_REVERSIBLE',
         });
