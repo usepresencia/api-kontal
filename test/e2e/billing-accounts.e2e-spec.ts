@@ -35,7 +35,7 @@ describe('geração de código e níveis', () => {
         for (const name of ['Ativo', 'Passivo', 'Patrimônio']) {
             const res = await create({ name, accountType: 'SYNTHETIC' }).then(r => r);
             expect(res.status).toBe(201);
-            codes.push(res.body.code);
+            codes.push(res.body.code as string);
         }
         expect(codes).toEqual(['1', '2', '3']);
 
@@ -81,7 +81,7 @@ describe('geração de código e níveis', () => {
         for (let i = 1; i <= 3; i += 1) {
             ids.push(
                 (await create({ parentId: root.body.id, name: `F${i}`, accountType: 'ANALYTIC' }))
-                    .body.id,
+                    .body.id as string,
             );
         }
         await api()

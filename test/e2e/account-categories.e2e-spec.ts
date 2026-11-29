@@ -69,7 +69,7 @@ describe('categorias de DRE e de balanço nas contas', () => {
         const revenue = (
             await post({ name: 'Receitas', accountType: 'SYNTHETIC', nature: 'REVENUE' })
         ).body;
-        const onUpdate = await put(revenue.id, { balanceCategory: 'EQUITY' });
+        const onUpdate = await put(revenue.id as string, { balanceCategory: 'EQUITY' });
         expect(onUpdate.status).toBe(400);
         expect(onUpdate.body).toMatchObject({ code: 'BALANCE_CATEGORY_INVALID' });
     });
@@ -86,7 +86,7 @@ describe('categorias de DRE e de balanço nas contas', () => {
         const child = (
             await post({ parentId: root.id, name: 'Fornecedores', accountType: 'ANALYTIC' })
         ).body;
-        const changed = await put(root.id, { balanceCategory: 'NON_CURRENT_LIABILITY' });
+        const changed = await put(root.id as string, { balanceCategory: 'NON_CURRENT_LIABILITY' });
         expect(changed.status).toBe(200);
         expect(changed.body).toMatchObject({
             balanceCategory: 'NON_CURRENT_LIABILITY',
@@ -100,7 +100,9 @@ describe('categorias de DRE e de balanço nas contas', () => {
                     .set(await asAdmin())
             ).body.balanceCategory,
         ).toBe('CURRENT_LIABILITY');
-        expect((await put(root.id, { balanceCategory: null })).body.balanceCategory).toBeNull();
+        expect(
+            (await put(root.id as string, { balanceCategory: null })).body.balanceCategory,
+        ).toBeNull();
     });
 
     it('INTERNAL_BILLING (SUPPORT) não altera categorias', async () => {

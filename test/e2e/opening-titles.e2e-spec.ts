@@ -72,7 +72,7 @@ describe('implantação de títulos em aberto', () => {
             status: 'OPEN',
             resultAccountId: opening,
         });
-        const journal = await journalOf(db(), 'TITLE_CREATION', res.body.id);
+        const journal = await journalOf(db(), 'TITLE_CREATION', res.body.id as string);
         expect(journal).toMatchObject({ date: isoDay(-20), total: '600.00' });
         expect(journal.lines).toEqual(
             sorted([d(seed.accounts.receivable, '600.00'), c(opening, '600.00')]),
@@ -87,7 +87,7 @@ describe('implantação de títulos em aberto', () => {
             settledAmount: undefined,
         });
         expect(res.status).toBe(201);
-        const journal = await journalOf(db(), 'TITLE_CREATION', res.body.id);
+        const journal = await journalOf(db(), 'TITLE_CREATION', res.body.id as string);
         expect(journal.lines).toEqual(
             sorted([d(opening, '300.00'), c(seed.accounts.payable, '300.00')]),
         );
@@ -168,7 +168,7 @@ describe('implantação de títulos em aberto', () => {
     it('excluir o título de implantação estorna o lançamento e zera o controle', async () => {
         const title = (await openingTitle()).body;
         await api().delete(`/api/v1/titles/${title.id}`).set(headers).expect(204);
-        const cancel = await journalOf(db(), 'TITLE_CANCELLATION', title.id);
+        const cancel = await journalOf(db(), 'TITLE_CANCELLATION', title.id as string);
         expect(cancel.date).toBe(isoDay(0));
         expect(cancel.lines).toEqual(
             sorted([d(opening, '600.00'), c(seed.accounts.receivable, '600.00')]),

@@ -8,6 +8,7 @@ import {
     type ReportLedger,
     seedReportLedger,
 } from '@test/e2e/support/report-fixtures.js';
+import type { Identified } from './support/identified.js';
 
 const { api, db } = useTestApp();
 let seed: ReportLedger;
@@ -39,7 +40,7 @@ async function prepare() {
     seed = await seedReportLedger(db());
     headers = await asTenant('admin', seed.company.id);
     const aporte = (await manual(monthDay(3, 10)).expect(201)).body;
-    const issue = async (description: string, day: number) =>
+    const issue = async (description: string, day: number): Promise<Identified> =>
         (
             await post(
                 'titles',

@@ -64,7 +64,7 @@ it('o convidado novo cria a senha pelo link, aceita e depois só entra pelo logi
         .post(`/api/v1/public/invitations/${token}/password-code`)
         .expect(200);
 
-    await emulatorDefinePassword(body.code, 'senha-segura');
+    await emulatorDefinePassword(body.code as string, 'senha-segura');
     const auth = {
         Authorization: `Bearer ${await emulatorTokenWithPassword(email, 'senha-segura')}`,
     };

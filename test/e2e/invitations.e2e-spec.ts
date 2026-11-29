@@ -181,7 +181,7 @@ describe('convites e notificações', () => {
             .set(await bearer('admin'))
             .set('X-Tenant-Id', C)
             .expect(429);
-        await ageInvitation(body.id);
+        await ageInvitation(body.id as string);
         const resend = await api()
             .post(`/api/v1/company/invitations/${body.id}/resend`)
             .set(await bearer('admin'))
@@ -360,7 +360,7 @@ it('pagina todos os usuários e pesquisa no servidor sem interpretar curingas', 
 });
 it('bloqueia reenvio quando a empresa já tem 20 tentativas recentes', async () => {
     const { body } = await invite();
-    await ageInvitation(body.id);
+    await ageInvitation(body.id as string);
     const actor = await db().user.findUniqueOrThrow({ where: { firebaseUid: 'uid-admin' } });
     await db().invitationSendAttempt.createMany({
         data: Array.from({ length: 19 }, () => ({
@@ -430,8 +430,8 @@ it('sincroniza e-mail verificado sem perder dados pessoais nem duplicar vínculo
 it('reenvios concorrentes não ultrapassam o teto de tentativas', async () => {
     const first = await invite();
     const second = await invite('outra@example.test');
-    await ageInvitation(first.body.id);
-    await ageInvitation(second.body.id);
+    await ageInvitation(first.body.id as string);
+    await ageInvitation(second.body.id as string);
     const actor = await db().user.findUniqueOrThrow({ where: { firebaseUid: 'uid-admin' } });
     await db().invitationSendAttempt.createMany({
         data: Array.from({ length: 17 }, () => ({
