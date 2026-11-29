@@ -1,7 +1,3 @@
-import { FirebaseAccountsAdapter } from '@/infrastructure/auth/firebase-accounts.adapter.js';
-import { IDENTITY_TOOLKIT } from '@/domain/auth/identity-toolkit.port.js';
-import { IdentityToolkitClient } from '@/infrastructure/auth/identity-toolkit.client.js';
-import { FIREBASE_ACCOUNTS } from '@/infrastructure/persistence/persistence.tokens.js';
 import { Module } from '@nestjs/common';
 import { PassportModule } from '@nestjs/passport';
 import { AccessibleCompaniesService } from '@/application/auth/accessible-companies.service.js';
@@ -23,8 +19,6 @@ import { ConsentModule } from '@/presentation/consent/consent.module.js';
     exports: [SessionUserAssembler],
     providers: [
         SessionService,
-        { provide: FIREBASE_ACCOUNTS, useClass: FirebaseAccountsAdapter },
-        { provide: IDENTITY_TOOLKIT, useClass: IdentityToolkitClient },
         UpdateProfileService,
         AccessibleCompaniesService,
         FirebaseInitService,

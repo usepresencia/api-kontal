@@ -43,10 +43,6 @@ export class FirebaseAccountsAdapter implements IFirebaseAccounts {
         await auth.setCustomUserClaims(uid, { ...customClaims, [CLAIM]: memberships });
     }
 
-    customToken(uid: string): Promise<string> {
-        return firebaseAuth().createCustomToken(uid);
-    }
-
     async passwordCode(email: string): Promise<string> {
         const link = await firebaseAuth().generatePasswordResetLink(email);
         const code = new URL(link).searchParams.get('oobCode');

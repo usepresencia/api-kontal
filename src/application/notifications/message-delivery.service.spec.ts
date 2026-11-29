@@ -47,7 +47,6 @@ const partyConsent = {
 };
 const consentRequests = { deliver: vi.fn() };
 const memberConsents = { deliver: vi.fn(), canReceive: vi.fn() };
-const emailAccess = { link: vi.fn() };
 const config = { get: () => 'https://app.kontal.test' } as unknown as ConfigService<Env, true>;
 const service = new MessageDeliveryService(
     repository as IMessageDeliveryRepository,
@@ -69,17 +68,11 @@ const service = new MessageDeliveryService(
         whatsapp as unknown as WhatsAppSenderService,
         config,
         memberConsents as never,
-        emailAccess as never,
     ),
 );
 let row: MessageDelivery;
 beforeEach(() => {
     vi.resetAllMocks();
-    emailAccess.link.mockImplementation(async (_user, _email, _company, path: string) =>
-        path.includes('painel=preferencias')
-            ? 'https://app.kontal.test/acesso-email#token=preferences'
-            : 'https://app.kontal.test/acesso-email#token=access',
-    );
     row = {
         id: 'delivery',
         userId: 'user',
@@ -176,12 +169,11 @@ it('reutiliza o transporte de e-mail para eventos automáticos', async () => {
     );
     expect(whatsapp.send).not.toHaveBeenCalled();
 });
-it('não envia e-mail nem emite links quando o usuário desabilitou esse aviso', async () => {
+it('não envia e-mail quando o usuário desabilitou esse aviso', async () => {
     row.channel = 'EMAIL';
     repository.preference.mockResolvedValue({ inApp: true, email: false, whatsapp: true });
     await service.deliver(row.id);
     expect(mail.send).not.toHaveBeenCalled();
-    expect(emailAccess.link).not.toHaveBeenCalled();
     expect(repository.finish).toHaveBeenCalledWith(row, 'CANCELLED');
 });
 it('envia as 17 variáveis do template com os dados da notificação e do destinatário', async () => {
@@ -201,20 +193,17 @@ it('envia as 17 variáveis do template com os dados da notificação e do destin
         titulo_detalhes: 'DETALHES',
         detalhes: 'Empresa: Presencia',
         detalhes_html: '<span style="color:#5b6650;">Empresa:</span> Presencia',
-        url_acao: 'https://app.kontal.test/acesso-email#token=access',
+        url_acao: 'https://app.kontal.test/home',
         texto_botao: 'Acessar o Kontal',
-        url_preferencias: 'https://app.kontal.test/acesso-email#token=preferences',
+        url_preferencias:
+            'https://app.kontal.test/meu-perfil?secao=notificacoes&painel=preferencias',
         ano: new Intl.DateTimeFormat('pt-BR', {
             year: 'numeric',
             timeZone: 'America/Sao_Paulo',
         }).format(new Date()),
     });
-    expect(emailAccess.link).toHaveBeenCalledWith('user', 'user@example.test', 'company', '/home');
-    expect(emailAccess.link).toHaveBeenCalledWith(
-        'user',
-        'user@example.test',
-        'company',
-        '/meu-perfil?secao=notificacoes&painel=preferencias',
+    expect(mail.send.mock.calls[0][0].text).toContain(
+        `Acessar o Kontal: https://app.kontal.test/home`,
     );
 });
 it.each([1, 3])(
@@ -599,19 +588,14 @@ describe('pendência de baixa do Asaas', () => {
         await service.deliver(row.id);
         expect(mail.send).toHaveBeenCalledWith(
             expect.objectContaining({
-                text: expect.stringContaining('https://app.kontal.test/acesso-email#token=access'),
+                text: expect.stringContaining('https://app.kontal.test/operacoes/titulos/title-9'),
                 variables: expect.objectContaining({
-                    url_acao: 'https://app.kontal.test/acesso-email#token=access',
-                    url_preferencias: 'https://app.kontal.test/acesso-email#token=preferences',
+                    url_acao: 'https://app.kontal.test/operacoes/titulos/title-9',
+                    url_preferencias:
+                        'https://app.kontal.test/meu-perfil?secao=notificacoes&painel=preferencias',
                     status_notificacao: 'BAIXA PENDENTE',
                 }),
             }),
-        );
-        expect(emailAccess.link).toHaveBeenCalledWith(
-            'user',
-            'user@example.test',
-            'company',
-            '/operacoes/titulos/title-9',
         );
         expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
     });
