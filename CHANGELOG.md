@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.22](https://github.com/usepresencia/api-kontal/compare/v0.0.21...v0.0.22) (2026-11-29)
+
+### Features
+
+- **auth:** aceitar somente o access token do auth ([#273](https://github.com/usepresencia/api-kontal/issues/273)) ([33ce526](https://github.com/usepresencia/api-kontal/commit/33ce5269ddb3f9137402b0d84363280a50194c84))
+- **convites:** criar a senha do convidado com código de uso único ([#271](https://github.com/usepresencia/api-kontal/issues/271)) ([5d4b92a](https://github.com/usepresencia/api-kontal/commit/5d4b92a05f10b6fe07611dfda6b2528eabd58c5b))
+
 ### [0.0.21](https://github.com/usepresencia/api-kontal/compare/v0.0.20...v0.0.21) (2026-11-18)
 
 ### Bug Fixes
