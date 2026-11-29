@@ -10,6 +10,7 @@ import {
     titleBody,
 } from '@test/e2e/support/ledger-fixtures.js';
 import { createAccountFixture } from '@test/e2e/support/fixtures.js';
+import type { Identified } from './support/identified.js';
 
 const { api, db } = useTestApp();
 const asAdmin = async (companyId: string) => ({
@@ -27,7 +28,7 @@ beforeEach(async () => {
     a = seed.accounts;
 });
 
-const createTitle = async (overrides: Record<string, unknown> = {}) =>
+const createTitle = async (overrides: Record<string, unknown> = {}): Promise<Identified> =>
     (
         await api()
             .post('/api/v1/titles')
@@ -67,7 +68,7 @@ describe('pagamento simples e parcial (receita)', () => {
             titleDescription: 'Venda',
             paidAt: isoDay(-5),
         });
-        const journal = await journalOf(db(), 'SETTLEMENT', res.body.id);
+        const journal = await journalOf(db(), 'SETTLEMENT', res.body.id as string);
         expect(journal).toMatchObject({ date: isoDay(-5), total: '300.00' });
         expect(journal.lines).toEqual(sorted([d(a.bank, '300.00'), c(a.receivable, '300.00')]));
         expect(await getTitle(title.id)).toMatchObject({
@@ -114,7 +115,7 @@ describe('pagamento com juros, multa e desconto', () => {
             fineAmount: '20.00',
             discountAmount: '30.00',
         });
-        const journal = await journalOf(db(), 'SETTLEMENT', res.body.id);
+        const journal = await journalOf(db(), 'SETTLEMENT', res.body.id as string);
         expect(journal.total).toBe('1070.00');
         expect(journal.lines).toEqual(
             sorted([
@@ -140,7 +141,7 @@ describe('pagamento com juros, multa e desconto', () => {
             discountAmount: '30.00',
         });
         expect(res.status).toBe(201);
-        const journal = await journalOf(db(), 'SETTLEMENT', res.body.id);
+        const journal = await journalOf(db(), 'SETTLEMENT', res.body.id as string);
         expect(journal.lines).toEqual(
             sorted([
                 d(a.payable, '1000.00'),
@@ -172,7 +173,7 @@ describe('pagamento com juros, multa e desconto', () => {
                 .set(await asAdmin(companyId))
                 .send(titleBody({ preset, party: seed.party }))
                 .expect(201)
-        ).body;
+        ).body as Identified;
         const res = await pay(title.id, { interestAmount: '10.00' });
         expect(res.status).toBe(400);
         expect(res.body).toMatchObject({ code: 'SETTLEMENT_NOT_POSTABLE' });
@@ -270,7 +271,7 @@ describe('editar o preset depois de criar o título', () => {
             .expect(200);
         const res = await pay(title.id, { principalAmount: '1000.00' });
         expect(res.status).toBe(201);
-        const journal = await journalOf(db(), 'SETTLEMENT', res.body.id);
+        const journal = await journalOf(db(), 'SETTLEMENT', res.body.id as string);
         expect(journal.lines).toEqual(sorted([d(a.bank, '1000.00'), c(a.receivable, '1000.00')]));
         expect(await db().journalLine.count({ where: { accountId: newReceivable.id } })).toBe(0);
         await expectLedgerReconciled(db(), companyId);

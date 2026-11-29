@@ -9,10 +9,12 @@ describe('toTitleResponse', () => {
             seriesId: 's1',
             seriesIndex: 2,
         });
-        expect(toTitleResponse(title, 'Venda de serviços')).toEqual({
+        expect(toTitleResponse(title, 'Venda de serviços', 'Copel')).toEqual({
             id: 't1',
             presetId: 'pr1',
             presetName: 'Venda de serviços',
+            partyId: 'pt1',
+            partyName: 'Copel',
             controlAccountId: 'ar',
             resultAccountId: 'rev',
             seriesId: 's1',
@@ -33,7 +35,7 @@ describe('toTitleResponse', () => {
     });
 
     it('sem nome de preset devolve null', () => {
-        expect(toTitleResponse(titleFixture(), null).presetName).toBeNull();
+        expect(toTitleResponse(titleFixture(), null, 'Copel').presetName).toBeNull();
     });
 
     it('título de implantação traz a data de implantação', () => {
@@ -41,7 +43,7 @@ describe('toTitleResponse', () => {
             isOpening: true,
             openingDate: new Date('2026-10-05T00:00:00.000Z'),
         });
-        expect(toTitleResponse(title, 'Venda')).toMatchObject({
+        expect(toTitleResponse(title, 'Venda', 'Copel')).toMatchObject({
             isOpening: true,
             openingDate: '2026-10-05',
         });

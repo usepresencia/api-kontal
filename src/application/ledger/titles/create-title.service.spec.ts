@@ -5,6 +5,7 @@ import { fakeClock, fakeUow, presetFixture } from '@test/support/ledger-fakes.js
 const { uow, tx } = fakeUow();
 const service = new CreateTitleService(uow, fakeClock);
 const input = {
+    partyId: 'pt1',
     presetId: 'pr1',
     type: 'INCOME' as const,
     description: ' Venda ',

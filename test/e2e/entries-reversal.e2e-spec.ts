@@ -9,6 +9,7 @@ import {
     sorted,
     titleBody,
 } from '@test/e2e/support/ledger-fixtures.js';
+import type { Identified } from './support/identified.js';
 
 const { api, db } = useTestApp();
 const asAdmin = async (companyId: string) => ({
@@ -26,7 +27,7 @@ beforeEach(async () => {
     a = seed.accounts;
 });
 
-const createTitle = async (overrides: Record<string, unknown> = {}) =>
+const createTitle = async (overrides: Record<string, unknown> = {}): Promise<Identified> =>
     (
         await api()
             .post('/api/v1/titles')
@@ -34,7 +35,7 @@ const createTitle = async (overrides: Record<string, unknown> = {}) =>
             .send(titleBody(seed, overrides))
             .expect(201)
     ).body;
-const pay = async (titleId: string, overrides: Record<string, unknown> = {}) =>
+const pay = async (titleId: string, overrides: Record<string, unknown> = {}): Promise<Identified> =>
     (
         await api()
             .post(`/api/v1/titles/${titleId}/entries`)
@@ -142,7 +143,7 @@ describe('POST /titles/:id/write-off: baixa por perda', () => {
             billingAccountId: null,
             paymentMethod: null,
         });
-        const journal = await journalOf(db(), 'SETTLEMENT', res.body.id);
+        const journal = await journalOf(db(), 'SETTLEMENT', res.body.id as string);
         expect(journal.date).toBe(isoDay(0));
         expect(journal.lines).toEqual(sorted([d(a.badDebt, '700.00'), c(a.receivable, '700.00')]));
         expect(await getTitle(title.id)).toMatchObject({
@@ -160,7 +161,7 @@ describe('POST /titles/:id/write-off: baixa por perda', () => {
             .set(await asAdmin(companyId))
             .send({ description: 'Perdoado' })
             .expect(201);
-        const journal = await journalOf(db(), 'SETTLEMENT', res.body.id);
+        const journal = await journalOf(db(), 'SETTLEMENT', res.body.id as string);
         expect(journal.lines).toEqual(
             sorted([d(a.payable, '1000.00'), c(a.debtForgiveness, '1000.00')]),
         );
@@ -243,7 +244,7 @@ describe('POST /titles/:id/write-off: baixa por perda', () => {
                 .set(await asAdmin(companyId))
                 .send(titleBody({ preset, party: seed.party }))
                 .expect(201)
-        ).body;
+        ).body as Identified;
         const res = await api()
             .post(`/api/v1/titles/${title.id}/write-off`)
             .set(await asAdmin(companyId))

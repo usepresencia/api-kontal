@@ -31,6 +31,7 @@ const ids = (overrides: Partial<PresetAccountIds> = {}): PresetAccountIds => ({
     interestExpense: null,
     discountObtained: null,
     debtForgiveness: null,
+    openingBalance: null,
     ...overrides,
 });
 

@@ -43,7 +43,7 @@ describe('comportamento de custo nas contas', () => {
             costBehavior: null,
         });
         expect(cleared.body.costBehavior).toBeNull();
-        const changed = await put(root.body.id, { costBehavior: 'VARIABLE' });
+        const changed = await put(root.body.id as string, { costBehavior: 'VARIABLE' });
         expect(changed.body).toMatchObject({ costBehavior: 'VARIABLE', code: root.body.code });
         expect(
             (
@@ -52,7 +52,9 @@ describe('comportamento de custo nas contas', () => {
                     .set(await asAdmin())
             ).body.costBehavior,
         ).toBe('FIXED');
-        expect((await put(root.body.id, { costBehavior: null })).body.costBehavior).toBeNull();
+        expect(
+            (await put(root.body.id as string, { costBehavior: null })).body.costBehavior,
+        ).toBeNull();
     });
 
     it('400 COST_BEHAVIOR_INVALID para conta que não é de despesa, na criação e na edição', async () => {
@@ -66,7 +68,7 @@ describe('comportamento de custo nas contas', () => {
         expect(onCreate.body.code).toBe('COST_BEHAVIOR_INVALID');
         const asset = (await post({ name: 'Ativo', accountType: 'SYNTHETIC', nature: 'ASSET' }))
             .body;
-        const onUpdate = await put(asset.id, { costBehavior: 'VARIABLE' });
+        const onUpdate = await put(asset.id as string, { costBehavior: 'VARIABLE' });
         expect(onUpdate.status).toBe(400);
         expect(onUpdate.body.code).toBe('COST_BEHAVIOR_INVALID');
     });

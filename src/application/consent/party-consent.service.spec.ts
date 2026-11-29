@@ -23,6 +23,7 @@ function setup() {
         partiesByPhone: vi.fn(),
         requestsSince: vi.fn(),
         recordRequest: vi.fn(),
+        enqueueRequest: vi.fn(),
     };
     return { repository, service: new PartyConsentService(repository, config) };
 }
@@ -100,6 +101,7 @@ function stateful(initial: Record<string, { status: string; source: string }> = 
         partiesByPhone: vi.fn(),
         requestsSince: vi.fn(),
         recordRequest: vi.fn(),
+        enqueueRequest: vi.fn(),
     };
     return { repository, store, service: new PartyConsentService(repository, config) };
 }

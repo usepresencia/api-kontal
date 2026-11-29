@@ -18,6 +18,7 @@
         "prisma:seed": "node --env-file=.env prisma/seed.mjs",
         "prisma:studio": "prisma studio --browser none",
         "lint": "eslint src/ test/",
+        "typecheck": "tsc --noEmit",
         "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
         "format:check": "prettier --check src/**/*.{ts,js,json,md}",
         "test": "vitest run",

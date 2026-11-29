@@ -1,4 +1,5 @@
 import { appendCnpjCheckDigits } from '@/domain/companies/cnpj.js';
+import type { PresetRole } from '@prisma/client';
 import { expect } from 'vitest';
 import type { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 import {
@@ -96,7 +97,12 @@ export async function seedLedger(
         data: {
             billingPlanId: plan.id,
             name: 'Preset completo',
-            accounts: { create: presetRoles.map(role => ({ role, accountId: accounts[role] })) },
+            accounts: {
+                create: presetRoles.map(role => ({
+                    role: role as PresetRole,
+                    accountId: accounts[role],
+                })),
+            },
         },
     });
     const party = await createPartyFixture(db, company.id, preset.id);

@@ -10,6 +10,7 @@ const withOpening = PresetEntity.create({
     accounts: { receivable: 'ar', payable: 'ap', openingBalance: 'open' },
 });
 const input = {
+    partyId: 'pt1',
     presetId: 'pr3',
     type: 'INCOME' as const,
     description: 'Cliente antigo',

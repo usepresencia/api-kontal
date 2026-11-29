@@ -48,7 +48,7 @@ describe('POST /titles', () => {
             issueDate: isoDay(-10),
             expirationDate: isoDay(20),
         });
-        const journal = await journalOf(db(), 'TITLE_CREATION', res.body.id);
+        const journal = await journalOf(db(), 'TITLE_CREATION', res.body.id as string);
         expect(journal).toMatchObject({ date: isoDay(-10), total: '1000.00' });
         expect(journal.lines).toEqual(
             sorted([d(a.receivable, '1000.00'), c(a.revenue, '1000.00')]),
@@ -59,7 +59,7 @@ describe('POST /titles', () => {
     it('despesa: D despesa / C a pagar', async () => {
         const res = await create({ type: 'EXPENSE', description: 'Aluguel' });
         expect(res.status).toBe(201);
-        const journal = await journalOf(db(), 'TITLE_CREATION', res.body.id);
+        const journal = await journalOf(db(), 'TITLE_CREATION', res.body.id as string);
         expect(journal.lines).toEqual(sorted([d(a.expense, '1000.00'), c(a.payable, '1000.00')]));
         await expectLedgerReconciled(db(), companyId);
     });
@@ -67,7 +67,9 @@ describe('POST /titles', () => {
     it('sem emissão informada usa hoje', async () => {
         const res = await create({ issueDate: undefined });
         expect(res.body.issueDate).toBe(isoDay(0));
-        expect((await journalOf(db(), 'TITLE_CREATION', res.body.id)).date).toBe(isoDay(0));
+        expect((await journalOf(db(), 'TITLE_CREATION', res.body.id as string)).date).toBe(
+            isoDay(0),
+        );
     });
 
     it('400 para valor com mais de 2 casas, valor zero, tipo inválido e data inválida', async () => {
@@ -249,7 +251,7 @@ describe('DELETE /titles/:id', () => {
             .set(await asAdmin(companyId))
             .expect(204);
         expect(await db().title.count()).toBe(0);
-        const reversal = await journalOf(db(), 'TITLE_CANCELLATION', created.body.id);
+        const reversal = await journalOf(db(), 'TITLE_CANCELLATION', created.body.id as string);
         expect(reversal.date).toBe(isoDay(0));
         expect(reversal.lines).toEqual(
             sorted([c(a.receivable, '1000.00'), d(a.revenue, '1000.00')]),
@@ -264,7 +266,7 @@ describe('DELETE /titles/:id', () => {
             .delete(`/api/v1/titles/${created.body.id}`)
             .set(await asAdmin(companyId))
             .expect(204);
-        expect((await journalOf(db(), 'TITLE_CANCELLATION', created.body.id)).date).toBe(
+        expect((await journalOf(db(), 'TITLE_CANCELLATION', created.body.id as string)).date).toBe(
             isoDay(60),
         );
     });

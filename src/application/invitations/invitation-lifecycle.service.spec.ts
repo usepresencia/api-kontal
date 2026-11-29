@@ -35,6 +35,7 @@ const tx = {
     recipient: vi.fn(),
     invitation: vi.fn(),
     invitationByEmail: vi.fn(),
+    invitationByTokenHash: vi.fn(),
     membership: vi.fn(),
     grant: vi.fn(),
     save: vi.fn(),

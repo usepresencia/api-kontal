@@ -63,6 +63,9 @@ jobs:
             - name: Lint code
               run: npm run lint
 
+            - name: Type Check
+              run: npm run typecheck
+
             - name: Check code formatting
               run: npx prettier '**/*.{css,scss,yaml,yml,ts,js,jsx,tsx,json,md}' --check
 

@@ -167,13 +167,16 @@ export async function runReportScenario(
         issueDate: isoDay(-8),
     });
     const titleC = await title({ description: 'Venda C', amount: '200.00', issueDate: isoDay(-7) });
-    const paymentA = await pay(titleA.id, {
+    const paymentA = await pay(titleA.id as string, {
         principalAmount: '600.00',
         interestAmount: '20.00',
         discountAmount: '5.00',
         paidAt: isoDay(-5),
     });
-    const paymentB = await pay(titleB.id, { principalAmount: '300.00', paidAt: isoDay(-2) });
+    const paymentB = await pay(titleB.id as string, {
+        principalAmount: '300.00',
+        paidAt: isoDay(-2),
+    });
     await api().post(`/api/v1/titles/${titleC.id}/write-off`).set(headers).send({}).expect(201);
     return { manual, titleA, titleB, titleC, paymentA, paymentB };
 }
@@ -224,8 +227,9 @@ export async function expectReportsReconciled(
 
     const dre = await get(`dre?start=${start}&end=${end}`);
     const before = await get(`balance-sheet?date=${dayBefore(start)}`);
-    expect(signed(dre.lines.netResult)).toBe(
-        signed(sheet.equity.accumulatedResult) - signed(before.equity.accumulatedResult),
+    expect(signed(dre.lines.netResult as string)).toBe(
+        signed(sheet.equity.accumulatedResult as string) -
+            signed(before.equity.accumulatedResult as string),
     );
 
     const groups = [
@@ -236,7 +240,9 @@ export async function expectReportsReconciled(
         sheet.equity.accounts,
     ];
     const sheetAmounts = new Map(
-        groups.flatMap(group => flatten(group.tree)).map(node => [node.id, signed(node.amount)]),
+        groups
+            .flatMap(group => flatten(group.tree as TreeNode[]))
+            .map(node => [node.id, signed(node.amount)]),
     );
     const patrimonial = (
         trial.lines as {
@@ -263,8 +269,8 @@ export async function expectReportsReconciled(
     let debits = 0;
     for (let page = 1, total = 1; (page - 1) * 31 < total; page++) {
         const body = await get(`daily-journal?start=${start}&end=${end}&pageSize=31&page=${page}`);
-        for (const day of body.items) debits += parseMoney(day.totalDebits);
+        for (const day of body.items) debits += parseMoney(day.totalDebits as string);
         total = body.total;
     }
-    expect(debits).toBe(parseMoney(trial.totals.debits));
+    expect(debits).toBe(parseMoney(trial.totals.debits as string));
 }

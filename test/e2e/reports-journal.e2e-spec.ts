@@ -46,7 +46,7 @@ describe('GET /reports/daily-journal', () => {
         for (let page = 1; page <= 4; page++) {
             for (const day of (await get(`${base}&page=${page}`)).items) {
                 expect(day.totalDebits).toBe(day.totalCredits);
-                numbers.push(...day.entries.map((entry: { number: number }) => entry.number));
+                numbers.push(...(day.entries as { number: number }[]).map(entry => entry.number));
             }
         }
         expect(numbers).toHaveLength(7);

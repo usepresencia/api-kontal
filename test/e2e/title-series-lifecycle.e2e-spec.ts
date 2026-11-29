@@ -67,7 +67,9 @@ describe('POST /title-series/:id/extend', () => {
             controlAccountId: seed.accounts.payable,
             feesPercentageMonthly: 0.02,
         });
-        expect((await journalOf(db(), 'TITLE_CREATION', added[0].id)).date).toBe('2027-02-05');
+        expect((await journalOf(db(), 'TITLE_CREATION', added[0].id as string)).date).toBe(
+            '2027-02-05',
+        );
         await expectLedgerReconciled(db(), companyId);
     });
 
