@@ -18,6 +18,9 @@ export const envSchema = z
         FIREBASE_CLIENT_EMAIL: z.string().min(1, 'FIREBASE_CLIENT_EMAIL is required'),
         FIREBASE_PRIVATE_KEY: z.string().min(1, 'FIREBASE_PRIVATE_KEY is required'),
 
+        /** Emissor dos access tokens aceitos (o auth). */
+        AUTH_ISSUER: z.url('AUTH_ISSUER precisa ser uma URL'),
+
         /** Origens permitidas para CORS, separadas por vírgula. */
         CORS_ALLOWED_ORIGINS: z.string().optional(),
 

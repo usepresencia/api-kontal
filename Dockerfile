@@ -3,8 +3,8 @@ WORKDIR /app
 
 RUN apk add --no-cache openssl ca-certificates
 
-COPY package*.json ./
-RUN npm ci
+COPY package*.json .npmrc ./
+RUN --mount=type=secret,id=npm_token NODE_AUTH_TOKEN=$(cat /run/secrets/npm_token) npm ci
 
 FROM node:22-alpine AS builder
 WORKDIR /app

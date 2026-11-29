@@ -1,4 +1,4 @@
-import type { DecodedIdToken } from 'firebase-admin/auth';
+import type { AuthenticatedPerson } from '@usepresencia/auth/api';
 import type { UserEntity } from '@/domain/entities/user.entity.js';
 import type { IUserRepository } from '@/domain/repositories/user.repository.interface.js';
 import { UserProvisioner } from '@/infrastructure/auth/user-provisioner.js';
@@ -6,25 +6,29 @@ import { CodedHttpException } from '@/presentation/errors/coded-http.exception.j
 
 const users = { findOrCreate: vi.fn(), updateProfile: vi.fn() } satisfies IUserRepository;
 const provisioner = new UserProvisioner(users);
-const token = (claims: Record<string, unknown>) =>
-    ({ uid: 'fb1', ...claims }) as unknown as DecodedIdToken;
+const token = (data: Partial<AuthenticatedPerson>) =>
+    ({ firebaseUid: 'fb1', emailVerified: false, ...data }) as AuthenticatedPerson;
 
 beforeEach(() => {
     users.findOrCreate.mockReset().mockImplementation(async (candidate: UserEntity) => candidate);
 });
 
 describe('UserProvisioner', () => {
-    it('cria o usuário a partir das claims do token', async () => {
-        const user = await provisioner.provision(
-            token({ email: 'Ana@Kontal.com', name: 'Ana', picture: 'http://x/a.png' }),
-        );
+    it('cria o usuário a partir dos dados do token, sem foto nem telefone', async () => {
+        const user = await provisioner.provision(token({ email: 'Ana@Kontal.com', name: 'Ana' }));
         expect(user).toMatchObject({
             firebaseUid: 'fb1',
             email: 'ana@kontal.com',
             name: 'Ana',
-            avatarUrl: 'http://x/a.png',
+            avatarUrl: null,
+            phone: null,
         });
         expect(user.id).toMatch(/^[0-9a-f-]{36}$/);
+    });
+
+    it('informa ao repositório se o e-mail é verificado', async () => {
+        await provisioner.provision(token({ email: 'a@kontal.com', emailVerified: true }));
+        expect(users.findOrCreate).toHaveBeenCalledWith(expect.anything(), true);
     });
 
     it('usa a parte local do e-mail como nome quando o token não tem name', async () => {
@@ -35,13 +39,6 @@ describe('UserProvisioner', () => {
     it('usa "User" quando a parte local do e-mail é vazia', async () => {
         const user = await provisioner.provision(token({ email: '@kontal.com' }));
         expect(user.name).toBe('User');
-    });
-
-    it('guarda o telefone do token', async () => {
-        const user = await provisioner.provision(
-            token({ email: 'a@kontal.com', phone_number: '+5511999999999' }),
-        );
-        expect(user.phone).toBe('+5511999999999');
     });
 
     it('401 UNAUTHORIZED quando o token não traz e-mail, sem tocar no repositório', async () => {

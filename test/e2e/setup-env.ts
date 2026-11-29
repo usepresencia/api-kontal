@@ -1,4 +1,5 @@
 import { generateKeyPairSync } from 'node:crypto';
+import { testIssuer } from './support/test-issuer.js';
 
 if (!process.env.FIREBASE_AUTH_EMULATOR_HOST || !process.env.FIRESTORE_EMULATOR_HOST) {
     throw new Error('Rode os testes e2e com `npm run test:e2e` (sobe os Firebase Emulators).');
@@ -12,6 +13,7 @@ const { privateKey } = generateKeyPairSync('rsa', {
 });
 
 process.env.NODE_ENV = 'test';
+process.env.AUTH_ISSUER = testIssuer.url;
 process.env.DATABASE_URL ??= 'postgresql://kontal:kontal@localhost:5432/kontal?schema=public';
 process.env.FIREBASE_PROJECT_ID = process.env.GCLOUD_PROJECT ?? 'demo-kontal';
 process.env.FIREBASE_CLIENT_EMAIL = 'test@demo-kontal.iam.gserviceaccount.com';

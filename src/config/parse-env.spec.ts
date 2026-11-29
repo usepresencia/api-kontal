@@ -5,6 +5,7 @@ const valid = {
     FIREBASE_PROJECT_ID: 'proj',
     FIREBASE_CLIENT_EMAIL: 'svc@proj.iam.gserviceaccount.com',
     FIREBASE_PRIVATE_KEY: 'KEY',
+    AUTH_ISSUER: 'https://auth.presencia.com.br',
 };
 
 describe('parseEnv', () => {
@@ -35,6 +36,7 @@ describe('parseEnv', () => {
         'FIREBASE_PROJECT_ID',
         'FIREBASE_CLIENT_EMAIL',
         'FIREBASE_PRIVATE_KEY',
+        'AUTH_ISSUER',
     ])('falha citando %s quando ausente', key => {
         const rest: Record<string, string> = { ...valid };
         delete rest[key];

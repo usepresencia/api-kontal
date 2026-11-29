@@ -3,9 +3,9 @@ import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
 import { isPublicRoute } from '@/infrastructure/auth/is-public-route.js';
 
-/** Exige o Firebase ID token em toda rota que não seja `@Public()`. */
+/** Exige o access token do auth em toda rota que não seja `@Public()`. */
 @Injectable()
-export class FirebaseAuthGuard extends AuthGuard('firebase') {
+export class AccessTokenGuard extends AuthGuard('access-token') {
     constructor(private readonly reflector: Reflector) {
         super();
     }
