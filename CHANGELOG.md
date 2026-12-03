@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.24](https://github.com/usepresencia/api-kontal/compare/v0.0.23...v0.0.24) (2026-12-03)
+
+### Features
+
+- **assinatura:** ler o plano da assinatura do Kontal no Firestore ([#287](https://github.com/usepresencia/api-kontal/issues/287)) ([124c36e](https://github.com/usepresencia/api-kontal/commit/124c36e86c135c9f882d37d5bcd6ce1faa845e5b))
+
 ### [0.0.23](https://github.com/usepresencia/api-kontal/compare/v0.0.22...v0.0.23) (2026-11-29)
 
 ### [0.0.22](https://github.com/usepresencia/api-kontal/compare/v0.0.21...v0.0.22) (2026-11-29)
