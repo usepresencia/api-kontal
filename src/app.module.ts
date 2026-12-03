@@ -19,6 +19,7 @@ import { TimeModule } from '@/infrastructure/time/time.module.js';
 import { AuthModule } from '@/presentation/auth/auth.module.js';
 import { BillingModule } from '@/presentation/billing/billing.module.js';
 import { CompaniesModule } from '@/presentation/companies/companies.module.js';
+import { SubscriptionsModule } from '@/presentation/subscriptions/subscriptions.module.js';
 import { LedgerModule } from '@/presentation/ledger/ledger.module.js';
 import { HealthModule } from '@/presentation/health/health.module.js';
 import { ProvisioningModule } from '@/presentation/provisioning/provisioning.module.js';
@@ -41,6 +42,7 @@ import { ReportsModule } from '@/presentation/reports/reports.module.js';
         AsaasModule,
         MessagingModule,
         CompaniesModule,
+        SubscriptionsModule,
         BillingModule,
         LedgerModule,
         ReportsModule,
