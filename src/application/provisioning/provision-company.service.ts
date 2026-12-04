@@ -1,5 +1,6 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { IClock } from '@/domain/clock.js';
+import type { KontalPlan } from '@/domain/subscriptions/subscription.js';
 import { SystemClock } from '@/infrastructure/time/system-clock.js';
 import { CLOCK } from '@/infrastructure/time/time.tokens.js';
 import { type ProvisionCompanyServices, provisionCompany } from '@/scripts/provision-company.js';
@@ -13,6 +14,7 @@ interface ProvisionPlatformCompanyInput {
     eventId: string;
     name: string;
     cnpj: string;
+    plan: KontalPlan;
     ownerEmail: string;
     ownerName?: string;
     phone?: string;
@@ -45,6 +47,7 @@ export class ProvisionCompanyService {
         const ownerEmail = input.ownerEmail.trim().toLowerCase();
         const report = await provisionCompany(this.services, {
             company: provisionalCompany({ ...input, ownerEmail }, this.clock.today()),
+            plan: input.plan,
             template: TECH_COMPANY_PLAN,
             owners: [ownerEmail],
             ownerName: input.ownerName,

@@ -1,5 +1,6 @@
+import { firebaseFirestore } from '@/infrastructure/auth/firebase.config.js';
 import { bearer, useTestApp } from '@test/e2e/support/app.js';
-import { companyPayload } from '@test/e2e/support/company-payload.js';
+import { createCompanyPayload } from '@test/e2e/support/company-payload.js';
 import { createCompanyFixture } from '@test/e2e/support/fixtures.js';
 
 const { api, db } = useTestApp();
@@ -9,7 +10,7 @@ describe('POST /companies', () => {
         const res = await api()
             .post('/api/v1/companies')
             .set(await bearer('admin'))
-            .send(companyPayload({ cnpj: '11.222.333/0001-81' }))
+            .send(createCompanyPayload({ cnpj: '11.222.333/0001-81' }))
             .expect(201);
         expect(res.body).toMatchObject({
             name: 'Padaria Pão Quente',
@@ -26,17 +27,55 @@ describe('POST /companies', () => {
         expect(saved?.address?.city).toBe('São Paulo');
     });
 
+    it('registra o workspace da empresa com o Kontal habilitado no plano informado', async () => {
+        const res = await api()
+            .post('/api/v1/companies')
+            .set(await bearer('admin'))
+            .send(createCompanyPayload({ plan: 'business' }))
+            .expect(201);
+        const db = firebaseFirestore();
+        const workspace = await db
+            .collection('workspaces')
+            .doc(res.body.id as string)
+            .get();
+        expect(workspace.data()).toMatchObject({ name: 'Padaria Pão Quente', status: 'active' });
+        const product = await workspace.ref.collection('products').doc('kontal').get();
+        expect(product.data()).toMatchObject({ plan: 'business', status: 'active' });
+    });
+
+    it('o plano trial nasce com a assinatura em teste', async () => {
+        const res = await api()
+            .post('/api/v1/companies')
+            .set(await bearer('admin'))
+            .send(createCompanyPayload())
+            .expect(201);
+        const product = await firebaseFirestore()
+            .doc(`workspaces/${res.body.id}/products/kontal`)
+            .get();
+        expect(product.data()).toMatchObject({ plan: 'trial', status: 'trial' });
+    });
+
+    it.each([[undefined], ['enterprise']])('400 sem um plano válido (%s)', async plan => {
+        const res = await api()
+            .post('/api/v1/companies')
+            .set(await bearer('admin'))
+            .send(createCompanyPayload({ plan }))
+            .expect(400);
+        expect(res.body).toMatchObject({ code: 'VALIDATION_ERROR' });
+        expect(await db().company.count()).toBe(0);
+    });
+
     it('400 para CNPJ inválido, com code VALIDATION_ERROR', async () => {
         const res = await api()
             .post('/api/v1/companies')
             .set(await bearer('admin'))
-            .send(companyPayload({ cnpj: '11222333000182' }))
+            .send(createCompanyPayload({ cnpj: '11222333000182' }))
             .expect(400);
         expect(res.body).toMatchObject({ code: 'VALIDATION_ERROR' });
     });
 
     it('400 sem endereço', async () => {
-        const withoutAddress = { ...companyPayload(), address: undefined };
+        const withoutAddress = { ...createCompanyPayload(), address: undefined };
         await api()
             .post('/api/v1/companies')
             .set(await bearer('admin'))
@@ -45,7 +84,7 @@ describe('POST /companies', () => {
     });
 
     it('409 CNPJ_ALREADY_REGISTERED para CNPJ repetido', async () => {
-        const payload = companyPayload();
+        const payload = createCompanyPayload();
         await api()
             .post('/api/v1/companies')
             .set(await bearer('admin'))
@@ -64,7 +103,7 @@ describe('POST /companies', () => {
         const res = await api()
             .post('/api/v1/companies')
             .set(await bearer('billing'))
-            .send(companyPayload())
+            .send(createCompanyPayload())
             .expect(403);
         expect(res.body).toMatchObject({ code: 'FORBIDDEN' });
         expect(await db().company.count()).toBe(0);

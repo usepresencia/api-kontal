@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { isValidCnpj } from '@/domain/companies/cnpj.js';
 import { isValidStateCode } from '@/domain/companies/state-code.js';
 import { isValidZipCode } from '@/domain/companies/zip-code.js';
+import { KONTAL_PLANS } from '@/domain/subscriptions/subscription.js';
 
 const text = (max = 255) => z.string().trim().min(1).max(max);
 
@@ -41,3 +42,8 @@ export const uploadLogoSchema = z.object({
         ),
 });
 export type UploadLogoBody = z.infer<typeof uploadLogoSchema>;
+
+/** Corpo de criação da empresa: o de edição mais o plano com que ela nasce. */
+export const createCompanyBodySchema = companyBodySchema.extend({ plan: z.enum(KONTAL_PLANS) });
+
+export type CreateCompanyBody = z.infer<typeof createCompanyBodySchema>;
