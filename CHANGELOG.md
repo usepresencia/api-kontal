@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.25](https://github.com/usepresencia/api-kontal/compare/v0.0.24...v0.0.25) (2026-12-04)
+
+### Features
+
+- **acesso:** ler e gravar o acesso e o plano da empresa no workspace do Firestore ([#290](https://github.com/usepresencia/api-kontal/issues/290)) ([5e1b299](https://github.com/usepresencia/api-kontal/commit/5e1b2993f81b954089ca52493c7ab816d7fd8875))
+
 ### [0.0.24](https://github.com/usepresencia/api-kontal/compare/v0.0.23...v0.0.24) (2026-12-03)
 
 ### Features
