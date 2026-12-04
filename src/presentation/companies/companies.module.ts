@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CreateCompanyService } from '@/application/companies/create-company.service.js';
+import { WORKSPACE_REGISTRY } from '@/domain/workspaces/workspace-registry.interface.js';
+import { FirestoreWorkspaceRegistry } from '@/infrastructure/workspaces/firestore-workspace.registry.js';
 import { UploadCompanyLogoService } from '@/application/companies/upload-company-logo.service.js';
 import { DeactivateCompanyService } from '@/application/companies/deactivate-company.service.js';
 import { GetCurrentCompanyService } from '@/application/companies/get-current-company.service.js';
@@ -17,6 +19,7 @@ import { PlatformCompaniesController } from '@/presentation/companies/platform-c
     controllers: [PlatformCompaniesController, CompanyController, CompanyLogoController],
     providers: [
         CreateCompanyService,
+        { provide: WORKSPACE_REGISTRY, useClass: FirestoreWorkspaceRegistry },
         ListCompaniesService,
         DeactivateCompanyService,
         GetCurrentCompanyService,

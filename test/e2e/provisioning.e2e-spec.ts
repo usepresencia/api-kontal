@@ -1,4 +1,5 @@
-import { firebaseAuth } from '@/infrastructure/auth/firebase.config.js';
+import { firebaseAuth, firebaseFirestore } from '@/infrastructure/auth/firebase.config.js';
+import { FirestoreMembers } from '@/infrastructure/workspaces/firestore-members.js';
 import { useTestApp } from '@test/e2e/support/app.js';
 import { emulatorTokenForUid } from '@test/e2e/support/firebase-emulator.js';
 import { createCompanyFixture, createPlanFixture } from '@test/e2e/support/fixtures.js';
@@ -17,12 +18,15 @@ const grantBody = (companyId: string, overrides: Record<string, unknown> = {}) =
     ...overrides,
 });
 
+const members = new FirestoreMembers();
+
 const companyBody = (overrides: Record<string, unknown> = {}) => ({
     eventId: 'tenant:abc',
     name: 'Kontal Empresa',
     cnpj: '58.605.846/0001-35',
     ownerEmail: 'Dono.Kontal@Presencia.test',
     ownerName: 'Maria Dona',
+    plan: 'trial',
     ...overrides,
 });
 
@@ -50,9 +54,11 @@ describe('provisionamento de empresa pelo console (chave de serviço)', () => {
         });
         expect(await db().billingPlan.count({ where: { companyId: company.id } })).toBe(1);
         const account = await firebaseAuth().getUserByEmail('dono.kontal@presencia.test');
-        expect(account.customClaims?.kontalMemberships).toEqual([
-            { companyId: company.id, role: 'OWNER' },
-        ]);
+        expect(await members.of(account.uid)).toEqual([{ companyId: company.id, role: 'OWNER' }]);
+        const product = await firebaseFirestore()
+            .doc(`workspaces/${company.id}/products/kontal`)
+            .get();
+        expect(product.data()).toMatchObject({ plan: 'trial', status: 'trial' });
 
         const again = await api()
             .post('/api/v1/provisioning/companies')
@@ -106,9 +112,7 @@ describe('provisionamento de acesso (chave de serviço)', () => {
 
         const account = await firebaseAuth().getUserByEmail('novo.usuario@presencia.test');
         expect(account.displayName).toBe('Novo Usuário');
-        expect(account.customClaims?.kontalMemberships).toEqual([
-            { companyId: company.id, role: 'OWNER' },
-        ]);
+        expect(await members.of(account.uid)).toEqual([{ companyId: company.id, role: 'OWNER' }]);
         expect(await db().provisioning.findUnique({ where: { id: 'evt-grant-1' } })).toMatchObject({
             action: 'GRANT',
             status: 'DONE',
@@ -142,13 +146,11 @@ describe('provisionamento de acesso (chave de serviço)', () => {
             .expect(200);
         expect(again.body).toEqual({ alreadyProcessed: true });
         const account = await firebaseAuth().getUserByEmail('novo.usuario@presencia.test');
-        expect(account.customClaims?.kontalMemberships).toEqual([
-            { companyId: company.id, role: 'OWNER' },
-        ]);
+        expect(await members.of(account.uid)).toEqual([{ companyId: company.id, role: 'OWNER' }]);
         expect(await db().provisioning.count()).toBe(1);
     });
 
-    it('preserva as outras claims e as outras empresas da conta', async () => {
+    it('não mexe nas claims da conta e mantém as outras empresas dela', async () => {
         const first = await createCompanyFixture(db());
         const second = await createCompanyFixture(db());
         await firebaseAuth().createUser({ uid: 'uid-existing', email: 'existente@presencia.test' });
@@ -169,14 +171,11 @@ describe('provisionamento de acesso (chave de serviço)', () => {
                 .expect(200);
         }
         const claims = (await firebaseAuth().getUser('uid-existing')).customClaims;
-        expect(claims).toMatchObject({
-            platformRole: 'INTERNAL_BILLING',
-            activationCompleted: true,
-        });
-        expect(claims?.kontalMemberships).toHaveLength(2);
+        expect(claims).toEqual({ platformRole: 'INTERNAL_BILLING', activationCompleted: true });
+        expect(await members.of('uid-existing')).toHaveLength(2);
     });
 
-    it('revogar tira a empresa da claim e o acesso some no próximo login', async () => {
+    it('revogar tira a empresa dos membros e o acesso some no próximo login', async () => {
         const company = await createCompanyFixture(db());
         await api()
             .post('/api/v1/provisioning/access')
@@ -197,9 +196,7 @@ describe('provisionamento de acesso (chave de serviço)', () => {
             })
             .expect(200);
         expect(res.body).toEqual({ alreadyProcessed: false });
-        expect((await firebaseAuth().getUser(account.uid)).customClaims?.kontalMemberships).toEqual(
-            [],
-        );
+        expect(await members.of(account.uid)).toEqual([]);
 
         const second = { Authorization: `Bearer ${await emulatorTokenForUid(account.uid)}` };
         await api().get('/api/v1/auth/me').set(second).expect(403);

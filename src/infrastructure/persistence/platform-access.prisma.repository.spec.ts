@@ -4,27 +4,35 @@ import { PlatformAccessPrismaRepository } from '@/infrastructure/persistence/pla
 import type { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
 
 const access = PlatformAccessEntity.create({ userId: 'u1', role: PlatformRole.INTERNAL_ADMIN });
-const p2002 = Object.assign(new Error('Unique constraint failed'), { code: 'P2002' });
 
 function makeRepo(platformAccess: Record<string, ReturnType<typeof vi.fn>>) {
     return new PlatformAccessPrismaRepository({ platformAccess } as unknown as PrismaService);
 }
 
-describe('PlatformAccessPrismaRepository.createIfAbsent', () => {
-    it('devolve true quando cria', async () => {
-        const repo = makeRepo({ create: vi.fn().mockResolvedValue({}) });
-        await expect(repo.createIfAbsent(access)).resolves.toBe(true);
+describe('PlatformAccessPrismaRepository.save', () => {
+    it('cria ou troca o papel com um upsert pelo usuário', async () => {
+        const upsert = vi.fn().mockResolvedValue({});
+        await makeRepo({ upsert }).save(access);
+        expect(upsert).toHaveBeenCalledWith({
+            where: { userId: 'u1' },
+            create: { userId: 'u1', role: 'INTERNAL_ADMIN' },
+            update: { role: 'INTERNAL_ADMIN' },
+        });
     });
 
-    it('devolve false em corrida (P2002)', async () => {
-        const repo = makeRepo({ create: vi.fn().mockRejectedValue(p2002) });
-        await expect(repo.createIfAbsent(access)).resolves.toBe(false);
-    });
-
-    it('propaga erro que não é P2002', async () => {
+    it('propaga o erro do banco', async () => {
         const boom = new Error('db down');
-        const repo = makeRepo({ create: vi.fn().mockRejectedValue(boom) });
-        await expect(repo.createIfAbsent(access)).rejects.toBe(boom);
+        await expect(
+            makeRepo({ upsert: vi.fn().mockRejectedValue(boom) }).save(access),
+        ).rejects.toBe(boom);
+    });
+});
+
+describe('PlatformAccessPrismaRepository.deleteByUserId', () => {
+    it('remove o acesso do usuário, e não falha se não houver', async () => {
+        const deleteMany = vi.fn().mockResolvedValue({ count: 0 });
+        await makeRepo({ deleteMany }).deleteByUserId('u1');
+        expect(deleteMany).toHaveBeenCalledWith({ where: { userId: 'u1' } });
     });
 });
 

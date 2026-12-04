@@ -3,6 +3,7 @@ import type { CreateCompanyService } from '@/application/companies/create-compan
 import type { ListBillingPlansService } from '@/application/billing/list-billing-plans.service.js';
 import type { ListCompaniesService } from '@/application/companies/list-companies.service.js';
 import { normalizeCnpj } from '@/domain/companies/cnpj.js';
+import type { KontalPlan } from '@/domain/subscriptions/subscription.js';
 import type { CompanyData } from '@/domain/entities/company-profile.entity.js';
 import {
     type AppliedTemplate,
@@ -26,6 +27,8 @@ export interface ProvisionCompanyServices extends PlanTemplateServices {
 
 interface ProvisionCompanyInput {
     company: CompanyData;
+    /** Plano do Kontal com que a empresa nasce; não muda uma empresa que já existe. */
+    plan: KontalPlan;
     template: PlanTemplate;
     owners: readonly string[];
     /** Nome do dono, usado se a conta dele ainda não existe. */
@@ -58,12 +61,12 @@ export async function provisionCompany(
     input: ProvisionCompanyInput,
 ): Promise<ProvisionCompanyReport> {
     assertTemplateConsistent(input.template);
-    const { company, template, owners, ownerName, eventPrefix, apply } = input;
+    const { company, plan, template, owners, ownerName, eventPrefix, apply } = input;
     const planSize = { accounts: countAccounts(template), presets: template.presets.length };
 
     let companyId = await findCompanyId(services.listCompanies, company.cnpj);
     const companyStatus = companyId ? 'existing' : apply ? 'created' : 'to-create';
-    if (!companyId && apply) companyId = (await services.createCompany.execute(company)).id;
+    if (!companyId && apply) companyId = (await services.createCompany.execute(company, plan)).id;
 
     const existingPlan = companyId
         ? await planNamed(services.listPlans, companyId, template.name)

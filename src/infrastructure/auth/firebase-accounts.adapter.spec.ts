@@ -10,29 +10,31 @@ const auth = {
 };
 vi.mock('@/infrastructure/auth/firebase.config.js', () => ({ firebaseAuth: () => auth }));
 
-const adapter = new FirebaseAccountsAdapter();
+const members = { of: vi.fn(), replace: vi.fn() };
+const adapter = new FirebaseAccountsAdapter(members as never);
 
 beforeEach(() => {
     for (const fn of Object.values(auth)) fn.mockReset();
+    members.of.mockReset().mockResolvedValue([]);
+    members.replace.mockReset().mockResolvedValue(undefined);
 });
 
 describe('FirebaseAccountsAdapter', () => {
-    it('lê as empresas da claim kontalMemberships', async () => {
+    it('lê as empresas dos membros do Firestore, não das claims da conta', async () => {
+        members.of.mockResolvedValue([{ companyId: A, role: 'OWNER' }]);
         auth.getUserByEmail.mockResolvedValue({
             uid: 'u1',
-            customClaims: {
-                platformRole: 'INTERNAL_ADMIN',
-                kontalMemberships: [{ companyId: A, role: 'OWNER' }],
-            },
+            customClaims: { kontalMemberships: [{ companyId: 'outra', role: 'OWNER' }] },
         });
         await expect(adapter.findByEmail('a@b.c')).resolves.toEqual({
             uid: 'u1',
             memberships: [{ companyId: A, role: 'OWNER' }],
             awaitsFirstPassword: false,
         });
+        expect(members.of).toHaveBeenCalledWith('u1');
     });
 
-    it('conta sem claim volta com lista vazia', async () => {
+    it('conta sem vínculo volta com lista vazia', async () => {
         auth.getUserByEmail.mockResolvedValue({ uid: 'u1' });
         await expect(adapter.findByEmail('a@b.c')).resolves.toEqual({
             uid: 'u1',
@@ -44,11 +46,18 @@ describe('FirebaseAccountsAdapter', () => {
     it.each([
         ['tem senha', { providerData: [{ providerId: 'password' }] }],
         ['entra com o Google', { providerData: [{ providerId: 'google.com' }] }],
-        ['tem acesso ao Kontal', { customClaims: { kontalMemberships: [] } }],
         ['tem acesso a outro produto', { customClaims: { platformRole: 'INTERNAL_ADMIN' } }],
         ['está desativada', { disabled: true }],
     ])('conta que %s não aguarda a primeira senha', async (_, record) => {
         auth.getUserByEmail.mockResolvedValue({ uid: 'u1', providerData: [], ...record });
+        await expect(adapter.findByEmail('a@b.c')).resolves.toMatchObject({
+            awaitsFirstPassword: false,
+        });
+    });
+
+    it('conta com vínculo no Firestore não aguarda a primeira senha', async () => {
+        members.of.mockResolvedValue([{ companyId: A, role: 'OWNER' }]);
+        auth.getUserByEmail.mockResolvedValue({ uid: 'u1', providerData: [] });
         await expect(adapter.findByEmail('a@b.c')).resolves.toMatchObject({
             awaitsFirstPassword: false,
         });
@@ -84,16 +93,20 @@ describe('FirebaseAccountsAdapter', () => {
         expect(auth.createUser).toHaveBeenLastCalledWith({ email: 'a@b.c' });
     });
 
-    it('grava a claim preservando as outras claims da conta', async () => {
-        auth.getUser.mockResolvedValue({
-            uid: 'u1',
-            customClaims: { platformRole: 'INTERNAL_BILLING', activationCompleted: true },
-        });
+    it('grava os vínculos no Firestore, sem mexer nas claims da conta', async () => {
         await adapter.setMemberships('u1', [{ companyId: A, role: 'OWNER' }]);
-        expect(auth.setCustomUserClaims).toHaveBeenCalledWith('u1', {
-            platformRole: 'INTERNAL_BILLING',
-            activationCompleted: true,
-            kontalMemberships: [{ companyId: A, role: 'OWNER' }],
+        expect(members.replace).toHaveBeenCalledWith('u1', [{ companyId: A, role: 'OWNER' }]);
+        expect(auth.setCustomUserClaims).not.toHaveBeenCalled();
+        expect(auth.getUser).not.toHaveBeenCalled();
+    });
+
+    it('cria a conta já com os vínculos lidos do Firestore', async () => {
+        auth.createUser.mockResolvedValue({ uid: 'u3' });
+        await expect(adapter.create({ email: 'a@b.c' })).resolves.toMatchObject({
+            uid: 'u3',
+            memberships: [],
+            awaitsFirstPassword: true,
         });
+        expect(members.of).toHaveBeenCalledWith('u3');
     });
 });

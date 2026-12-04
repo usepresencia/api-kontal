@@ -1,4 +1,5 @@
-export const KONTAL_PLANS = ['free', 'pro', 'team', 'business'] as const;
+/** `trial` é o plano das empresas que não vieram do fluxo de pagamento. */
+export const KONTAL_PLANS = ['trial', 'free', 'pro', 'team', 'business'] as const;
 export type KontalPlan = (typeof KONTAL_PLANS)[number];
 
 export const SUBSCRIPTION_STATUSES = [

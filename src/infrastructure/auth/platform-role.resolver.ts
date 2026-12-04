@@ -12,18 +12,18 @@ export class PlatformRoleResolver {
         private readonly platformAccess: IPlatformAccessRepository,
     ) {}
 
-    /** Devolve o papel de plataforma persistido; sem registro, provisiona a partir da claim. */
+    /** Devolve o papel da claim e alinha o acesso gravado a ele: cria, troca o papel ou remove. */
     async resolve(userId: string, claim: unknown): Promise<PlatformRole | null> {
-        const existing = await this.platformAccess.findByUserId(userId);
-        if (existing) return existing.role;
-
         const parsed = platformRoleClaimSchema.safeParse(claim);
-        if (!parsed.success) return null;
-
-        const created = await this.platformAccess.createIfAbsent(
-            PlatformAccessEntity.create({ userId, role: parsed.data }),
-        );
-        if (created) return parsed.data;
-        return (await this.platformAccess.findByUserId(userId))?.role ?? parsed.data;
+        const role = parsed.success ? parsed.data : null;
+        const existing = await this.platformAccess.findByUserId(userId);
+        if (role === null) {
+            if (existing) await this.platformAccess.deleteByUserId(userId);
+            return null;
+        }
+        if (existing?.role !== role) {
+            await this.platformAccess.save(PlatformAccessEntity.create({ userId, role }));
+        }
+        return role;
     }
 }

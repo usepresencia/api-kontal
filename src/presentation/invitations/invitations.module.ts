@@ -1,4 +1,5 @@
 import { InvitationClaimService } from '@/application/invitations/invitation-claim.service.js';
+import { FirestoreMembers } from '@/infrastructure/workspaces/firestore-members.js';
 import { FirebaseAccountsAdapter } from '@/infrastructure/auth/firebase-accounts.adapter.js';
 import { FIREBASE_ACCOUNTS } from '@/infrastructure/persistence/persistence.tokens.js';
 import { PublicInvitationsController } from './public-invitations.controller.js';
@@ -22,6 +23,7 @@ import { CompanyInvitationsController, MyInvitationsController } from './invitat
         InvitationsService,
         InvitationClaimService,
         { provide: FIREBASE_ACCOUNTS, useClass: FirebaseAccountsAdapter },
+        FirestoreMembers,
         InvitationLifecycleService,
         InvitationDeliveryService,
         { provide: CREDENTIAL_CIPHER, useClass: CredentialCipher },

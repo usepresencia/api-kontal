@@ -35,6 +35,7 @@ async function main(): Promise<void> {
             },
             {
                 company: PRESENCIA_LTDA,
+                plan: 'business',
                 template: TECH_COMPANY_PLAN,
                 owners: PRESENCIA_LTDA_OWNERS,
                 eventPrefix: 'presencia-ltda',
