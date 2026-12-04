@@ -3,26 +3,16 @@ import type { UserRecord } from 'firebase-admin/auth';
 import type { FirebaseAccount, IFirebaseAccounts } from '@/domain/auth/firebase-accounts.port.js';
 import type { KontalMembershipEntry } from '@/domain/auth/kontal-memberships-claim.js';
 import { firebaseAuth } from '@/infrastructure/auth/firebase.config.js';
-import { parseKontalMembershipsClaim } from '@/infrastructure/auth/kontal-memberships-claim.schema.js';
+import { FirestoreMembers } from '@/infrastructure/workspaces/firestore-members.js';
 
-const CLAIM = 'kontalMemberships';
-
-function toAccount(record: UserRecord): FirebaseAccount {
-    return {
-        uid: record.uid,
-        memberships: parseKontalMembershipsClaim(record.customClaims?.[CLAIM]),
-        awaitsFirstPassword:
-            !record.disabled &&
-            !record.providerData?.length &&
-            Object.keys(record.customClaims ?? {}).length === 0,
-    };
-}
-
+/** Contas do Firebase Auth; os vínculos com as empresas ficam no Firestore (`FirestoreMembers`). */
 @Injectable()
 export class FirebaseAccountsAdapter implements IFirebaseAccounts {
+    constructor(private readonly members: FirestoreMembers) {}
+
     async findByEmail(email: string): Promise<FirebaseAccount | null> {
         try {
-            return toAccount(await firebaseAuth().getUserByEmail(email));
+            return await this.toAccount(await firebaseAuth().getUserByEmail(email));
         } catch (error) {
             if ((error as { code?: string }).code === 'auth/user-not-found') return null;
             throw error;
@@ -34,13 +24,24 @@ export class FirebaseAccountsAdapter implements IFirebaseAccounts {
             email: input.email,
             ...(input.name ? { displayName: input.name } : {}),
         });
-        return toAccount(record);
+        return this.toAccount(record);
     }
 
     async setMemberships(uid: string, memberships: KontalMembershipEntry[]): Promise<void> {
-        const auth = firebaseAuth();
-        const { customClaims } = await auth.getUser(uid);
-        await auth.setCustomUserClaims(uid, { ...customClaims, [CLAIM]: memberships });
+        await this.members.replace(uid, memberships);
+    }
+
+    private async toAccount(record: UserRecord): Promise<FirebaseAccount> {
+        const memberships = await this.members.of(record.uid);
+        return {
+            uid: record.uid,
+            memberships,
+            awaitsFirstPassword:
+                !record.disabled &&
+                !record.providerData?.length &&
+                Object.keys(record.customClaims ?? {}).length === 0 &&
+                memberships.length === 0,
+        };
     }
 
     async passwordCode(email: string): Promise<string> {

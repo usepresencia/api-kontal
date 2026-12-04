@@ -24,6 +24,7 @@ type Services = Parameters<typeof provisionCompany>[0];
 
 const input = (apply: boolean) => ({
     company: PRESENCIA_LTDA,
+    plan: 'business' as const,
     template: TECH_COMPANY_PLAN,
     owners: ['a@presencia.com.br', 'b@presencia.com.br'],
     eventPrefix: 'presencia-ltda',
@@ -66,7 +67,7 @@ describe('provisionCompany', () => {
 
     it('aplicação: cria a empresa, o plano e dá acesso OWNER com chave de evento por usuário', async () => {
         const report = await run(true);
-        expect(services.createCompany.execute).toHaveBeenCalledWith(PRESENCIA_LTDA);
+        expect(services.createCompany.execute).toHaveBeenCalledWith(PRESENCIA_LTDA, 'business');
         expect(applyPlanTemplate).toHaveBeenCalledWith(
             expect.anything(),
             COMPANY_ID,

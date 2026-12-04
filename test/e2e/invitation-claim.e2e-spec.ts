@@ -9,6 +9,7 @@ import {
     emulatorTokenWithPassword,
 } from '@test/e2e/support/firebase-emulator.js';
 import { firebaseAuth } from '@/infrastructure/auth/firebase.config.js';
+import { FirestoreMembers } from '@/infrastructure/workspaces/firestore-members.js';
 
 vi.hoisted(() => {
     process.env.KONTAL_WEB_URL = 'https://app.kontal.test';
@@ -91,7 +92,7 @@ it('o convidado novo cria a senha pelo link, aceita e depois só entra pelo logi
 it('conta que já tem acesso concedido, mesmo sem senha, não recebe código', async () => {
     const email = 'ja.provisionado@presencia.test';
     const user = await firebaseAuth().createUser({ email });
-    await firebaseAuth().setCustomUserClaims(user.uid, { kontalMemberships: [] });
+    await new FirestoreMembers().replace(user.uid, [{ companyId: C, role: 'OWNER' }]);
     const token = await invitationToken(email);
     const preview = await api().get(`/api/v1/public/invitations/${token}`).expect(200);
     expect(preview.body.account).toBe('PASSWORD');

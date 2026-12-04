@@ -18,7 +18,10 @@ import { PlatformUserGuard } from '@/infrastructure/auth/platform-user.guard.js'
 import { type PageQuery, pageQuerySchema } from '@/presentation/common/page-query.schema.js';
 import { toPageResponse } from '@/presentation/common/page-response.mapper.js';
 import { toCompanyResponse } from '@/presentation/companies/company.mapper.js';
-import { type CompanyBody, companyBodySchema } from '@/presentation/companies/company.schemas.js';
+import {
+    type CreateCompanyBody,
+    createCompanyBodySchema,
+} from '@/presentation/companies/company.schemas.js';
 import { ZodValidationPipe } from '@/presentation/pipes/zod-validation.pipe.js';
 
 /** Rotas de plataforma: não usam `X-Tenant-Id`. */
@@ -33,8 +36,9 @@ export class PlatformCompaniesController {
 
     @Post()
     @UseGuards(PlatformAdminGuard)
-    async create(@Body(new ZodValidationPipe(companyBodySchema)) body: CompanyBody) {
-        return toCompanyResponse(await this.createCompany.execute(body));
+    async create(@Body(new ZodValidationPipe(createCompanyBodySchema)) body: CreateCompanyBody) {
+        const { plan, ...data } = body;
+        return toCompanyResponse(await this.createCompany.execute(data, plan));
     }
 
     @Get()

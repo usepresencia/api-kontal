@@ -5,50 +5,59 @@ import { PlatformRoleResolver } from '@/infrastructure/auth/platform-role.resolv
 
 const platformAccess = {
     findByUserId: vi.fn(),
-    createIfAbsent: vi.fn(),
+    save: vi.fn(),
+    deleteByUserId: vi.fn(),
 } satisfies IPlatformAccessRepository;
 const resolver = new PlatformRoleResolver(platformAccess);
 const access = (role: PlatformRole) => PlatformAccessEntity.create({ userId: 'u1', role });
 
 beforeEach(() => {
     platformAccess.findByUserId.mockReset().mockResolvedValue(null);
-    platformAccess.createIfAbsent.mockReset().mockResolvedValue(true);
+    platformAccess.save.mockReset().mockResolvedValue(undefined);
+    platformAccess.deleteByUserId.mockReset().mockResolvedValue(undefined);
 });
 
 describe('PlatformRoleResolver', () => {
-    it('sem registro e sem claim → null', async () => {
+    it('sem acesso gravado e sem claim → null, sem gravar nada', async () => {
         await expect(resolver.resolve('u1', undefined)).resolves.toBeNull();
-        expect(platformAccess.createIfAbsent).not.toHaveBeenCalled();
+        expect(platformAccess.save).not.toHaveBeenCalled();
+        expect(platformAccess.deleteByUserId).not.toHaveBeenCalled();
     });
 
-    it('o registro persistido vence a claim', async () => {
-        platformAccess.findByUserId.mockResolvedValue(access(PlatformRole.INTERNAL_BILLING));
-        await expect(resolver.resolve('u1', 'INTERNAL_ADMIN')).resolves.toBe('INTERNAL_BILLING');
-        expect(platformAccess.createIfAbsent).not.toHaveBeenCalled();
-    });
-
-    it('claim válida provisiona o PlatformAccess', async () => {
+    it('claim válida sem acesso gravado cria o PlatformAccess', async () => {
         await expect(resolver.resolve('u1', 'INTERNAL_ADMIN')).resolves.toBe('INTERNAL_ADMIN');
-        expect(platformAccess.createIfAbsent).toHaveBeenCalledWith(
+        expect(platformAccess.save).toHaveBeenCalledWith(
             expect.objectContaining({ userId: 'u1', role: 'INTERNAL_ADMIN' }),
         );
     });
 
-    it.each([['SUPERUSER'], [42], [null], [{}]])('ignora claim inválida %j', async claim => {
-        await expect(resolver.resolve('u1', claim)).resolves.toBeNull();
-        expect(platformAccess.createIfAbsent).not.toHaveBeenCalled();
-    });
-
-    it('em corrida (createIfAbsent=false) relê e usa o papel persistido', async () => {
-        platformAccess.createIfAbsent.mockResolvedValue(false);
-        platformAccess.findByUserId
-            .mockResolvedValueOnce(null)
-            .mockResolvedValueOnce(access(PlatformRole.INTERNAL_BILLING));
-        await expect(resolver.resolve('u1', 'INTERNAL_ADMIN')).resolves.toBe('INTERNAL_BILLING');
-    });
-
-    it('em corrida sem registro na releitura, cai na claim', async () => {
-        platformAccess.createIfAbsent.mockResolvedValue(false);
+    it('a claim vence o papel gravado e o troca', async () => {
+        platformAccess.findByUserId.mockResolvedValue(access(PlatformRole.INTERNAL_BILLING));
         await expect(resolver.resolve('u1', 'INTERNAL_ADMIN')).resolves.toBe('INTERNAL_ADMIN');
+        expect(platformAccess.save).toHaveBeenCalledWith(
+            expect.objectContaining({ userId: 'u1', role: 'INTERNAL_ADMIN' }),
+        );
     });
+
+    it('claim igual ao papel gravado não regrava', async () => {
+        platformAccess.findByUserId.mockResolvedValue(access(PlatformRole.INTERNAL_ADMIN));
+        await expect(resolver.resolve('u1', 'INTERNAL_ADMIN')).resolves.toBe('INTERNAL_ADMIN');
+        expect(platformAccess.save).not.toHaveBeenCalled();
+    });
+
+    it('sem claim, remove o acesso gravado: quem perdeu o papel na origem o perde aqui', async () => {
+        platformAccess.findByUserId.mockResolvedValue(access(PlatformRole.INTERNAL_ADMIN));
+        await expect(resolver.resolve('u1', undefined)).resolves.toBeNull();
+        expect(platformAccess.deleteByUserId).toHaveBeenCalledWith('u1');
+    });
+
+    it.each([['SUPERUSER'], [42], [null], [{}]])(
+        'claim inválida %j conta como sem claim',
+        async claim => {
+            platformAccess.findByUserId.mockResolvedValue(access(PlatformRole.INTERNAL_ADMIN));
+            await expect(resolver.resolve('u1', claim)).resolves.toBeNull();
+            expect(platformAccess.deleteByUserId).toHaveBeenCalledWith('u1');
+            expect(platformAccess.save).not.toHaveBeenCalled();
+        },
+    );
 });

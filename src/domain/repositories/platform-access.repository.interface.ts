@@ -2,6 +2,8 @@ import type { PlatformAccessEntity } from '@/domain/entities/platform-access.ent
 
 export interface IPlatformAccessRepository {
     findByUserId(userId: string): Promise<PlatformAccessEntity | null>;
-    /** Cria o acesso; devolve `false` se já existia. */
-    createIfAbsent(access: PlatformAccessEntity): Promise<boolean>;
+    /** Grava o acesso, criando ou trocando o papel. */
+    save(access: PlatformAccessEntity): Promise<void>;
+    /** Remove o acesso; sem acesso gravado, não faz nada. */
+    deleteByUserId(userId: string): Promise<void>;
 }

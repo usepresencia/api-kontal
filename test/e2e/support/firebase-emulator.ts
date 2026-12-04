@@ -1,4 +1,6 @@
+import type { KontalMembershipEntry } from '@/domain/auth/kontal-memberships-claim.js';
 import { firebaseAuth } from '@/infrastructure/auth/firebase.config.js';
+import { FirestoreMembers } from '@/infrastructure/workspaces/firestore-members.js';
 import { withoutUndefined } from '@/utils/without-undefined.js';
 import { testIssuer } from './test-issuer.js';
 
@@ -74,7 +76,9 @@ export async function emulatorToken(key: IdentityKey): Promise<string> {
 
 /**
  * Define as claims do usuário (criando-o se preciso) e devolve um access token novo, sem cache,
- * porque o token carrega as claims do momento em que foi emitido.
+ * porque o token carrega as claims do momento em que foi emitido. A claim `kontalMemberships`
+ * vira os membros no Firestore, que é de onde o auth a deriva (sem ela, a pessoa sai de todos);
+ * um valor malformado vai direto ao token. As demais claims ficam na conta.
  */
 export async function emulatorTokenWithClaims(
     key: IdentityKey,
@@ -94,8 +98,15 @@ export async function emulatorTokenWithClaims(
             }),
         );
     }
-    await auth.setCustomUserClaims(identity.uid, claims);
-    return accessToken(identity.uid);
+    const { kontalMemberships, ...accountClaims } = claims;
+    await auth.setCustomUserClaims(identity.uid, accountClaims);
+    const valid = Array.isArray(kontalMemberships);
+    await new FirestoreMembers().replace(
+        identity.uid,
+        valid ? (kontalMemberships as KontalMembershipEntry[]) : [],
+    );
+    const malformed = kontalMemberships !== undefined && !valid;
+    return accessToken(identity.uid, malformed ? { kontalMemberships } : {});
 }
 
 /** Access token novo da conta existente, com as claims gravadas nela até o momento. */
@@ -114,9 +125,13 @@ export async function emulatorFirebaseIdToken(key: IdentityKey): Promise<string>
     return (await signIn(identity.email!, PASSWORD)).idToken;
 }
 
-/** Access token como o auth o emite, com o que a conta tem no Firebase neste momento. */
-async function accessToken(uid: string): Promise<string> {
+/**
+ * Access token como o auth o emite: a conta no Firebase e, de `members` no Firestore, as empresas
+ * dela no Kontal, como a claim `kontalMemberships`.
+ */
+async function accessToken(uid: string, overrides: Record<string, unknown> = {}): Promise<string> {
     const user = await firebaseAuth().getUser(uid);
+    const memberships = await new FirestoreMembers().of(uid);
     return testIssuer.sign({
         sub: `sub-${uid}`,
         firebase_uid: uid,
@@ -125,7 +140,8 @@ async function accessToken(uid: string): Promise<string> {
         email_verified: user.emailVerified,
         name: user.displayName,
         platformRole: user.customClaims?.platformRole,
-        kontalMemberships: user.customClaims?.kontalMemberships,
+        kontalMemberships: memberships.length > 0 ? memberships : undefined,
+        ...overrides,
     });
 }
 

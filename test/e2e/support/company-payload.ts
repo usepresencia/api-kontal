@@ -23,3 +23,8 @@ export function companyPayload(overrides: Record<string, unknown> = {}) {
         ...overrides,
     };
 }
+
+/** Corpo válido de criação de empresa: o de edição mais o plano com que ela nasce. */
+export function createCompanyPayload(overrides: Record<string, unknown> = {}) {
+    return { ...companyPayload(), plan: 'trial', ...overrides };
+}

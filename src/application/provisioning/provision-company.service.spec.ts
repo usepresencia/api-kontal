@@ -18,6 +18,7 @@ const services = {
 const service = () => new ProvisionCompanyService(services as unknown as ProvisionCompanyServices);
 const input = {
     eventId: 'tenant:abc',
+    plan: 'trial' as const,
     name: 'Kontal Empresa',
     cnpj: '58.605.846/0001-35',
     ownerEmail: 'Dono@Exemplo.com',
@@ -52,6 +53,7 @@ describe('ProvisionCompanyService', () => {
                 cnpj: '58.605.846/0001-35',
                 email: 'dono@exemplo.com',
             }),
+            'trial',
         );
         expect(services.grantAccess.execute).toHaveBeenCalledWith({
             eventId: 'tenant:abc:owner:dono@exemplo.com',
