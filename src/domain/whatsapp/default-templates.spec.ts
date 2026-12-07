@@ -36,11 +36,15 @@ describe('templates padrão', () => {
             'reminder_overdue',
             'title_created',
             'title_settled',
+            'member_reminder_due',
+            'member_reminder_overdue',
+            'member_title_created',
+            'member_title_settled',
             'charge',
         ] satisfies TemplatePurpose[]);
     });
     it('usam o idioma pt_BR e nomes únicos', () => {
-        expect(new Set(DEFAULT_TEMPLATES.map(t => t.draft.name)).size).toBe(7);
+        expect(new Set(DEFAULT_TEMPLATES.map(t => t.draft.name)).size).toBe(11);
         expect(DEFAULT_TEMPLATES.every(t => t.draft.language === 'pt_BR')).toBe(true);
     });
     it('mapeiam cada variável do corpo a uma fonte conhecida e trazem um exemplo', () => {
@@ -61,8 +65,6 @@ describe('templates padrão', () => {
     it('sem o endereço do app, não cria os templates que dependem de link', () => {
         expect(defaultTemplates(undefined).map(t => t.purpose)).toEqual([
             'consent',
-            'reminder_due',
-            'reminder_overdue',
             'title_created',
             'title_settled',
         ]);
@@ -72,6 +74,10 @@ describe('templates padrão', () => {
             DEFAULT_TEMPLATES.find(t => t.purpose === purpose)!.draft.buttons[0].link;
         expect(link('invitation')).toBe('ACTION_LINK');
         expect(link('charge')).toBe('PAYMENT_LINK');
+        expect(link('reminder_due')).toBe('PAYMENT_LINK');
+        expect(link('reminder_overdue')).toBe('PAYMENT_LINK');
+        expect(link('member_reminder_due')).toBe('ACTION_LINK');
+        expect(link('member_title_settled')).toBe('ACTION_LINK');
     });
     it('o convite mapeia o e-mail do convidado', () => {
         const invitation = DEFAULT_TEMPLATES.find(t => t.purpose === 'invitation')!.draft;
