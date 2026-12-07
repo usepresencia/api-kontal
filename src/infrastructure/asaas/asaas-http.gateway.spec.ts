@@ -159,3 +159,49 @@ describe('AsaasHttpGateway', () => {
         expect(calls[0].url).toContain('dateCreated%5Bge%5D=2026-11-01');
     });
 });
+
+describe('AsaasHttpGateway: extrato e clientes', () => {
+    const line = (id: string) => ({
+        id,
+        value: 5,
+        type: 'PAYMENT_RECEIVED',
+        date: '2026-11-17',
+        description: null,
+        paymentId: 'pay_1',
+    });
+
+    it('listStatement pagina o extrato com a janela de datas', async () => {
+        const { gateway, calls } = setup(
+            reply({ hasMore: true, data: [line('ftn_1')] }),
+            reply({ hasMore: false, data: [line('ftn_2')] }),
+        );
+        const lines = await gateway.listStatement(
+            sandbox,
+            new Date('2026-11-01T00:00:00Z'),
+            new Date('2026-11-30T00:00:00Z'),
+        );
+        expect(lines.map(item => item.id)).toEqual(['ftn_1', 'ftn_2']);
+        expect(lines[0]).toMatchObject({ description: '', transferId: null, paymentId: 'pay_1' });
+        expect(calls[0].url).toContain('/financialTransactions?');
+        expect(calls[0].url).toContain('startDate=2026-11-01');
+        expect(calls[0].url).toContain('endDate=2026-11-30');
+        expect(calls[1].url).toContain('offset=100');
+    });
+
+    it('getCustomer devolve nome e documento só com dígitos', async () => {
+        const { gateway, calls } = setup(
+            reply({ id: 'cus_1', name: 'Maria Exemplo', cpfCnpj: '529.982.247-25' }),
+        );
+        expect(await gateway.getCustomer(sandbox, 'cus_1')).toEqual({
+            id: 'cus_1',
+            name: 'Maria Exemplo',
+            document: '52998224725',
+        });
+        expect(calls[0].url).toMatch(/\/customers\/cus_1$/);
+    });
+
+    it('getCustomer sem documento devolve null', async () => {
+        const { gateway } = setup(reply({ id: 'cus_1', name: 'Maria', cpfCnpj: null }));
+        expect((await gateway.getCustomer(sandbox, 'cus_1')).document).toBeNull();
+    });
+});

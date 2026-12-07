@@ -1,0 +1,44 @@
+import type { AsaasStatementLine } from '@/domain/asaas/asaas-gateway.port.js';
+import type { MovementKind, NormalizedMovement } from '@/domain/banking/bank-movement.js';
+import type { PaymentMethod } from '@/domain/entities/entry.entity.js';
+
+/*
+ * Tipos observados na sandbox: PAYMENT_RECEIVED e PAYMENT_FEE. TRANSFER e os estornos seguem a
+ * documentação do Asaas e ainda não foram vistos em uma conta real; qualquer outro tipo vira OTHER
+ * e cai em pendência.
+ */
+function kindOf(type: string): MovementKind {
+    if (type === 'PAYMENT_RECEIVED') return 'PAYMENT';
+    if (type === 'PAYMENT_FEE') return 'FEE';
+    if (type === 'TRANSFER') return 'TRANSFER';
+    if (type.includes('REFUND')) return 'REFUND';
+    return 'OTHER';
+}
+
+/**
+ * Id da movimentação. O recebimento de uma cobrança usa o id do pagamento, o mesmo que o webhook
+ * produz, para que extrato e webhook caiam na mesma chave única.
+ */
+function externalIdOf(line: AsaasStatementLine, kind: MovementKind) {
+    return kind === 'PAYMENT' && line.paymentId ? `${line.paymentId}:received` : line.id;
+}
+
+/** Traduz uma linha do extrato do Asaas para a movimentação normalizada. */
+export function mapStatementLine(
+    line: AsaasStatementLine,
+    payer?: { name: string | null; document: string | null },
+    method?: PaymentMethod | null,
+): NormalizedMovement {
+    const kind = kindOf(line.type);
+    return {
+        externalId: externalIdOf(line, kind),
+        direction: line.value < 0 ? 'OUT' : 'IN',
+        kind,
+        amount: Math.round(Math.abs(line.value) * 100),
+        occurredAt: new Date(`${line.date}T00:00:00Z`),
+        method: method ?? null,
+        counterparty: { name: payer?.name ?? null, document: payer?.document ?? null },
+        description: line.description,
+        externalPaymentId: line.paymentId,
+    };
+}

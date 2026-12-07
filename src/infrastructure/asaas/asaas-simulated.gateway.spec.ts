@@ -86,3 +86,46 @@ describe('AsaasSimulatedGateway', () => {
         expect(list.map(item => item.id)).toEqual([open.id]);
     });
 });
+
+describe('AsaasSimulatedGateway: extrato e clientes', () => {
+    it('o extrato traz um recebimento por cobrança paga dentro da janela', async () => {
+        const gateway = new AsaasSimulatedGateway({
+            today: () => new Date('2026-11-13T00:00:00.000Z'),
+        });
+        const paid = await gateway.createPayment(credentials, input);
+        await gateway.createPayment(credentials, input);
+        gateway.simulatePayment(paid.id, { billingType: 'PIX' });
+        const lines = await gateway.listStatement(
+            credentials,
+            new Date('2026-11-01T00:00:00Z'),
+            new Date('2026-11-30T00:00:00Z'),
+        );
+        expect(lines).toEqual([
+            expect.objectContaining({ type: 'PAYMENT_RECEIVED', paymentId: paid.id, value: 150 }),
+        ]);
+        expect(
+            await gateway.listStatement(
+                credentials,
+                new Date('2026-12-01T00:00:00Z'),
+                new Date('2026-12-31T00:00:00Z'),
+            ),
+        ).toEqual([]);
+    });
+
+    it('getCustomer devolve o cliente criado e recusa um desconhecido', async () => {
+        const gateway = new AsaasSimulatedGateway();
+        const { id } = await gateway.createCustomer(credentials, {
+            name: 'Maria',
+            document: '52998224725',
+            email: 'm@x.test',
+            phone: '41999999999',
+            externalReference: 'p1',
+        });
+        expect(await gateway.getCustomer(credentials, id)).toEqual({
+            id,
+            name: 'Maria',
+            document: '52998224725',
+        });
+        await expect(gateway.getCustomer(credentials, 'cus_x')).rejects.toThrow();
+    });
+});

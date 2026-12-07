@@ -1,12 +1,16 @@
 import type {
     AsaasCredentials,
+    AsaasCustomer,
     AsaasCustomerInput,
     AsaasPayment,
     AsaasPaymentInput,
     AsaasPaymentPatch,
+    AsaasStatementLine,
     IAsaasGateway,
 } from '@/domain/asaas/asaas-gateway.port.js';
+import { mapAsaasCustomer } from './asaas-customer.mapper.js';
 import { mapAsaasPayment } from './asaas-payment.mapper.js';
+import { mapAsaasStatementLine } from './asaas-statement-line.mapper.js';
 
 const BASE_URL = {
     SANDBOX: 'https://api-sandbox.asaas.com/v3',
@@ -134,6 +138,32 @@ export class AsaasHttpGateway implements IAsaasGateway {
             }
         }
         return found;
+    }
+
+    async listStatement(credentials: AsaasCredentials, since: Date, until: Date) {
+        const found: AsaasStatementLine[] = [];
+        for (let offset = 0; ; offset += PAGE_SIZE) {
+            const query = new URLSearchParams({
+                startDate: since.toISOString().slice(0, 10),
+                endDate: until.toISOString().slice(0, 10),
+                limit: String(PAGE_SIZE),
+                offset: String(offset),
+            });
+            const page = (await this.request(
+                credentials,
+                'GET',
+                `/financialTransactions?${query.toString()}`,
+            )) as { hasMore?: boolean; data?: unknown[] };
+            found.push(...(page.data ?? []).map(mapAsaasStatementLine));
+            if (!page.hasMore) break;
+        }
+        return found;
+    }
+
+    async getCustomer(credentials: AsaasCredentials, id: string): Promise<AsaasCustomer> {
+        return mapAsaasCustomer(
+            await this.request(credentials, 'GET', `/customers/${encodeURIComponent(id)}`),
+        );
     }
 
     private async request(
