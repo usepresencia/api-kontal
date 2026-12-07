@@ -20,6 +20,8 @@ export interface AsaasIntegrationRecord {
     status: IntegrationStatus;
     /** Momento da última conexão; clientes do Asaas criados antes dele são de outra chave. */
     connectedAt: Date;
+    /** Até quando o extrato do banco foi lido; null enquanto não houve a primeira leitura. */
+    statementSyncedAt: Date | null;
 }
 
 export type AsaasIntegrationPatch = Partial<
@@ -43,6 +45,8 @@ export interface IAsaasIntegrationRepository {
     /** Cria a integração da empresa ou substitui a existente, mantendo uma só por empresa. */
     save(record: AsaasIntegrationRecord): Promise<AsaasIntegrationRecord>;
     update(companyId: string, patch: AsaasIntegrationPatch): Promise<AsaasIntegrationRecord>;
+    /** Avança o cursor da leitura do extrato. */
+    markStatementSynced(id: string, syncedAt: Date): Promise<void>;
     /** Desconecta; se a empresa já tem cobranças, mantém a linha como DISCONNECTED sem a chave. */
     remove(companyId: string): Promise<void>;
 }

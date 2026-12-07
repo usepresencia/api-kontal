@@ -1,0 +1,173 @@
+import { AsaasEventProcessor } from '@/application/asaas/asaas-event.processor.js';
+import { BankSyncService } from '@/application/banking/bank-sync.service.js';
+import { AsaasSimulatedGateway } from '@/infrastructure/asaas/asaas-simulated.gateway.js';
+import { bearer, useTestApp } from '@test/e2e/support/app.js';
+import { createPartyFixture, seedLedger, titleBody } from '@test/e2e/support/ledger-fixtures.js';
+
+vi.hoisted(() =>
+    Object.assign(process.env, {
+        KONTAL_WEB_URL: 'https://app.kontal.test',
+        API_PUBLIC_URL: 'https://api.kontal.test/api/v1',
+        ENCRYPTION_KEY: 'a'.repeat(64),
+        ASAAS_SIMULATED: 'true',
+    }),
+);
+
+const { api, db, resolve } = useTestApp();
+const credentials = { apiKey: '$aact_hmlg_chave-de-teste-0001', environment: 'SANDBOX' } as const;
+let seed: Awaited<ReturnType<typeof seedLedger>>;
+let integration: { id: string; token: string };
+const asAdmin = async () => ({ ...(await bearer('admin')), 'X-Tenant-Id': seed.company.id });
+
+async function connect() {
+    const register = vi.spyOn(resolve(AsaasSimulatedGateway), 'registerWebhook');
+    const { body } = await api()
+        .post('/api/v1/company/integrations/asaas')
+        .set(await asAdmin())
+        .send({
+            apiKey: credentials.apiKey,
+            environment: 'SANDBOX',
+            methods: ['PIX'],
+            chargeByDefault: false,
+            cashAccountId: seed.accounts.bank,
+        })
+        .expect(200);
+    return { id: body.id as string, token: register.mock.calls.at(-1)![1].token };
+}
+
+async function openTitle(partyId = seed.party.id, amount = '150.00') {
+    const { body } = await api()
+        .post('/api/v1/titles')
+        .set(await asAdmin())
+        .send(titleBody(seed, { partyId, amount }))
+        .expect(201);
+    return body.id as string;
+}
+
+/** Pagamento que só existe no Asaas: cliente com o documento dado, pago por PIX. */
+async function bankOnlyPayment(document: string, value = 150) {
+    const gateway = resolve(AsaasSimulatedGateway);
+    const { id: customerId } = await gateway.createCustomer(credentials, {
+        name: 'Pagador do banco',
+        document,
+        email: 'pagador@example.test',
+        phone: '41999999999',
+        externalReference: 'x',
+    });
+    const payment = await gateway.createPayment(credentials, {
+        customerId,
+        billingType: 'PIX',
+        value,
+        dueDate: '2026-12-30',
+        description: 'Pagamento direto',
+        externalReference: 'sem-titulo',
+    });
+    gateway.simulatePayment(payment.id, { billingType: 'PIX' });
+    return payment.id;
+}
+
+async function receiveWebhook(paymentId: string, eventId: string) {
+    await api()
+        .post(`/api/v1/public/integrations/asaas/webhook/${integration.id}`)
+        .set('asaas-access-token', integration.token)
+        .send({ id: eventId, event: 'PAYMENT_RECEIVED', payment: { id: paymentId } })
+        .expect(200);
+    const row = await db().asaasWebhookEvent.findFirstOrThrow({ where: { eventId } });
+    await resolve(AsaasEventProcessor).process(row.id);
+}
+
+/** Movimentações do pagamento; o Asaas simulado é compartilhado entre os testes. */
+const movementsOf = (paymentId: string) =>
+    db().bankMovement.findMany({
+        where: { companyId: seed.company.id, externalPaymentId: paymentId },
+    });
+const entries = (titleId: string) => db().entry.count({ where: { titleId } });
+
+beforeEach(async () => {
+    seed = await seedLedger(db());
+    integration = await connect();
+});
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
+
+describe('conciliação bancária: pagamentos que só existem no Asaas', () => {
+    it('o webhook concilia com o único título aberto do pagador e baixa uma vez', async () => {
+        const titleId = await openTitle();
+        const paymentId = await bankOnlyPayment(seed.party.document);
+        await receiveWebhook(paymentId, 'evt_1');
+        expect((await db().title.findUniqueOrThrow({ where: { id: titleId } })).status).toBe(
+            'SETTLED',
+        );
+        expect(await entries(titleId)).toBe(1);
+        const [movement] = await movementsOf(paymentId);
+        expect(movement).toMatchObject({ status: 'CONCILIATED', titleId });
+        expect(movement.entryId).not.toBeNull();
+    });
+
+    it('o mesmo pagamento no extrato depois do webhook não lança de novo', async () => {
+        const titleId = await openTitle();
+        const paymentId = await bankOnlyPayment(seed.party.document);
+        await receiveWebhook(paymentId, 'evt_1');
+        const result = await resolve(BankSyncService).run(new Date());
+        expect(result.duplicates).toBeGreaterThanOrEqual(1);
+        expect(await entries(titleId)).toBe(1);
+        expect(await movementsOf(paymentId)).toHaveLength(1);
+    });
+
+    it('o extrato antes do webhook também baixa uma vez só', async () => {
+        const titleId = await openTitle();
+        const paymentId = await bankOnlyPayment(seed.party.document);
+        await resolve(BankSyncService).run(new Date());
+        await receiveWebhook(paymentId, 'evt_1');
+        expect(await entries(titleId)).toBe(1);
+        const rows = await movementsOf(paymentId);
+        expect(rows).toHaveLength(1);
+        expect(rows[0].status).toBe('CONCILIATED');
+    });
+
+    it('pagador que o Kontal não conhece fica pendente', async () => {
+        const titleId = await openTitle();
+        const paymentId = await bankOnlyPayment('11144477735');
+        await receiveWebhook(paymentId, 'evt_1');
+        expect(await entries(titleId)).toBe(0);
+        expect((await movementsOf(paymentId))[0]).toMatchObject({
+            status: 'PENDING',
+            pendingReason: 'PAYER_UNKNOWN',
+        });
+    });
+
+    it('dois títulos iguais do mesmo pagador ficam pendentes por ambiguidade', async () => {
+        const first = await openTitle();
+        const second = await openTitle();
+        const paymentId = await bankOnlyPayment(seed.party.document);
+        await receiveWebhook(paymentId, 'evt_1');
+        expect(await entries(first)).toBe(0);
+        expect(await entries(second)).toBe(0);
+        expect((await movementsOf(paymentId))[0]).toMatchObject({
+            status: 'PENDING',
+            pendingReason: 'AMBIGUOUS',
+        });
+    });
+
+    it('título de outro pagador com o mesmo valor não é baixado', async () => {
+        const other = await createPartyFixture(db(), seed.company.id, seed.preset.id);
+        const othersTitle = await openTitle(other.id);
+        const paymentId = await bankOnlyPayment(seed.party.document);
+        await receiveWebhook(paymentId, 'evt_1');
+        expect(await entries(othersTitle)).toBe(0);
+        expect((await movementsOf(paymentId))[0]).toMatchObject({
+            status: 'PENDING',
+            pendingReason: 'NO_MATCH',
+        });
+    });
+
+    it('a sincronização grava o cursor do extrato', async () => {
+        await resolve(BankSyncService).run(new Date());
+        const row = await db().asaasIntegration.findUniqueOrThrow({
+            where: { id: integration.id },
+        });
+        expect(row.statementSyncedAt).not.toBeNull();
+    });
+});

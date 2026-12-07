@@ -109,7 +109,7 @@ export class MovementReconciler {
         } catch (error) {
             if (error instanceof DomainError)
                 return this.release(record, 'PENDING', blockerReason(error));
-            await this.release(record, 'RECEIVED', null);
+            await this.release(record, 'PENDING', 'SETTLEMENT_BLOCKED');
             throw error;
         }
         return { status: 'CONCILIATED', movementId: record.id };
@@ -117,7 +117,7 @@ export class MovementReconciler {
 
     private async release(
         record: BankMovementRecord,
-        status: 'PENDING' | 'RECEIVED',
+        status: 'PENDING',
         pendingReason: PendingReason | null,
     ): Promise<ReconcileResult> {
         await this.movements.resolve(record.id, 'CONCILIATED', {

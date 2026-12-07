@@ -138,6 +138,18 @@ describe('AsaasBankFeed', () => {
         });
     });
 
+    it('movementFromPayment devolve null quando o Asaas não conhece o pagamento (404)', async () => {
+        const feed = setup({
+            getPayment: vi.fn().mockRejectedValue(Object.assign(new Error('x'), { status: 404 })),
+        });
+        expect(await feed.movementFromPayment(connection, 'pay_x')).toBeNull();
+    });
+
+    it('movementFromPayment propaga outras falhas para a fila tentar de novo', async () => {
+        const feed = setup({ getPayment: vi.fn().mockRejectedValue(new Error('Asaas fora')) });
+        await expect(feed.movementFromPayment(connection, 'pay_1')).rejects.toThrow('Asaas fora');
+    });
+
     it('movementFromPayment devolve null quando o pagamento não está recebido', async () => {
         const feed = setup({
             getPayment: vi

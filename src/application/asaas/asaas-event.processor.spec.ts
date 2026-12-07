@@ -94,6 +94,7 @@ function setup(
     const gateway = new AsaasSimulatedGateway();
     vi.spyOn(gateway, 'getPayment').mockResolvedValue(options.payment ?? remote());
     const settlement = { settle: vi.fn(async () => ({ result: 'SETTLED', entryId: 'e' })) };
+    const bank = { syncPayment: vi.fn(async () => undefined) };
     return {
         processor: new AsaasEventProcessor(
             events,
@@ -101,11 +102,14 @@ function setup(
             charges,
             gateway,
             settlement as never,
+            bank as never,
         ),
         events,
         charges,
         gateway,
         settlement,
+        bank,
+        integrationRow,
     };
 }
 
@@ -164,6 +168,33 @@ describe('AsaasEventProcessor.process', () => {
             expect(settlement.settle).not.toHaveBeenCalled();
             if (!('row' in options)) expect(events.markProcessed).toHaveBeenCalledWith('row-1');
         }
+    });
+
+    it('pagamento recebido sem cobrança do Kontal vai para a conciliação bancária', async () => {
+        const { processor, bank, events, settlement, integrationRow } = setup({ charge: null });
+        await processor.process('row-1');
+        expect(bank.syncPayment).toHaveBeenCalledWith(integrationRow, 'pay_1');
+        expect(settlement.settle).not.toHaveBeenCalled();
+        expect(events.markProcessed).toHaveBeenCalledWith('row-1');
+    });
+
+    it('outros eventos sem cobrança, e integração desconectada, não vão ao banco', async () => {
+        for (const options of [
+            { charge: null, row: event({ type: 'PAYMENT_CREATED' }) },
+            { charge: null, integration: { status: 'DISCONNECTED' as const } },
+        ]) {
+            const { processor, bank, events } = setup(options);
+            await processor.process('row-1');
+            expect(bank.syncPayment).not.toHaveBeenCalled();
+            expect(events.markProcessed).toHaveBeenCalledWith('row-1');
+        }
+    });
+
+    it('falha na conciliação sobe o erro e não marca como processado', async () => {
+        const { processor, bank, events } = setup({ charge: null });
+        bank.syncPayment.mockRejectedValue(new Error('banco fora'));
+        await expect(processor.process('row-1')).rejects.toThrow('banco fora');
+        expect(events.markProcessed).not.toHaveBeenCalled();
     });
 
     it('falha ao consultar o Asaas sobe o erro e não marca como processado', async () => {
