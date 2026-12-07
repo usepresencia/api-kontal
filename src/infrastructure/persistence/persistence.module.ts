@@ -1,5 +1,7 @@
 import { PENDING_SETTLEMENT_REPOSITORY } from '@/domain/asaas/pending-settlement.repository.interface.js';
 import { PendingSettlementPrismaRepository } from '@/infrastructure/persistence/pending-settlement.prisma.repository.js';
+import { MOVEMENT_MATCH_REPOSITORY } from '@/domain/banking/movement-match.repository.interface.js';
+import { MovementMatchPrismaRepository } from '@/infrastructure/persistence/movement-match.prisma.repository.js';
 import { BANK_MOVEMENT_REPOSITORY } from '@/domain/banking/bank-movement.repository.interface.js';
 import { BankMovementPrismaRepository } from '@/infrastructure/persistence/bank-movement.prisma.repository.js';
 import { ASAAS_WEBHOOK_EVENT_REPOSITORY } from '@/domain/asaas/asaas-webhook-event.repository.interface.js';
@@ -82,6 +84,7 @@ import { UserPrismaRepository } from '@/infrastructure/persistence/user.prisma.r
         { provide: PENDING_SETTLEMENT_REPOSITORY, useClass: PendingSettlementPrismaRepository },
         { provide: ASAAS_WEBHOOK_EVENT_REPOSITORY, useClass: AsaasWebhookEventPrismaRepository },
         { provide: BANK_MOVEMENT_REPOSITORY, useClass: BankMovementPrismaRepository },
+        { provide: MOVEMENT_MATCH_REPOSITORY, useClass: MovementMatchPrismaRepository },
         { provide: TITLE_CHARGE_REPOSITORY, useClass: TitleChargePrismaRepository },
         { provide: ASAAS_INTEGRATION_REPOSITORY, useClass: AsaasIntegrationPrismaRepository },
         { provide: MESSAGE_DELIVERY_REPOSITORY, useClass: MessageDeliveryPrismaRepository },
@@ -124,6 +127,7 @@ import { UserPrismaRepository } from '@/infrastructure/persistence/user.prisma.r
         PENDING_SETTLEMENT_REPOSITORY,
         ASAAS_WEBHOOK_EVENT_REPOSITORY,
         BANK_MOVEMENT_REPOSITORY,
+        MOVEMENT_MATCH_REPOSITORY,
         TITLE_CHARGE_REPOSITORY,
         ASAAS_INTEGRATION_REPOSITORY,
         MESSAGE_DELIVERY_REPOSITORY,
