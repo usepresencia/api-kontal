@@ -1,0 +1,48 @@
+import type { PaymentMethod } from '@/domain/entities/entry.entity.js';
+import type { Cents } from '@/domain/money.js';
+
+export type BankProvider = 'ASAAS';
+export type MovementDirection = 'IN' | 'OUT';
+export type MovementKind = 'PAYMENT' | 'TRANSFER' | 'FEE' | 'REFUND' | 'OTHER';
+export type MovementStatus =
+    'RECEIVED' | 'CONCILIATED' | 'CREATED' | 'JOURNALED' | 'PENDING' | 'IGNORED';
+export type PendingReason =
+    | 'UNSUPPORTED_KIND'
+    | 'PAYER_UNKNOWN'
+    | 'NO_MATCH'
+    | 'AMBIGUOUS'
+    | 'PERIOD_CLOSED'
+    | 'SETTLEMENT_BLOCKED';
+
+/** Movimentação do banco já traduzida para o vocabulário do Kontal, igual para qualquer banco. */
+export interface NormalizedMovement {
+    externalId: string;
+    direction: MovementDirection;
+    kind: MovementKind;
+    amount: Cents;
+    occurredAt: Date;
+    method: PaymentMethod | null;
+    counterparty: { name: string | null; document: string | null };
+    description: string;
+    externalPaymentId: string | null;
+}
+
+/** Conexão do banco à qual a movimentação pertence. */
+export interface BankConnectionRef {
+    id: string;
+    companyId: string;
+    provider: BankProvider;
+    cashAccountId: string;
+}
+
+/** Movimentação gravada no Kontal, com o destino que o motor lhe deu. */
+export interface BankMovementRecord extends NormalizedMovement {
+    id: string;
+    companyId: string;
+    connectionId: string;
+    provider: BankProvider;
+    status: MovementStatus;
+    pendingReason: PendingReason | null;
+    titleId: string | null;
+    entryId: string | null;
+}

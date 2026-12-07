@@ -618,25 +618,27 @@ enum PendingSettlementStatus {
 }
 
 model AsaasIntegration {
-  id               String              @id @default(uuid())
-  companyId        String              @unique
-  environment      AsaasEnvironment
-  apiKeyCiphertext String
-  apiKeyLast4      String
-  webhookTokenHash String
-  webhookId        String?
-  webhookStatus    String              @default("OK")
-  methods          AsaasMethod[]
-  chargeByDefault  Boolean             @default(false)
-  cashAccountId    String
-  status           String              @default("CONNECTED")
-  connectedAt      DateTime            @default(now())
-  createdAt        DateTime            @default(now())
-  updatedAt        DateTime            @updatedAt
-  company          Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  cashAccount      BillingAccount      @relation(fields: [cashAccountId], references: [id], onDelete: Restrict)
-  charges          TitleCharge[]
-  webhookEvents    AsaasWebhookEvent[]
+  id                String              @id @default(uuid())
+  companyId         String              @unique
+  environment       AsaasEnvironment
+  apiKeyCiphertext  String
+  apiKeyLast4       String
+  webhookTokenHash  String
+  webhookId         String?
+  webhookStatus     String              @default("OK")
+  methods           AsaasMethod[]
+  chargeByDefault   Boolean             @default(false)
+  cashAccountId     String
+  status            String              @default("CONNECTED")
+  connectedAt       DateTime            @default(now())
+  statementSyncedAt DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  company           Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  cashAccount       BillingAccount      @relation(fields: [cashAccountId], references: [id], onDelete: Restrict)
+  charges           TitleCharge[]
+  webhookEvents     AsaasWebhookEvent[]
+  movements         BankMovement[]
 
   @@index([cashAccountId])
 }
@@ -681,6 +683,60 @@ model AsaasWebhookEvent {
   integration    AsaasIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
 
   @@unique([integrationId, eventId])
+}
+
+enum BankMovementStatus {
+  RECEIVED
+  CONCILIATED
+  CREATED
+  JOURNALED
+  PENDING
+  IGNORED
+}
+
+enum BankMovementKind {
+  PAYMENT
+  TRANSFER
+  FEE
+  REFUND
+  OTHER
+}
+
+enum BankMovementPendingReason {
+  UNSUPPORTED_KIND
+  PAYER_UNKNOWN
+  NO_MATCH
+  AMBIGUOUS
+  PERIOD_CLOSED
+  SETTLEMENT_BLOCKED
+}
+
+model BankMovement {
+  id                String                     @id @default(uuid())
+  companyId         String
+  connectionId      String
+  provider          String
+  externalId        String
+  direction         String
+  kind              BankMovementKind
+  amount            Decimal                    @db.Decimal(12, 2)
+  occurredAt        DateTime                   @db.Date
+  method            PaymentMethod?
+  counterpartyName  String?
+  counterpartyDoc   String?
+  description       String                     @default("")
+  externalPaymentId String?
+  status            BankMovementStatus         @default(RECEIVED)
+  pendingReason     BankMovementPendingReason?
+  titleId           String?
+  entryId           String?
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+  connection        AsaasIntegration           @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, externalId])
+  @@index([companyId, status])
+  @@index([connectionId, externalPaymentId])
 }
 
 model PendingSettlement {
