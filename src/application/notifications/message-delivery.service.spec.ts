@@ -976,17 +976,23 @@ describe('movimentação pendente do banco', () => {
         expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
     });
 
-    it('o WhatsApp vai em texto simples com o link da tela de movimentações', async () => {
+    it('o WhatsApp vai pelo template do aviso, com o detalhe e o link da tela de movimentações', async () => {
         await service.deliver(row.id);
-        expect(whatsapp.sendTemplate).not.toHaveBeenCalled();
-        expect(whatsapp.send).toHaveBeenCalledWith(
+        expect(whatsapp.send).not.toHaveBeenCalled();
+        expect(whatsapp.sendTemplate).toHaveBeenCalledWith(
             'company',
             '11999999999',
-            'notification',
-            expect.stringContaining('https://app.kontal.test/operacoes/movimentacoes'),
-            expect.objectContaining({
-                ACTION_LINK: 'https://app.kontal.test/operacoes/movimentacoes',
-            }),
+            'member_movement_pending',
+            null,
+            expect.any(Function),
         );
+        expect(
+            sentValues(['RECIPIENT_NAME', 'COMPANY_NAME', 'REQUEST_DETAIL', 'ACTION_LINK']),
+        ).toEqual({
+            RECIPIENT_NAME: 'Maria',
+            COMPANY_NAME: 'Presencia',
+            REQUEST_DETAIL: 'Pagador não identificado · R$ 150,00',
+            ACTION_LINK: 'https://app.kontal.test/operacoes/movimentacoes',
+        });
     });
 });

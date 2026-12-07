@@ -233,6 +233,7 @@ it('a listagem diz em que usos cada template serve, sem restringir pelos campos'
         'member_reminder_overdue',
         'member_title_created',
         'member_title_settled',
+        'member_movement_pending',
     ]);
 });
 it('revalida o status ao disparar e permite limpar a seleção', async () => {

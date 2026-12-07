@@ -40,11 +40,12 @@ describe('templates padrão', () => {
             'member_reminder_overdue',
             'member_title_created',
             'member_title_settled',
+            'member_movement_pending',
             'charge',
         ] satisfies TemplatePurpose[]);
     });
     it('usam o idioma pt_BR e nomes únicos', () => {
-        expect(new Set(DEFAULT_TEMPLATES.map(t => t.draft.name)).size).toBe(11);
+        expect(new Set(DEFAULT_TEMPLATES.map(t => t.draft.name)).size).toBe(12);
         expect(DEFAULT_TEMPLATES.every(t => t.draft.language === 'pt_BR')).toBe(true);
     });
     it('mapeiam cada variável do corpo a uma fonte conhecida e trazem um exemplo', () => {
@@ -78,6 +79,7 @@ describe('templates padrão', () => {
         expect(link('reminder_overdue')).toBe('PAYMENT_LINK');
         expect(link('member_reminder_due')).toBe('ACTION_LINK');
         expect(link('member_title_settled')).toBe('ACTION_LINK');
+        expect(link('member_movement_pending')).toBe('ACTION_LINK');
     });
     it('o convite mapeia o e-mail do convidado', () => {
         const invitation = DEFAULT_TEMPLATES.find(t => t.purpose === 'invitation')!.draft;

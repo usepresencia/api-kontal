@@ -94,10 +94,13 @@ export class MemberMessageSender {
     private async sendWhatsApp(row: MessageDelivery, user: Member): Promise<void> {
         const base = this.requireWebUrl();
         const use = MEMBER_USE_BY_TYPE[row.type];
-        if (user.phone && row.titleRecord && use) {
+        if (user.phone && use && (row.titleRecord || row.type === 'MOVEMENT_PENDING')) {
             const phone = user.phone;
             const name = user.name.split(' ')[0];
-            const actionLink = appUrl(base, `/operacoes/titulos/${row.titleId}`);
+            const actionLink = appUrl(
+                base,
+                row.titleRecord ? `/operacoes/titulos/${row.titleId}` : this.pathFor(row, '/home'),
+            );
             await this.whatsapp.sendTemplate(row.companyId, phone, use, null, fields =>
                 deliveryFieldValues(row, { name, phone, paymentLink: null, actionLink }, fields),
             );

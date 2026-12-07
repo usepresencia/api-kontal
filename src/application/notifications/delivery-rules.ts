@@ -34,6 +34,7 @@ export const MEMBER_USE_BY_TYPE: Partial<Record<NotificationType, TemplateUse>> 
     RECEIVABLE_CREATED: 'member_title_created',
     PAYABLE_PAID: 'member_title_settled',
     RECEIVABLE_RECEIVED: 'member_title_settled',
+    MOVEMENT_PENDING: 'member_movement_pending',
 };
 
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);

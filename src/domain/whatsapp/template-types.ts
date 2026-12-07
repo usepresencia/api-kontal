@@ -10,7 +10,8 @@ export type TemplatePurpose =
     | 'member_reminder_due'
     | 'member_reminder_overdue'
     | 'member_title_created'
-    | 'member_title_settled';
+    | 'member_title_settled'
+    | 'member_movement_pending';
 
 export const TEMPLATE_PURPOSES: TemplatePurpose[] = [
     'invitation',
@@ -25,6 +26,7 @@ export const TEMPLATE_PURPOSES: TemplatePurpose[] = [
     'member_reminder_overdue',
     'member_title_created',
     'member_title_settled',
+    'member_movement_pending',
 ];
 export type TemplateCategory = 'UTILITY' | 'MARKETING' | 'AUTHENTICATION';
 export const VARIABLE_SOURCES = [

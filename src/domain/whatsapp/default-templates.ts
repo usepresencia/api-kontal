@@ -225,6 +225,33 @@ const DEFAULT_REMINDERS: DefaultTemplate[] = [
         dateLabel: 'Baixa em',
         closing: 'Clique no botão abaixo para ver.',
     }),
+    {
+        purpose: 'member_movement_pending',
+        draft: {
+            name: 'kontal_membro_movimentacao_pendente',
+            language: LANGUAGE,
+            category: 'UTILITY',
+            bodyText: [
+                'Olá, {{1}}!',
+                'Uma movimentação na conta bancária da {{2}} precisa da sua decisão:',
+                '',
+                '• *Detalhes:* _{{3}}_',
+                '',
+                '_Clique no botão abaixo para ver._',
+            ].join('\n'),
+            bodyExamples: [
+                'Maria',
+                'Empresa Exemplo Ltda',
+                'Pagador não identificado · R$ 150,00 · não achamos o pagador',
+            ],
+            buttons: [{ type: 'URL', text: 'Ver no Kontal', link: 'ACTION_LINK' }],
+            variables: [
+                { source: 'RECIPIENT_NAME' },
+                { source: 'COMPANY_NAME' },
+                { source: 'REQUEST_DETAIL' },
+            ],
+        },
+    },
 ];
 
 const CHARGE_TEMPLATE: DefaultTemplate = clientTemplate(
