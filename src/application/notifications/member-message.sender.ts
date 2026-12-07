@@ -23,6 +23,7 @@ import { notificationEmailVariables } from './notification-email-variables.js';
 
 const MEMBER_REFUSED = 'O membro recusou avisos por WhatsApp.';
 const PREFERENCES_PATH = '/meu-perfil?secao=notificacoes';
+const MOVEMENTS_PATH = '/operacoes/movimentacoes';
 
 type Member = NonNullable<MessageDelivery['user']>;
 
@@ -63,8 +64,9 @@ export class MemberMessageSender {
         );
     }
 
-    /** Caminho do título quando o aviso é de baixa pendente; senão o caminho informado. */
+    /** Caminho do título (baixa pendente) ou da tela de movimentações; senão o caminho informado. */
     private pathFor(row: MessageDelivery, fallback: string): string {
+        if (row.type === 'MOVEMENT_PENDING') return MOVEMENTS_PATH;
         return row.type === 'SETTLEMENT_PENDING' && row.titleId
             ? `/operacoes/titulos/${row.titleId}`
             : fallback;

@@ -833,3 +833,44 @@ describe('consentimento do membro', () => {
         expect(mail.send).toHaveBeenCalled();
     });
 });
+
+describe('movimentação pendente do banco', () => {
+    beforeEach(() => {
+        Object.assign(row, {
+            type: 'MOVEMENT_PENDING',
+            title: 'Movimentação do banco aguardando decisão',
+            description: 'Pagador não identificado · R$ 150,00',
+            titleId: null,
+            expirationSnapshot: null,
+            titleRecord: null,
+        });
+    });
+
+    it('o e-mail ao dono leva à tela de movimentações, mesmo sem título', async () => {
+        row.channel = 'EMAIL';
+        await service.deliver(row.id);
+        expect(mail.send).toHaveBeenCalledWith(
+            expect.objectContaining({
+                variables: expect.objectContaining({
+                    url_acao: 'https://app.kontal.test/operacoes/movimentacoes',
+                    status_notificacao: 'PENDENTE',
+                }),
+            }),
+        );
+        expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
+    });
+
+    it('o WhatsApp vai em texto simples com o link da tela de movimentações', async () => {
+        await service.deliver(row.id);
+        expect(whatsapp.sendTemplate).not.toHaveBeenCalled();
+        expect(whatsapp.send).toHaveBeenCalledWith(
+            'company',
+            '11999999999',
+            'notification',
+            expect.stringContaining('https://app.kontal.test/operacoes/movimentacoes'),
+            expect.objectContaining({
+                ACTION_LINK: 'https://app.kontal.test/operacoes/movimentacoes',
+            }),
+        );
+    });
+});

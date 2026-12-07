@@ -9,7 +9,8 @@ export function defaultNotificationPreference(type: NotificationType): Notificat
     const reminder =
         type.startsWith('PAYABLE_') ||
         type.startsWith('RECEIVABLE_') ||
-        type === 'SETTLEMENT_PENDING';
+        type === 'SETTLEMENT_PENDING' ||
+        type === 'MOVEMENT_PENDING';
     return {
         type,
         inApp: true,
