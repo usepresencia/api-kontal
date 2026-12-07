@@ -4,6 +4,7 @@ import { AsaasEventProcessor } from '@/application/asaas/asaas-event.processor.j
 import { AsaasReconcilerService } from '@/application/asaas/asaas-reconciler.service.js';
 import { SettlementPendingNotifierService } from '@/application/asaas/settlement-pending-notifier.service.js';
 import { MessageDeliveryService } from '@/application/notifications/message-delivery.service.js';
+import { MovementPendingNotifier } from '@/application/banking/movement-pending-notifier.service.js';
 import { BankSyncService } from '@/application/banking/bank-sync.service.js';
 import { ReminderSchedulerService } from '@/application/reminders/reminder-scheduler.service.js';
 import {
@@ -26,6 +27,7 @@ export class MessageJobHandler {
         private readonly asaasReconciler: AsaasReconcilerService,
         private readonly settlementReminders: SettlementPendingNotifierService,
         private readonly bankSync: BankSyncService,
+        private readonly movementReminders: MovementPendingNotifier,
     ) {}
 
     /**
@@ -41,6 +43,7 @@ export class MessageJobHandler {
             await this.asaasReconciler.run(new Date());
             await this.bankSync.run(new Date());
             await this.settlementReminders.remind(new Date());
+            await this.movementReminders.remind(new Date());
             return;
         }
         if (job.name === ASAAS_EVENT_JOB) {

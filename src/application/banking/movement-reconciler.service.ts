@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { BankTitleCreator } from '@/application/banking/bank-title-creator.service.js';
+import { MovementPendingNotifier } from '@/application/banking/movement-pending-notifier.service.js';
 import { MovementSuggester } from '@/application/banking/movement-suggester.service.js';
 import { CreateEntryService } from '@/application/ledger/entries/create-entry.service.js';
 import {
@@ -39,6 +40,7 @@ export class MovementReconciler {
         private readonly createEntry: CreateEntryService,
         private readonly titleCreator: BankTitleCreator,
         private readonly suggester: MovementSuggester,
+        private readonly notifier: MovementPendingNotifier,
     ) {}
 
     /** Registra a movimentação e a concilia com um título; sem título certo, deixa pendente. */
@@ -170,7 +172,7 @@ export class MovementReconciler {
             pendingReason,
             suggestions: await this.suggestionsFor(record),
         });
-        return { status: 'PENDING', movementId: record.id };
+        return this.alert(record, pendingReason);
     }
 
     private async park(
@@ -182,7 +184,7 @@ export class MovementReconciler {
             pendingReason,
             suggestions: await this.suggestionsFor(record),
         });
-        return { status: 'PENDING', movementId: record.id };
+        return this.alert(record, pendingReason);
     }
 
     private async parkWithoutSuggestions(
@@ -190,6 +192,15 @@ export class MovementReconciler {
         pendingReason: PendingReason,
     ): Promise<ReconcileResult> {
         await this.movements.resolve(record.id, 'RECEIVED', { status: 'PENDING', pendingReason });
+        return this.alert(record, pendingReason);
+    }
+
+    /** Avisa o dono da pendência uma vez; o aviso nunca altera o destino da movimentação. */
+    private async alert(
+        record: BankMovementRecord,
+        pendingReason: PendingReason,
+    ): Promise<ReconcileResult> {
+        await this.notifier.notify({ ...record, status: 'PENDING', pendingReason });
         return { status: 'PENDING', movementId: record.id };
     }
 

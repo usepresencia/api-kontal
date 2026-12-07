@@ -121,6 +121,7 @@ function setup(
         ),
     };
     const suggester = { suggest: vi.fn().mockResolvedValue(suggestions) };
+    const notifier = { notify: vi.fn(() => Promise.resolve()) };
     const reconciler = new MovementReconciler(
         movements as never,
         charges as never,
@@ -128,8 +129,18 @@ function setup(
         createEntry as never,
         titleCreator as never,
         suggester as never,
+        notifier as never,
     );
-    return { reconciler, movements, charges, match, createEntry, titleCreator, suggester };
+    return {
+        reconciler,
+        movements,
+        charges,
+        match,
+        createEntry,
+        titleCreator,
+        suggester,
+        notifier,
+    };
 }
 
 const only = (movements: ReturnType<typeof memoryMovements>) => [...movements.rows.values()][0];
@@ -372,6 +383,44 @@ describe('MovementReconciler', () => {
                 status: 'PENDING',
                 pendingReason: 'SETTLEMENT_BLOCKED',
             });
+        });
+    });
+
+    describe('aviso ao dono', () => {
+        it('movimentação que fica PENDING avisa uma vez com o motivo', async () => {
+            const { reconciler, notifier } = setup({ titles: [title('t1', 5000)] });
+            await reconciler.reconcile(connection, movement());
+            expect(notifier.notify).toHaveBeenCalledTimes(1);
+            expect(notifier.notify).toHaveBeenCalledWith(
+                expect.objectContaining({ status: 'PENDING', pendingReason: 'NO_MATCH' }),
+            );
+        });
+
+        it('tarifa e devolução do razão também avisam', async () => {
+            const fee = setup();
+            await fee.reconciler.reconcile(connection, movement({ kind: 'FEE', direction: 'OUT' }));
+            expect(fee.notifier.notify).toHaveBeenCalledTimes(1);
+            const closed = setup({
+                titles: [title('t1')],
+                createEntry: () =>
+                    Promise.reject(new DomainError(ErrorCode.PERIOD_CLOSED, 'Período fechado')),
+            });
+            await closed.reconciler.reconcile(connection, movement());
+            expect(closed.notifier.notify).toHaveBeenCalledWith(
+                expect.objectContaining({ pendingReason: 'PERIOD_CLOSED' }),
+            );
+        });
+
+        it('DUPLICATE, CONCILIATED, CREATED e RECEIVED não avisam', async () => {
+            const conciliated = setup({ titles: [title('t1')] });
+            await conciliated.reconciler.reconcile(connection, movement());
+            await conciliated.reconciler.reconcile(connection, movement());
+            const created = setup({ defaultPresetId: 'p1' });
+            await created.reconciler.reconcile(connection, movement());
+            const waiting = setup({ charge: { titleId: 'tc', settledEntryId: null } });
+            await waiting.reconciler.reconcile(connection, movement());
+            for (const { notifier } of [conciliated, created, waiting])
+                expect(notifier.notify).not.toHaveBeenCalled();
         });
     });
 });
