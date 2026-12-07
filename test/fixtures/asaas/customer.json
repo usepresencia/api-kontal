@@ -1,0 +1,11 @@
+{
+    "object": "customer",
+    "id": "cus_000000000001",
+    "dateCreated": "2026-11-17",
+    "name": "Maria Exemplo",
+    "email": "maria@example.test",
+    "cpfCnpj": "52998224725",
+    "personType": "FISICA",
+    "deleted": false,
+    "externalReference": null
+}
