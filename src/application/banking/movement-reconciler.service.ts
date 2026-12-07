@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { BankTitleCreator } from '@/application/banking/bank-title-creator.service.js';
+import { MovementSuggester } from '@/application/banking/movement-suggester.service.js';
 import { CreateEntryService } from '@/application/ledger/entries/create-entry.service.js';
 import {
     TITLE_CHARGE_REPOSITORY,
@@ -20,6 +22,7 @@ import {
     MOVEMENT_MATCH_REPOSITORY,
     type IMovementMatchRepository,
 } from '@/domain/banking/movement-match.repository.interface.js';
+import type { MovementSuggestions } from '@/domain/banking/movement-suggestions.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 
@@ -34,6 +37,8 @@ export class MovementReconciler {
         @Inject(TITLE_CHARGE_REPOSITORY) private readonly charges: ITitleChargeRepository,
         @Inject(MOVEMENT_MATCH_REPOSITORY) private readonly match: IMovementMatchRepository,
         private readonly createEntry: CreateEntryService,
+        private readonly titleCreator: BankTitleCreator,
+        private readonly suggester: MovementSuggester,
     ) {}
 
     /** Registra a movimentação e a concilia com um título; sem título certo, deixa pendente. */
@@ -44,7 +49,7 @@ export class MovementReconciler {
         const record = await this.movements.record(connection, movement);
         if (!record) return { status: 'DUPLICATE' };
         if (movement.kind !== 'PAYMENT' || movement.direction !== 'IN')
-            return this.park(record, 'UNSUPPORTED_KIND');
+            return this.parkWithoutSuggestions(record, 'UNSUPPORTED_KIND');
         const linked = await this.linkToCharge(connection, record);
         if (linked) return linked;
         return this.conciliateByPayer(connection, record);
@@ -67,19 +72,56 @@ export class MovementReconciler {
         return linked ? { status: 'CONCILIATED', movementId: record.id } : { status: 'DUPLICATE' };
     }
 
+    /**
+     * Pagador sem título aberto: cria o título pelo histórico dele e baixa. Com títulos abertos,
+     * baixa o único de saldo igual ao valor; sem certeza, deixa pendente com sugestões.
+     */
     private async conciliateByPayer(
         connection: BankConnectionRef,
         record: BankMovementRecord,
     ): Promise<ReconcileResult> {
         const document = record.counterparty.document;
-        if (!document || !(await this.match.findParty(record.companyId, document)))
-            return this.park(record, 'PAYER_UNKNOWN');
+        const party = document ? await this.match.findParty(record.companyId, document) : null;
+        if (!document || !party) return this.park(record, 'PAYER_UNKNOWN');
         const titles = await this.match.openTitlesByDocument(record.companyId, document, 'INCOME');
+        if (titles.length === 0) return this.createTitle(connection, record, party);
         const candidates = titles.filter(title => title.remaining === record.amount);
         if (candidates.length > 1) return this.park(record, 'AMBIGUOUS');
         if (candidates.length === 0) return this.park(record, 'NO_MATCH');
         if (!record.method) return this.park(record, 'SETTLEMENT_BLOCKED');
         return this.settle(connection, record, candidates[0].id, record.method);
+    }
+
+    /** Reserva a movimentação como criada, cria o título e baixa; se falhar, devolve à pendência. */
+    private async createTitle(
+        connection: BankConnectionRef,
+        record: BankMovementRecord,
+        party: { id: string; defaultPresetId: string | null },
+    ): Promise<ReconcileResult> {
+        if (!party.defaultPresetId) return this.park(record, 'NO_DEFAULT_PRESET');
+        if (!record.method) return this.park(record, 'SETTLEMENT_BLOCKED');
+        const entryId = randomUUID();
+        const reserved = await this.movements.resolve(record.id, 'RECEIVED', {
+            status: 'CREATED',
+            entryId,
+        });
+        if (!reserved) return { status: 'DUPLICATE' };
+        try {
+            const { titleId } = await this.titleCreator.createAndSettle(
+                connection,
+                record,
+                { id: party.id, presetId: party.defaultPresetId },
+                record.method,
+                entryId,
+            );
+            await this.movements.resolve(record.id, 'CREATED', { status: 'CREATED', titleId });
+        } catch (error) {
+            if (error instanceof DomainError)
+                return this.release(record, 'CREATED', blockerReason(error));
+            await this.release(record, 'CREATED', 'SETTLEMENT_BLOCKED');
+            throw error;
+        }
+        return { status: 'CREATED', movementId: record.id };
     }
 
     /** Reserva a movimentação antes de lançar; se o razão recusar, desfaz a reserva. */
@@ -108,33 +150,55 @@ export class MovementReconciler {
             });
         } catch (error) {
             if (error instanceof DomainError)
-                return this.release(record, 'PENDING', blockerReason(error));
-            await this.release(record, 'PENDING', 'SETTLEMENT_BLOCKED');
+                return this.release(record, 'CONCILIATED', blockerReason(error));
+            await this.release(record, 'CONCILIATED', 'SETTLEMENT_BLOCKED');
             throw error;
         }
         return { status: 'CONCILIATED', movementId: record.id };
     }
 
+    /** Devolve a movimentação reservada à pendência, apagando título e lançamento, com sugestões. */
     private async release(
         record: BankMovementRecord,
-        status: 'PENDING',
-        pendingReason: PendingReason | null,
+        from: MovementStatus,
+        pendingReason: PendingReason,
     ): Promise<ReconcileResult> {
-        await this.movements.resolve(record.id, 'CONCILIATED', {
-            status,
+        await this.movements.resolve(record.id, from, {
+            status: 'PENDING',
             titleId: null,
             entryId: null,
             pendingReason,
+            suggestions: await this.suggestionsFor(record),
         });
-        return { status, movementId: record.id };
+        return { status: 'PENDING', movementId: record.id };
     }
 
     private async park(
         record: BankMovementRecord,
         pendingReason: PendingReason,
     ): Promise<ReconcileResult> {
+        await this.movements.resolve(record.id, 'RECEIVED', {
+            status: 'PENDING',
+            pendingReason,
+            suggestions: await this.suggestionsFor(record),
+        });
+        return { status: 'PENDING', movementId: record.id };
+    }
+
+    private async parkWithoutSuggestions(
+        record: BankMovementRecord,
+        pendingReason: PendingReason,
+    ): Promise<ReconcileResult> {
         await this.movements.resolve(record.id, 'RECEIVED', { status: 'PENDING', pendingReason });
         return { status: 'PENDING', movementId: record.id };
+    }
+
+    private suggestionsFor(record: BankMovementRecord): Promise<MovementSuggestions> {
+        return this.suggester.suggest(
+            record.companyId,
+            record.counterparty.document,
+            record.amount,
+        );
     }
 }
 

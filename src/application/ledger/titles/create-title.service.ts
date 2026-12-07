@@ -38,6 +38,8 @@ interface CreateTitleInput {
     settledAmount?: Cents;
     /** Pedido de cobrança no Asaas; sem ele vale o padrão da integração. */
     charge?: ChargeRequest;
+    /** Quando falso, o cliente não recebe o aviso de título criado; padrão verdadeiro. */
+    notifyParty?: boolean;
 }
 
 @Injectable()
@@ -104,7 +106,8 @@ export class CreateTitleService {
                     input.type,
                     input.charge,
                 )) ?? null;
-            await this.movements?.titleCreated(companyId, view.title.id);
+            if (input.notifyParty !== false)
+                await this.movements?.titleCreated(companyId, view.title.id);
         }
         return chargeWarning ? { ...view, chargeWarning } : view;
     }

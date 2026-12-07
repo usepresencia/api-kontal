@@ -35,6 +35,13 @@ const title = (id: string, remaining = 10000) => ({
     description: 'Mensalidade',
 });
 
+const suggestions = {
+    titles: [
+        { id: 't9', description: 'Mensalidade', remaining: 5000, expirationDate: '2026-11-20' },
+    ],
+    presets: [{ id: 'p1', name: 'Mensalidade', usedByPayer: true }],
+};
+
 /** Repositório de movimentações em memória, com a mesma troca condicional do real. */
 function memoryMovements() {
     const rows = new Map<string, BankMovementRecord>();
@@ -75,6 +82,7 @@ function memoryMovements() {
                     pendingReason: patch.pendingReason ?? null,
                     ...(patch.titleId === undefined ? {} : { titleId: patch.titleId }),
                     ...(patch.entryId === undefined ? {} : { entryId: patch.entryId }),
+                    ...(patch.suggestions === undefined ? {} : { suggestions: patch.suggestions }),
                 });
                 return Promise.resolve(true);
             },
@@ -86,8 +94,10 @@ function setup(
     options: {
         charge?: Partial<TitleChargeRecord> | null;
         hasParty?: boolean;
+        defaultPresetId?: string | null;
         titles?: ReturnType<typeof title>[];
         createEntry?: () => Promise<unknown>;
+        createAndSettle?: () => Promise<{ titleId: string }>;
     } = {},
 ) {
     const movements = memoryMovements();
@@ -98,18 +108,28 @@ function setup(
         findParty: vi
             .fn()
             .mockResolvedValue(
-                options.hasParty === false ? null : { id: 'party1', defaultPresetId: null },
+                options.hasParty === false
+                    ? null
+                    : { id: 'party1', defaultPresetId: options.defaultPresetId ?? null },
             ),
         openTitlesByDocument: vi.fn().mockResolvedValue(options.titles ?? []),
     };
     const createEntry = { execute: vi.fn(options.createEntry ?? (() => Promise.resolve({}))) };
+    const titleCreator = {
+        createAndSettle: vi.fn(
+            options.createAndSettle ?? (() => Promise.resolve({ titleId: 'tnew' })),
+        ),
+    };
+    const suggester = { suggest: vi.fn().mockResolvedValue(suggestions) };
     const reconciler = new MovementReconciler(
         movements as never,
         charges as never,
         match as never,
         createEntry as never,
+        titleCreator as never,
+        suggester as never,
     );
-    return { reconciler, movements, charges, match, createEntry };
+    return { reconciler, movements, charges, match, createEntry, titleCreator, suggester };
 }
 
 const only = (movements: ReturnType<typeof memoryMovements>) => [...movements.rows.values()][0];
@@ -274,6 +294,84 @@ describe('MovementReconciler', () => {
             pendingReason: 'SETTLEMENT_BLOCKED',
             titleId: null,
             entryId: null,
+        });
+    });
+
+    it('NO_MATCH guarda as sugestões do pagador', async () => {
+        const { reconciler, movements, suggester } = setup({ titles: [title('t1', 5000)] });
+        await reconciler.reconcile(connection, movement());
+        expect(suggester.suggest).toHaveBeenCalledWith('c1', '52998224725', 10000);
+        expect(only(movements).suggestions).toEqual(suggestions);
+    });
+
+    it('tarifa não calcula sugestões', async () => {
+        const { reconciler, suggester } = setup();
+        await reconciler.reconcile(connection, movement({ kind: 'FEE', direction: 'OUT' }));
+        expect(suggester.suggest).not.toHaveBeenCalled();
+    });
+
+    describe('pagador sem título aberto', () => {
+        it('cria o título pelo histórico padrão do pagador e fica CREATED', async () => {
+            const { reconciler, movements, titleCreator } = setup({ defaultPresetId: 'p1' });
+            const result = await reconciler.reconcile(connection, movement());
+            expect(titleCreator.createAndSettle).toHaveBeenCalledTimes(1);
+            const [, , party, method, entryId] = titleCreator.createAndSettle.mock
+                .calls[0] as unknown as [unknown, unknown, unknown, unknown, string];
+            expect(party).toEqual({ id: 'party1', presetId: 'p1' });
+            expect(method).toBe('PIX');
+            const row = only(movements);
+            expect(row).toMatchObject({ status: 'CREATED', titleId: 'tnew', entryId });
+            expect(result).toEqual({ status: 'CREATED', movementId: row.id });
+        });
+
+        it('sem histórico padrão fica PENDING/NO_DEFAULT_PRESET com sugestões', async () => {
+            const { reconciler, movements, titleCreator } = setup({ defaultPresetId: null });
+            await reconciler.reconcile(connection, movement());
+            expect(titleCreator.createAndSettle).not.toHaveBeenCalled();
+            expect(only(movements)).toMatchObject({
+                status: 'PENDING',
+                pendingReason: 'NO_DEFAULT_PRESET',
+                suggestions,
+            });
+        });
+
+        it('meio de pagamento desconhecido não cria: PENDING/SETTLEMENT_BLOCKED', async () => {
+            const { reconciler, movements, titleCreator } = setup({ defaultPresetId: 'p1' });
+            await reconciler.reconcile(connection, movement({ method: null }));
+            expect(titleCreator.createAndSettle).not.toHaveBeenCalled();
+            expect(only(movements)).toMatchObject({
+                status: 'PENDING',
+                pendingReason: 'SETTLEMENT_BLOCKED',
+            });
+        });
+
+        it('período fechado na baixa devolve a PENDING/PERIOD_CLOSED e limpa título e lançamento', async () => {
+            const { reconciler, movements } = setup({
+                defaultPresetId: 'p1',
+                createAndSettle: () =>
+                    Promise.reject(new DomainError(ErrorCode.PERIOD_CLOSED, 'Período fechado')),
+            });
+            await reconciler.reconcile(connection, movement());
+            expect(only(movements)).toMatchObject({
+                status: 'PENDING',
+                pendingReason: 'PERIOD_CLOSED',
+                titleId: null,
+                entryId: null,
+            });
+        });
+
+        it('erro inesperado devolve a PENDING/SETTLEMENT_BLOCKED e propaga', async () => {
+            const { reconciler, movements } = setup({
+                defaultPresetId: 'p1',
+                createAndSettle: () => Promise.reject(new Error('banco fora')),
+            });
+            await expect(reconciler.reconcile(connection, movement())).rejects.toThrow(
+                'banco fora',
+            );
+            expect(only(movements)).toMatchObject({
+                status: 'PENDING',
+                pendingReason: 'SETTLEMENT_BLOCKED',
+            });
         });
     });
 });
