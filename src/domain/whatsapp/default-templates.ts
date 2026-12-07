@@ -1,4 +1,4 @@
-import type { TemplateDraft, TemplatePurpose } from './whatsapp-template.js';
+import type { TemplateDraft, TemplatePurpose, TemplateVariable } from './whatsapp-template.js';
 
 interface DefaultTemplate {
     purpose: TemplatePurpose;
@@ -8,14 +8,19 @@ interface DefaultTemplate {
 const LANGUAGE = 'pt_BR';
 
 /**
- * Templates criados ao conectar o WhatsApp. Sem o endereço do app ficam de fora o convite e a
- * cobrança, cujo botão de site leva um link do Kontal.
+ * Templates criados ao conectar o WhatsApp. Sem o endereço do app ficam de fora os que têm botão
+ * de site, que leva um link do Kontal.
  */
 export function defaultTemplates(webUrl: string | undefined): DefaultTemplate[] {
+    const all = [INVITATION_TEMPLATE, ...DEFAULT_REMINDERS, CHARGE_TEMPLATE];
     return webUrl
-        ? [INVITATION_TEMPLATE, ...DEFAULT_REMINDERS, CHARGE_TEMPLATE]
-        : DEFAULT_REMINDERS;
+        ? all
+        : all.filter(({ draft }) => !draft.buttons.some(button => button.type === 'URL'));
 }
+
+const PAY_BUTTON: TemplateDraft['buttons'] = [
+    { type: 'URL', text: 'Pagar agora', link: 'PAYMENT_LINK' },
+];
 
 const INVITATION_TEMPLATE: DefaultTemplate = {
     purpose: 'invitation',
@@ -23,8 +28,14 @@ const INVITATION_TEMPLATE: DefaultTemplate = {
         name: 'kontal_convite_usuario',
         language: LANGUAGE,
         category: 'UTILITY',
-        bodyText:
-            'Olá, {{1}}! Você foi convidado para acessar {{2}} no Kontal. Entre com o e-mail {{3}} e clique no botão abaixo para aceitar.',
+        bodyText: [
+            'Olá, {{1}}!',
+            'Você foi convidado para acessar {{2}} no Kontal.',
+            '',
+            '• *E-mail de acesso:* _{{3}}_',
+            '',
+            '_Clique no botão abaixo para aceitar._',
+        ].join('\n'),
         bodyExamples: ['João Silva', 'Empresa Exemplo Ltda', 'joao@empresa.com.br'],
         buttons: [
             {
@@ -41,6 +52,103 @@ const INVITATION_TEMPLATE: DefaultTemplate = {
     },
 };
 
+/** Texto de aviso de título: saudação, abertura, a lista de dados e o fecho em itálico. */
+interface TitleCopy {
+    intro: string;
+    items: string[];
+    closing: string;
+}
+
+function titleBody({ intro, items, closing }: TitleCopy): string {
+    return ['Olá, {{1}}!', intro, '', ...items.map(item => `• ${item}`), '', `_${closing}_`].join(
+        '\n',
+    );
+}
+
+/** Variáveis {{1}} a {{4}} dos avisos de título; a quinta em diante varia com o público. */
+const TITLE_VARIABLES: TemplateVariable[] = [
+    { source: 'RECIPIENT_NAME' },
+    { source: 'TITLE_DESCRIPTION' },
+    { source: 'TITLE_AMOUNT' },
+    { source: 'TITLE_DUE_DATE' },
+];
+
+/** Aviso ao cliente: a empresa aparece como quem recebe o pagamento. */
+function clientTemplate(
+    purpose: TemplatePurpose,
+    name: string,
+    copy: { intro: string; dateLabel: string; closing: string },
+    buttons: TemplateDraft['buttons'] = [],
+): DefaultTemplate {
+    return {
+        purpose,
+        draft: {
+            name,
+            language: LANGUAGE,
+            category: 'UTILITY',
+            bodyText: titleBody({
+                intro: copy.intro,
+                items: [
+                    '*Referente a:* _{{2}}_',
+                    '*Valor:* _{{3}}_',
+                    `*${copy.dateLabel}:* _{{4}}_`,
+                    '*Recebedor:* _{{5}}_',
+                ],
+                closing: copy.closing,
+            }),
+            bodyExamples: [
+                'Maria',
+                'Mensalidade de novembro',
+                'R$ 1.250,00',
+                '15/11/2026',
+                'Empresa Exemplo Ltda',
+            ],
+            buttons,
+            variables: [...TITLE_VARIABLES, { source: 'COMPANY_NAME' }],
+        },
+    };
+}
+
+/** Aviso ao membro: a outra parte do título aparece como fornecedor ou cliente, e o botão abre o título. */
+function memberTemplate(
+    purpose: TemplatePurpose,
+    name: string,
+    copy: { intro: string; dateLabel: string; closing: string },
+): DefaultTemplate {
+    return {
+        purpose,
+        draft: {
+            name,
+            language: LANGUAGE,
+            category: 'UTILITY',
+            bodyText: titleBody({
+                intro: copy.intro,
+                items: [
+                    '*Referente a:* _{{2}}_',
+                    '*{{5}}:* _{{6}}_',
+                    '*Valor:* _{{3}}_',
+                    `*${copy.dateLabel}:* _{{4}}_`,
+                ],
+                closing: copy.closing,
+            }),
+            bodyExamples: [
+                'Maria',
+                'Aluguel de novembro',
+                'R$ 1.250,00',
+                '15/11/2026',
+                'Fornecedor',
+                'Imobiliária Exemplo Ltda',
+            ],
+            buttons: [{ type: 'URL', text: 'Ver no Kontal', link: 'ACTION_LINK' }],
+            variables: [
+                ...TITLE_VARIABLES,
+                { source: 'COUNTERPARTY_ROLE' },
+                { source: 'COUNTERPARTY_NAME', fallback: 'Não informado' },
+            ],
+        },
+    };
+}
+
 /** Consentimento e avisos de título, que não dependem de link. */
 const DEFAULT_REMINDERS: DefaultTemplate[] = [
     {
@@ -49,8 +157,12 @@ const DEFAULT_REMINDERS: DefaultTemplate[] = [
             name: 'kontal_consentimento',
             language: LANGUAGE,
             category: 'UTILITY',
-            bodyText:
-                'Olá, {{1}}! Aqui é {{2}} da {{3}}. Podemos te enviar lembretes e avisos de pagamento por este WhatsApp? Você pode mudar de ideia quando quiser.',
+            bodyText: [
+                'Olá, {{1}}!',
+                'Aqui é {{2}} da {{3}}. Podemos te enviar lembretes e avisos de pagamento por este WhatsApp?',
+                '',
+                '_Você pode mudar de ideia quando quiser._',
+            ].join('\n'),
             bodyExamples: ['Maria', 'Carlos', 'Empresa Exemplo Ltda'],
             buttons: [
                 { type: 'QUICK_REPLY', text: 'Aceito' },
@@ -63,102 +175,68 @@ const DEFAULT_REMINDERS: DefaultTemplate[] = [
             ],
         },
     },
-    {
-        purpose: 'reminder_due',
-        draft: {
-            name: 'kontal_lembrete_vencimento',
-            language: LANGUAGE,
-            category: 'UTILITY',
-            bodyText: 'Olá, {{1}}! O título {{2}} no valor de {{3}} vence em {{4}}.',
-            bodyExamples: ['Maria', 'Mensalidade de novembro', 'R$ 1.250,00', '15/11/2026'],
-            buttons: [],
-            variables: [
-                { source: 'RECIPIENT_NAME' },
-                { source: 'TITLE_DESCRIPTION' },
-                { source: 'TITLE_AMOUNT' },
-                { source: 'TITLE_DUE_DATE' },
-            ],
+    clientTemplate(
+        'reminder_due',
+        'kontal_lembrete_vencimento',
+        {
+            intro: 'Segue o lembrete de vencimento:',
+            dateLabel: 'Vencimento',
+            closing: 'Clique no botão abaixo para pagar.',
         },
-    },
-    {
-        purpose: 'reminder_overdue',
-        draft: {
-            name: 'kontal_aviso_atraso',
-            language: LANGUAGE,
-            category: 'UTILITY',
-            bodyText: 'Olá, {{1}}! O título {{2}} no valor de {{3}} venceu em {{4}}.',
-            bodyExamples: ['Maria', 'Mensalidade de outubro', 'R$ 1.250,00', '09/11/2026'],
-            buttons: [],
-            variables: [
-                { source: 'RECIPIENT_NAME' },
-                { source: 'TITLE_DESCRIPTION' },
-                { source: 'TITLE_AMOUNT' },
-                { source: 'TITLE_DUE_DATE' },
-            ],
+        PAY_BUTTON,
+    ),
+    clientTemplate(
+        'reminder_overdue',
+        'kontal_aviso_atraso',
+        {
+            intro: 'O pagamento abaixo venceu e ainda não consta como recebido:',
+            dateLabel: 'Venceu em',
+            closing: 'Clique no botão abaixo para pagar.',
         },
-    },
-    {
-        purpose: 'title_created',
-        draft: {
-            name: 'kontal_titulo_criado',
-            language: LANGUAGE,
-            category: 'UTILITY',
-            bodyText:
-                'Olá, {{1}}! Registramos o título {{2}} no valor de {{3}}, com vencimento em {{4}}.',
-            bodyExamples: ['Maria', 'Mensalidade de novembro', 'R$ 1.250,00', '15/11/2026'],
-            buttons: [],
-            variables: [
-                { source: 'RECIPIENT_NAME' },
-                { source: 'TITLE_DESCRIPTION' },
-                { source: 'TITLE_AMOUNT' },
-                { source: 'TITLE_DUE_DATE' },
-            ],
-        },
-    },
-    {
-        purpose: 'title_settled',
-        draft: {
-            name: 'kontal_pagamento_confirmado',
-            language: LANGUAGE,
-            category: 'UTILITY',
-            bodyText:
-                'Olá, {{1}}! Confirmamos o pagamento do título {{2}} no valor de {{3}} em {{4}}.',
-            bodyExamples: ['Maria', 'Mensalidade de outubro', 'R$ 1.250,00', '12/11/2026'],
-            buttons: [],
-            variables: [
-                { source: 'RECIPIENT_NAME' },
-                { source: 'TITLE_DESCRIPTION' },
-                { source: 'TITLE_AMOUNT' },
-                { source: 'TITLE_DUE_DATE' },
-            ],
-        },
-    },
+        PAY_BUTTON,
+    ),
+    clientTemplate('title_created', 'kontal_titulo_criado', {
+        intro: 'Uma nova cobrança foi registrada:',
+        dateLabel: 'Vencimento',
+        closing: 'Em caso de dúvida, fale com {{5}}.',
+    }),
+    clientTemplate('title_settled', 'kontal_pagamento_confirmado', {
+        intro: 'Confirmamos o recebimento do seu pagamento:',
+        dateLabel: 'Pago em',
+        closing: 'Obrigado!',
+    }),
+    memberTemplate('member_reminder_due', 'kontal_membro_lembrete_vencimento', {
+        intro: 'Segue o lembrete de vencimento:',
+        dateLabel: 'Vencimento',
+        closing: 'Clique no botão abaixo para ver.',
+    }),
+    memberTemplate('member_reminder_overdue', 'kontal_membro_aviso_atraso', {
+        intro: 'O título abaixo venceu e ainda está em aberto:',
+        dateLabel: 'Venceu em',
+        closing: 'Clique no botão abaixo para ver.',
+    }),
+    memberTemplate('member_title_created', 'kontal_membro_titulo_criado', {
+        intro: 'Um novo título foi registrado:',
+        dateLabel: 'Vencimento',
+        closing: 'Clique no botão abaixo para ver.',
+    }),
+    memberTemplate('member_title_settled', 'kontal_membro_pagamento_confirmado', {
+        intro: 'A baixa do título foi registrada:',
+        dateLabel: 'Baixa em',
+        closing: 'Clique no botão abaixo para ver.',
+    }),
 ];
 
-const CHARGE_TEMPLATE: DefaultTemplate = {
-    purpose: 'charge',
-    draft: {
-        name: 'kontal_cobranca',
-        language: LANGUAGE,
-        category: 'UTILITY',
-        bodyText:
-            'Olá, {{1}}! Segue o aviso de {{2}}, no valor de {{3}}, com vencimento em {{4}}. Clique no botão abaixo para pagar.',
-        bodyExamples: ['Maria', 'Mensalidade de novembro', 'R$ 1.250,00', '15/11/2026'],
-        buttons: [
-            {
-                type: 'URL',
-                text: 'Pagar agora',
-                link: 'PAYMENT_LINK',
-            },
-        ],
-        variables: [
-            { source: 'RECIPIENT_NAME' },
-            { source: 'TITLE_DESCRIPTION' },
-            { source: 'TITLE_AMOUNT' },
-            { source: 'TITLE_DUE_DATE' },
-        ],
+const CHARGE_TEMPLATE: DefaultTemplate = clientTemplate(
+    'charge',
+    'kontal_cobranca',
+    {
+        intro: 'Segue a cobrança:',
+        dateLabel: 'Vencimento',
+        closing: 'Clique no botão abaixo para pagar.',
     },
-};
+    PAY_BUTTON,
+);
 
 export type AutoReplyKind = 'ACCEPTED' | 'REFUSED';
 

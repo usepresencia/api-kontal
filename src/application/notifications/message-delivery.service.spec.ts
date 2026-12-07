@@ -268,11 +268,48 @@ function reminder(overrides: Partial<MessageDelivery> = {}) {
     });
 }
 describe('lembretes de vencimento', () => {
-    it('envia por WhatsApp quando título, regra e preferência continuam válidos', async () => {
+    it('envia pelo template vinculado ao uso quando a regra não escolheu um', async () => {
         reminder();
         await service.deliver(row.id);
-        expect(whatsapp.send).toHaveBeenCalledTimes(1);
+        expect(whatsapp.sendTemplate).toHaveBeenCalledWith(
+            'company',
+            '11999999999',
+            'member_reminder_due',
+            null,
+            expect.any(Function),
+        );
+        expect(whatsapp.send).not.toHaveBeenCalled();
         expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
+    });
+    it.each([
+        ['PAYABLE_DUE', 'member_reminder_due'],
+        ['RECEIVABLE_DUE', 'member_reminder_due'],
+        ['PAYABLE_OVERDUE', 'member_reminder_overdue'],
+        ['RECEIVABLE_OVERDUE', 'member_reminder_overdue'],
+    ] as const)('o aviso %s usa o template do uso %s', async (type, use) => {
+        reminder({ type });
+        await service.deliver(row.id);
+        expect(whatsapp.sendTemplate).toHaveBeenCalledWith(
+            'company',
+            '11999999999',
+            use,
+            null,
+            expect.any(Function),
+        );
+        expect(whatsapp.send).not.toHaveBeenCalled();
+    });
+    it('registra a falha, em vez de mandar texto, quando o uso não tem template', async () => {
+        reminder();
+        whatsapp.sendTemplate.mockRejectedValue(
+            new TemplateFillError('Nenhum template escolhido para "lembrete de vencimento".'),
+        );
+        await service.deliver(row.id);
+        expect(whatsapp.send).not.toHaveBeenCalled();
+        expect(repository.finish).toHaveBeenCalledWith(
+            row,
+            'FAILED',
+            expect.stringContaining('Nenhum template'),
+        );
     });
     it.each([
         [
@@ -312,7 +349,7 @@ describe('lembretes de vencimento', () => {
         expect(mail.send).not.toHaveBeenCalled();
         expect(repository.finish).toHaveBeenCalledWith(row, 'CANCELLED');
     });
-    it('usa o template da regra com o primeiro nome do dono, a descrição, o valor e a data', async () => {
+    it('ignora o template da regra, que é do cliente, e manda o primeiro nome do dono com os dados do título', async () => {
         reminder({
             rule: { isActive: true, templateId: 'template-1' },
             amount: 1500,
@@ -327,8 +364,8 @@ describe('lembretes de vencimento', () => {
         expect(whatsapp.sendTemplate).toHaveBeenCalledWith(
             'company',
             '11999999999',
-            'reminder_due',
-            'template-1',
+            'member_reminder_due',
+            null,
             expect.any(Function),
         );
         expect(sentValues()).toEqual(titleFields('Maria', 'Aluguel', 'R$ 1.500,00', '15/11/2026'));
@@ -369,6 +406,7 @@ function toParty(overrides: Partial<MessageDelivery> = {}) {
             partySocialReason: null,
         },
         rule: { isActive: true, templateId: null },
+        chargeToken: 'token-publico',
         ...overrides,
     });
     repository.consent.mockResolvedValue(null);
@@ -385,8 +423,8 @@ describe('lembretes para a contraparte', () => {
                     nome: 'Acme Comércio',
                     categoria_notificacao: 'CONTA A RECEBER',
                     status_notificacao: 'A VENCER',
-                    url_acao: 'https://app.kontal.test/descadastro?token=abc.def',
-                    texto_botao: 'Gerenciar avisos',
+                    url_acao: 'https://app.kontal.test/pagar/token-publico',
+                    texto_botao: 'Ver pagamento',
                     url_preferencias: 'https://app.kontal.test/descadastro?token=abc.def',
                 }),
                 text: expect.stringContaining('https://app.kontal.test/descadastro?token=abc.def'),
@@ -570,8 +608,22 @@ describe('link de pagamento nos avisos à contraparte', () => {
         );
     });
 
-    it('sem cobrança, o link fica sem valor', async () => {
-        whatsappParty({ chargeToken: null });
+    it.each(['RECEIVABLE_DUE', 'RECEIVABLE_OVERDUE'] as const)(
+        'lembrete %s sem cobrança em aberto é cancelado com o motivo',
+        async type => {
+            whatsappParty({ type, chargeToken: null });
+            await service.deliver(row.id);
+            expect(whatsapp.sendTemplate).not.toHaveBeenCalled();
+            expect(repository.finish).toHaveBeenCalledWith(
+                row,
+                'CANCELLED',
+                'O título não tem mais cobrança em aberto.',
+            );
+        },
+    );
+
+    it('o aviso de título criado sem cobrança segue, com o link sem valor', async () => {
+        whatsappParty({ type: 'RECEIVABLE_CREATED', chargeToken: null });
         await service.deliver(row.id);
         expect(sentValues([...TITLE, 'PAYMENT_LINK'])).toEqual(parameters);
     });
@@ -704,8 +756,72 @@ describe('avisos de movimentação', () => {
             rule: null,
         });
         await service.deliver(row.id);
-        expect(whatsapp.send).toHaveBeenCalledTimes(1);
+        expect(whatsapp.sendTemplate).toHaveBeenCalledWith(
+            'company',
+            '11999999999',
+            'member_title_settled',
+            null,
+            expect.any(Function),
+        );
+        expect(whatsapp.send).not.toHaveBeenCalled();
         expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
+    });
+
+    it('o aviso de baixa pendente, que não tem template de uso, segue como texto', async () => {
+        row.userId = 'user';
+        Object.assign(row, {
+            type: 'SETTLEMENT_PENDING',
+            titleId: 'title-1',
+            titleRecord: settledTitle,
+            expirationSnapshot: paid,
+            rule: null,
+        });
+        await service.deliver(row.id);
+        expect(whatsapp.send).toHaveBeenCalledTimes(1);
+        expect(whatsapp.sendTemplate).not.toHaveBeenCalled();
+        expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
+    });
+
+    it('o aviso de título criado ao membro usa o template de membro, com a outra parte e o link do título', async () => {
+        row.userId = 'user';
+        Object.assign(row, {
+            type: 'PAYABLE_CREATED',
+            titleId: 'title-1',
+            titleRecord: {
+                ...settledTitle,
+                partyName: 'Imob',
+                partySocialReason: 'Imobiliária Ltda',
+            },
+            expirationSnapshot: paid,
+            rule: null,
+        });
+        await service.deliver(row.id);
+        expect(whatsapp.sendTemplate.mock.calls[0][2]).toBe('member_title_created');
+        expect(
+            sentValues(['COUNTERPARTY_ROLE', 'COUNTERPARTY_NAME', 'PAYMENT_LINK', 'ACTION_LINK']),
+        ).toEqual({
+            COUNTERPARTY_ROLE: 'Fornecedor',
+            COUNTERPARTY_NAME: 'Imobiliária Ltda',
+            ACTION_LINK: 'https://app.kontal.test/operacoes/titulos/title-1',
+        });
+        expect(whatsapp.send).not.toHaveBeenCalled();
+        expect(repository.finish).toHaveBeenCalledWith(row, 'SENT');
+    });
+
+    it('na conta a receber, a outra parte do título é o cliente', async () => {
+        row.userId = 'user';
+        Object.assign(row, {
+            type: 'RECEIVABLE_RECEIVED',
+            titleId: 'title-1',
+            titleRecord: { ...settledTitle, partyName: 'Acme', partySocialReason: null },
+            expirationSnapshot: paid,
+            rule: null,
+        });
+        await service.deliver(row.id);
+        expect(sentValues(['COUNTERPARTY_ROLE', 'COUNTERPARTY_NAME'])).toEqual({
+            COUNTERPARTY_ROLE: 'Cliente',
+            COUNTERPARTY_NAME: 'Acme',
+        });
     });
 
     it('o aviso de um título removido não sai', async () => {
@@ -764,7 +880,7 @@ describe('avisos a membros por WhatsApp', () => {
             rule: { isActive: true, templateId: 'template-1' },
         } as Partial<MessageDelivery>);
         await service.deliver(row.id);
-        expect(whatsapp.sendTemplate.mock.calls[0][2]).toBe('reminder_overdue');
+        expect(whatsapp.sendTemplate.mock.calls[0][2]).toBe('member_reminder_overdue');
     });
 });
 

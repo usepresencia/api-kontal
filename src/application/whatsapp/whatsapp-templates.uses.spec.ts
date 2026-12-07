@@ -106,6 +106,10 @@ it('a listagem traz os usos de cada template', async () => {
         'title_created',
         'title_settled',
         'charge',
+        'member_reminder_due',
+        'member_reminder_overdue',
+        'member_title_created',
+        'member_title_settled',
     ]);
 });
 

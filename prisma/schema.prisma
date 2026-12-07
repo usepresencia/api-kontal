@@ -975,6 +975,10 @@ enum WhatsAppTemplatePurpose {
   title_created
   title_settled
   charge
+  member_reminder_due
+  member_reminder_overdue
+  member_title_created
+  member_title_settled
 }
 
 enum WhatsAppAutoReplyKind {
@@ -1074,6 +1078,8 @@ enum WhatsAppVariableSource {
   PAYMENT_LINK
   RECIPIENT_EMAIL
   ACTION_LINK
+  COUNTERPARTY_ROLE
+  COUNTERPARTY_NAME
 }
 
 /// Link do Kontal que preenche o botão de site de um template.

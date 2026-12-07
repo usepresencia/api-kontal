@@ -12,10 +12,9 @@ import { MemberConsentService } from '@/application/consent/member-consent.servi
 import { WhatsAppSenderService } from '@/application/whatsapp/whatsapp-sender.service.js';
 import {
     CANCELLED,
-    ownerTemplateId,
     reminderStillValid,
     SENT,
-    USE_BY_TYPE,
+    MEMBER_USE_BY_TYPE,
     type DeliveryOutcome,
 } from './delivery-rules.js';
 import { deliveryFieldValues } from './delivery-fields.js';
@@ -94,15 +93,13 @@ export class MemberMessageSender {
 
     private async sendWhatsApp(row: MessageDelivery, user: Member): Promise<void> {
         const base = this.requireWebUrl();
-        if (user.phone && row.titleRecord && ownerTemplateId(row)) {
+        const use = MEMBER_USE_BY_TYPE[row.type];
+        if (user.phone && row.titleRecord && use) {
             const phone = user.phone;
             const name = user.name.split(' ')[0];
-            await this.whatsapp.sendTemplate(
-                row.companyId,
-                phone,
-                USE_BY_TYPE[row.type] ?? 'reminder_due',
-                ownerTemplateId(row),
-                fields => deliveryFieldValues(row, { name, phone, paymentLink: null }, fields),
+            const actionLink = appUrl(base, `/operacoes/titulos/${row.titleId}`);
+            await this.whatsapp.sendTemplate(row.companyId, phone, use, null, fields =>
+                deliveryFieldValues(row, { name, phone, paymentLink: null, actionLink }, fields),
             );
             return;
         }

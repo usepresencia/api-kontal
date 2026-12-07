@@ -156,6 +156,10 @@ describe('compatibleTemplate e templateUses', () => {
             'title_created',
             'title_settled',
             'charge',
+            'member_reminder_due',
+            'member_reminder_overdue',
+            'member_title_created',
+            'member_title_settled',
         ]);
         expect(templateUses({ ...created, status: 'PENDING' }, 'META')).toEqual([]);
     });
@@ -183,10 +187,11 @@ describe('fieldWarnings', () => {
             variables: [{ source: 'RECIPIENT_NAME' }],
             buttons: [siteButton('PAYMENT_LINK')],
         });
-        expect(fieldWarnings(withLink, 'reminder_due')).toEqual([
+        expect(fieldWarnings(withLink, 'title_created')).toEqual([
             'Usa o link de pagamento no botão: em títulos sem cobrança o envio falha.',
         ]);
         expect(fieldWarnings(withLink, 'charge')).toEqual([]);
+        expect(fieldWarnings(withLink, 'reminder_due')).toEqual([]);
     });
 
     it('avisa campo que não existe no uso, e cita o valor alternativo quando há', () => {
