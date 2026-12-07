@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { CreateEntryService } from '@/application/ledger/entries/create-entry.service.js';
 import type { AsaasPayment } from '@/domain/asaas/asaas-gateway.port.js';
@@ -8,6 +8,10 @@ import {
     type ITitleChargeRepository,
     type TitleChargeRecord,
 } from '@/domain/asaas/title-charge.repository.interface.js';
+import {
+    BANK_MOVEMENT_REPOSITORY,
+    type IBankMovementRepository,
+} from '@/domain/banking/bank-movement.repository.interface.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import type { IEntryReadRepository } from '@/domain/repositories/entry-read.repository.interface.js';
 import { ENTRY_READ_REPOSITORY } from '@/infrastructure/persistence/persistence.tokens.js';
@@ -27,6 +31,8 @@ const IN_FLIGHT_MS = 2 * 60_000;
 /** Dá baixa no título quando o Asaas confirma o pagamento; o que não pode ser lançado vira pendência. */
 @Injectable()
 export class AutoSettlementService {
+    private readonly logger = new Logger(AutoSettlementService.name);
+
     constructor(
         @Inject(TITLE_CHARGE_REPOSITORY) private readonly charges: ITitleChargeRepository,
         private readonly integrations: AsaasIntegrationService,
@@ -34,6 +40,9 @@ export class AutoSettlementService {
         private readonly createEntry: CreateEntryService,
         private readonly checker: SettlementChecker,
         private readonly parker: SettlementParker,
+        @Optional()
+        @Inject(BANK_MOVEMENT_REPOSITORY)
+        private readonly movements?: IBankMovementRepository,
     ) {}
 
     /** Baixa a cobrança paga, no máximo uma vez; devolve `ALREADY` se já foi baixada. */
@@ -89,7 +98,27 @@ export class AutoSettlementService {
             lastError: null,
         });
         await this.parker.resolve(charge.id, resolvedById);
+        await this.linkMovement(charge, entryId);
         return { result: 'SETTLED', entryId };
+    }
+
+    /** Liga ao lançamento a movimentação do extrato que já chegou para o mesmo pagamento; falha não desfaz a baixa. */
+    private async linkMovement(charge: TitleChargeRecord, entryId: string): Promise<void> {
+        if (!this.movements) return;
+        try {
+            const movement = await this.movements.findByPayment(
+                charge.integrationId,
+                charge.asaasPaymentId,
+            );
+            if (movement?.status !== 'RECEIVED') return;
+            await this.movements.resolve(movement.id, 'RECEIVED', {
+                status: 'CONCILIATED',
+                titleId: charge.titleId,
+                entryId,
+            });
+        } catch {
+            this.logger.warn('Não foi possível ligar a baixa à movimentação do banco.');
+        }
     }
 
     private async parked(
