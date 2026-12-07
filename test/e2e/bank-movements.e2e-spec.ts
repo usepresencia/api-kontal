@@ -1,6 +1,10 @@
 import { AsaasEventProcessor } from '@/application/asaas/asaas-event.processor.js';
 import { MovementPendingNotifier } from '@/application/banking/movement-pending-notifier.service.js';
 import { BankSyncService } from '@/application/banking/bank-sync.service.js';
+import {
+    BANK_MOVEMENT_REPOSITORY,
+    type IBankMovementRepository,
+} from '@/domain/banking/bank-movement.repository.interface.js';
 import { AsaasSimulatedGateway } from '@/infrastructure/asaas/asaas-simulated.gateway.js';
 import { bearer, useTestApp } from '@test/e2e/support/app.js';
 import { createPartyFixture, seedLedger, titleBody } from '@test/e2e/support/ledger-fixtures.js';
@@ -204,7 +208,11 @@ describe('conciliação bancária: pagamentos que só existem no Asaas', () => {
         const [first] = await notices();
         expect(first.titleId).toBeNull();
         expect(await notices()).toHaveLength(1);
-        const [movement] = await movementsOf(paymentId);
+        const [row] = await movementsOf(paymentId);
+        const movement = (await resolve<IBankMovementRepository>(BANK_MOVEMENT_REPOSITORY).findById(
+            seed.company.id,
+            row.id,
+        ))!;
         const reminders = resolve(MovementPendingNotifier);
         await reminders.notify(movement);
         expect(await notices()).toHaveLength(1);
