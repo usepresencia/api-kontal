@@ -710,6 +710,7 @@ enum BankMovementPendingReason {
   AMBIGUOUS
   PERIOD_CLOSED
   SETTLEMENT_BLOCKED
+  NO_DEFAULT_PRESET
 }
 
 model BankMovement {
@@ -731,6 +732,10 @@ model BankMovement {
   pendingReason     BankMovementPendingReason?
   titleId           String?
   entryId           String?
+  suggestions       Json?
+  notifiedAt        DateTime?
+  resolvedById      String?
+  resolvedAt        DateTime?
   createdAt         DateTime                   @default(now())
   updatedAt         DateTime                   @updatedAt
   connection        AsaasIntegration           @relation(fields: [connectionId], references: [id], onDelete: Cascade)

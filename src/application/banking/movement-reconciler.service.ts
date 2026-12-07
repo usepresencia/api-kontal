@@ -72,7 +72,7 @@ export class MovementReconciler {
         record: BankMovementRecord,
     ): Promise<ReconcileResult> {
         const document = record.counterparty.document;
-        if (!document || !(await this.match.hasParty(record.companyId, document)))
+        if (!document || !(await this.match.findParty(record.companyId, document)))
             return this.park(record, 'PAYER_UNKNOWN');
         const titles = await this.match.openTitlesByDocument(record.companyId, document, 'INCOME');
         const candidates = titles.filter(title => title.remaining === record.amount);

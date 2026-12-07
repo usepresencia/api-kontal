@@ -4,11 +4,9 @@ import type { PrismaService } from '@/infrastructure/persistence/prisma.service.
 
 function makeRepo() {
     const title = { findMany: vi.fn() };
-    const party = { count: vi.fn() };
     return {
         title,
-        party,
-        repo: new MovementMatchPrismaRepository({ title, party } as unknown as PrismaService),
+        repo: new MovementMatchPrismaRepository({ title } as unknown as PrismaService),
     };
 }
 
@@ -45,15 +43,49 @@ describe('MovementMatchPrismaRepository', () => {
             },
         ]);
     });
+});
 
-    it('hasParty procura o documento só dentro da empresa', async () => {
-        const { repo, party } = makeRepo();
-        party.count.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
-        expect(await repo.hasParty('c1', '52998224725')).toBe(true);
-        expect(party.count.mock.calls[0][0].where).toEqual({
+describe('MovementMatchPrismaRepository: contraparte e históricos', () => {
+    function makeFull() {
+        const party = { findFirst: vi.fn() };
+        const preset = { findMany: vi.fn().mockResolvedValue([]) };
+        return {
+            party,
+            preset,
+            repo: new MovementMatchPrismaRepository({ party, preset } as unknown as PrismaService),
+        };
+    }
+
+    it('findParty procura o documento só dentro da empresa e devolve o histórico padrão', async () => {
+        const { repo, party } = makeFull();
+        party.findFirst.mockResolvedValue({ id: 'p1', defaultPresetId: 'h1' });
+        expect(await repo.findParty('c1', '52998224725')).toEqual({
+            id: 'p1',
+            defaultPresetId: 'h1',
+        });
+        expect(party.findFirst.mock.calls[0][0].where).toEqual({
             companyId: 'c1',
             document: '52998224725',
         });
-        expect(await repo.hasParty('c1', '1')).toBe(false);
+    });
+
+    it('presetsUsedBy traz só históricos ativos usados em títulos da contraparte', async () => {
+        const { repo, preset } = makeFull();
+        await repo.presetsUsedBy('c1', 'p1', 'INCOME');
+        expect(preset.findMany.mock.calls[0][0].where).toEqual({
+            isActive: true,
+            titles: { some: { companyId: 'c1', partyId: 'p1', type: 'INCOME' } },
+        });
+    });
+
+    it('activePresets traz os ativos usados em títulos do tipo na empresa, os mais usados primeiro', async () => {
+        const { repo, preset } = makeFull();
+        await repo.activePresets('c1', 'INCOME');
+        const args = preset.findMany.mock.calls[0][0];
+        expect(args.where).toEqual({
+            isActive: true,
+            titles: { some: { companyId: 'c1', type: 'INCOME' } },
+        });
+        expect(args.orderBy[0]).toEqual({ titles: { _count: 'desc' } });
     });
 });

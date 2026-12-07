@@ -53,6 +53,10 @@ function memoryMovements() {
                 pendingReason: null,
                 titleId: null,
                 entryId: null,
+                suggestions: null,
+                notifiedAt: null,
+                resolvedById: null,
+                resolvedAt: null,
             };
             rows.set(key, row);
             return Promise.resolve(row);
@@ -91,7 +95,11 @@ function setup(
         findByPayment: vi.fn().mockResolvedValue(options.charge ?? null),
     };
     const match = {
-        hasParty: vi.fn().mockResolvedValue(options.hasParty ?? true),
+        findParty: vi
+            .fn()
+            .mockResolvedValue(
+                options.hasParty === false ? null : { id: 'party1', defaultPresetId: null },
+            ),
         openTitlesByDocument: vi.fn().mockResolvedValue(options.titles ?? []),
     };
     const createEntry = { execute: vi.fn(options.createEntry ?? (() => Promise.resolve({}))) };
