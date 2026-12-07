@@ -1,0 +1,215 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { BankTitleCreator } from '@/application/banking/bank-title-creator.service.js';
+import { CreateEntryService } from '@/application/ledger/entries/create-entry.service.js';
+import {
+    ASAAS_INTEGRATION_REPOSITORY,
+    type IAsaasIntegrationRepository,
+} from '@/domain/asaas/asaas-integration.repository.interface.js';
+import type { BankConnectionRef, BankMovementRecord } from '@/domain/banking/bank-movement.js';
+import {
+    BANK_MOVEMENT_REPOSITORY,
+    type IBankMovementRepository,
+} from '@/domain/banking/bank-movement.repository.interface.js';
+import type { PaymentMethod } from '@/domain/entities/entry.entity.js';
+import { DomainError } from '@/domain/errors/domain-error.js';
+import { ErrorCode } from '@/domain/errors/error-codes.js';
+import type { ITitleReadRepository } from '@/domain/repositories/title-read.repository.interface.js';
+import { TITLE_READ_REPOSITORY } from '@/infrastructure/persistence/persistence.tokens.js';
+
+const reais = (cents: number) => (cents / 100).toFixed(2);
+
+const notPending = () =>
+    new DomainError(ErrorCode.BANK_MOVEMENT_NOT_PENDING, 'A movimentação já foi resolvida.');
+
+/** Meio de pagamento da baixa: o informado pelo dono ou, na falta, o que o banco trouxe. */
+function methodOf(record: BankMovementRecord, options: MovementDecisionOptions): PaymentMethod {
+    const method = options.paymentMethod ?? record.method;
+    if (!method)
+        throw new DomainError(
+            ErrorCode.VALIDATION_ERROR,
+            'O banco não informou o meio de pagamento; escolha um.',
+        );
+    return method;
+}
+
+/** Decisão do dono sobre uma movimentação pendente. */
+export interface MovementDecisionOptions {
+    /** Obrigatório quando o banco não informou o meio de pagamento. */
+    paymentMethod?: PaymentMethod;
+}
+
+/** Pendências de conciliação que o dono resolve: listar, ignorar, vincular e criar título. */
+@Injectable()
+export class BankMovementsService {
+    constructor(
+        @Inject(BANK_MOVEMENT_REPOSITORY) private readonly movements: IBankMovementRepository,
+        @Inject(ASAAS_INTEGRATION_REPOSITORY)
+        private readonly integrations: IAsaasIntegrationRepository,
+        @Inject(TITLE_READ_REPOSITORY) private readonly titles: ITitleReadRepository,
+        private readonly createEntry: CreateEntryService,
+        private readonly titleCreator: BankTitleCreator,
+    ) {}
+
+    /** Movimentações pendentes da empresa, as mais recentes primeiro, com as sugestões. */
+    async list(companyId: string) {
+        const rows = await this.movements.listByStatus(companyId, 'PENDING');
+        return rows.map(row => ({
+            id: row.id,
+            occurredAt: row.occurredAt.toISOString(),
+            amount: reais(row.amount),
+            direction: row.direction,
+            kind: row.kind,
+            method: row.method,
+            counterparty: row.counterparty,
+            description: row.description,
+            pendingReason: row.pendingReason,
+            suggestions: row.suggestions && {
+                presets: row.suggestions.presets,
+                titles: row.suggestions.titles.map(title => ({
+                    ...title,
+                    remaining: reais(title.remaining),
+                })),
+            },
+        }));
+    }
+
+    /**
+     * Marca a pendência como ignorada, registrando quem decidiu.
+     * @throws DomainError BANK_MOVEMENT_NOT_FOUND, BANK_MOVEMENT_NOT_PENDING
+     */
+    async ignore(companyId: string, userId: string, id: string): Promise<void> {
+        await this.pendingOf(companyId, id);
+        const done = await this.movements.resolve(id, 'PENDING', {
+            status: 'IGNORED',
+            resolvedById: userId,
+        });
+        if (!done) throw notPending();
+    }
+
+    /**
+     * Baixa o título escolhido com o valor da movimentação; só aceita título a receber em aberto
+     * cujo saldo é igual ao valor.
+     * @throws DomainError BANK_MOVEMENT_NOT_FOUND, BANK_MOVEMENT_NOT_PENDING, TITLE_NOT_FOUND,
+     *   BANK_MOVEMENT_AMOUNT_MISMATCH e os bloqueios da baixa
+     */
+    async linkTitle(
+        companyId: string,
+        userId: string,
+        id: string,
+        titleId: string,
+        options: MovementDecisionOptions = {},
+    ): Promise<void> {
+        const record = await this.pendingOf(companyId, id);
+        const method = methodOf(record, options);
+        const view = await this.titles.find(companyId, titleId);
+        if (!view || view.title.type !== 'INCOME')
+            throw new DomainError(ErrorCode.TITLE_NOT_FOUND, 'Título não encontrado.');
+        if (view.title.status !== 'OPEN')
+            throw new DomainError(ErrorCode.TITLE_NOT_OPEN, 'O título não está em aberto.');
+        if (view.title.remainingAmount !== record.amount)
+            throw new DomainError(
+                ErrorCode.BANK_MOVEMENT_AMOUNT_MISMATCH,
+                'O saldo do título é diferente do valor da movimentação.',
+            );
+        const connection = await this.connectionOf(record);
+        const entryId = randomUUID();
+        await this.reserve(record, 'CONCILIATED', userId, { titleId, entryId });
+        await this.undoOnFailure(record, 'CONCILIATED', () =>
+            this.createEntry.execute(companyId, titleId, {
+                billingAccountId: connection.cashAccountId,
+                principal: record.amount,
+                paidAt: record.occurredAt,
+                paymentMethod: method,
+                description: 'Recebimento conciliado manualmente',
+                source: 'ASAAS',
+                entryId,
+            }),
+        );
+    }
+
+    /**
+     * Cria o título do cliente e histórico escolhidos e o baixa com a movimentação.
+     * @throws DomainError BANK_MOVEMENT_NOT_FOUND, BANK_MOVEMENT_NOT_PENDING e os erros da criação
+     *   do título e da baixa
+     */
+    async createTitle(
+        companyId: string,
+        userId: string,
+        id: string,
+        input: { partyId: string; presetId: string } & MovementDecisionOptions,
+    ): Promise<void> {
+        const record = await this.pendingOf(companyId, id);
+        const method = methodOf(record, input);
+        const connection = await this.connectionOf(record);
+        const entryId = randomUUID();
+        await this.reserve(record, 'CREATED', userId, { entryId });
+        await this.undoOnFailure(record, 'CREATED', async () => {
+            const { titleId } = await this.titleCreator.createAndSettle(
+                connection,
+                record,
+                { id: input.partyId, presetId: input.presetId },
+                method,
+                entryId,
+            );
+            await this.movements.resolve(id, 'CREATED', { status: 'CREATED', titleId });
+        });
+    }
+
+    private async pendingOf(companyId: string, id: string): Promise<BankMovementRecord> {
+        const record = await this.movements.findById(companyId, id);
+        if (!record)
+            throw new DomainError(
+                ErrorCode.BANK_MOVEMENT_NOT_FOUND,
+                'Movimentação não encontrada.',
+            );
+        if (record.status !== 'PENDING') throw notPending();
+        return record;
+    }
+
+    private async reserve(
+        record: BankMovementRecord,
+        status: 'CONCILIATED' | 'CREATED',
+        userId: string,
+        patch: { titleId?: string; entryId: string },
+    ): Promise<void> {
+        const reserved = await this.movements.resolve(record.id, 'PENDING', {
+            status,
+            ...patch,
+            resolvedById: userId,
+        });
+        if (!reserved) throw notPending();
+    }
+
+    /** Executa a baixa já reservada; se falhar, devolve a movimentação à pendência e relança. */
+    private async undoOnFailure(
+        record: BankMovementRecord,
+        reserved: 'CONCILIATED' | 'CREATED',
+        action: () => Promise<unknown>,
+    ): Promise<void> {
+        try {
+            await action();
+        } catch (error) {
+            await this.movements.resolve(record.id, reserved, {
+                status: 'PENDING',
+                titleId: null,
+                entryId: null,
+                pendingReason: record.pendingReason,
+                resolvedById: null,
+            });
+            throw error;
+        }
+    }
+
+    private async connectionOf(record: BankMovementRecord): Promise<BankConnectionRef> {
+        const integration = await this.integrations.findById(record.connectionId);
+        if (!integration)
+            throw new DomainError(ErrorCode.BANK_MOVEMENT_NOT_FOUND, 'Conexão não encontrada.');
+        return {
+            id: integration.id,
+            companyId: integration.companyId,
+            provider: 'ASAAS',
+            cashAccountId: integration.cashAccountId,
+        };
+    }
+}
