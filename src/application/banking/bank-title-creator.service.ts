@@ -2,13 +2,17 @@ import { Injectable, Logger } from '@nestjs/common';
 import { CreateEntryService } from '@/application/ledger/entries/create-entry.service.js';
 import { CreateTitleService } from '@/application/ledger/titles/create-title.service.js';
 import { DeleteTitleService } from '@/application/ledger/titles/delete-title.service.js';
-import type { BankConnectionRef, BankMovementRecord } from '@/domain/banking/bank-movement.js';
+import {
+    titleTypeOf,
+    type BankConnectionRef,
+    type BankMovementRecord,
+} from '@/domain/banking/bank-movement.js';
 import type { PaymentMethod } from '@/domain/entities/entry.entity.js';
 
 const MAX_DESCRIPTION = 255;
-const DEFAULT_DESCRIPTION = 'Recebimento do banco';
+const DEFAULT_DESCRIPTION = { IN: 'Recebimento do banco', OUT: 'Pagamento pelo banco' } as const;
 
-/** Cria o título a receber de uma movimentação pelo histórico do pagador e o baixa no mesmo ato. */
+/** Cria o título a receber de uma movimentação pelo histórico da contraparte e o baixa no mesmo ato. */
 @Injectable()
 export class BankTitleCreator {
     private readonly logger = new Logger(BankTitleCreator.name);
@@ -34,8 +38,10 @@ export class BankTitleCreator {
         const view = await this.titles.execute(record.companyId, {
             partyId: party.id,
             presetId: party.presetId,
-            type: 'INCOME',
-            description: record.description.trim().slice(0, MAX_DESCRIPTION) || DEFAULT_DESCRIPTION,
+            type: titleTypeOf(record.direction),
+            description:
+                record.description.trim().slice(0, MAX_DESCRIPTION) ||
+                DEFAULT_DESCRIPTION[record.direction],
             amount: record.amount,
             issueDate: record.occurredAt,
             expirationDate: record.occurredAt,
@@ -49,7 +55,10 @@ export class BankTitleCreator {
                 principal: record.amount,
                 paidAt: record.occurredAt,
                 paymentMethod: method,
-                description: 'Recebimento conciliado pelo extrato',
+                description:
+                    record.direction === 'IN'
+                        ? 'Recebimento conciliado pelo extrato'
+                        : 'Pagamento conciliado pelo extrato',
                 source: 'ASAAS',
                 entryId,
             });

@@ -11,9 +11,13 @@ const toCents = (value: unknown) => Math.round(Number(value) * 100);
 export class MovementMatchPrismaRepository implements IMovementMatchRepository {
     constructor(private readonly db: PrismaService) {}
 
-    findParty(companyId: string, document: string) {
+    findParty(companyId: string, document: string, type: 'INCOME' | 'EXPENSE') {
         return this.db.party.findFirst({
-            where: { companyId, document },
+            where: {
+                companyId,
+                document,
+                kind: { in: type === 'INCOME' ? ['CLIENT', 'BOTH'] : ['SUPPLIER', 'BOTH'] },
+            },
             select: { id: true, defaultPresetId: true },
         });
     }

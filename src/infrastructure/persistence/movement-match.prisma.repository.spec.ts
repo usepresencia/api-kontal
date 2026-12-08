@@ -59,14 +59,22 @@ describe('MovementMatchPrismaRepository: contraparte e históricos', () => {
     it('findParty procura o documento só dentro da empresa e devolve o histórico padrão', async () => {
         const { repo, party } = makeFull();
         party.findFirst.mockResolvedValue({ id: 'p1', defaultPresetId: 'h1' });
-        expect(await repo.findParty('c1', '52998224725')).toEqual({
+        expect(await repo.findParty('c1', '52998224725', 'INCOME')).toEqual({
             id: 'p1',
             defaultPresetId: 'h1',
         });
         expect(party.findFirst.mock.calls[0][0].where).toEqual({
             companyId: 'c1',
             document: '52998224725',
+            kind: { in: ['CLIENT', 'BOTH'] },
         });
+    });
+
+    it('findParty de saída só aceita fornecedor ou ambos', async () => {
+        const { repo, party } = makeFull();
+        party.findFirst.mockResolvedValue(null);
+        await repo.findParty('c1', '11222333000181', 'EXPENSE');
+        expect(party.findFirst.mock.calls[0][0].where.kind).toEqual({ in: ['SUPPLIER', 'BOTH'] });
     });
 
     it('presetsUsedBy traz só históricos ativos usados em títulos da contraparte', async () => {

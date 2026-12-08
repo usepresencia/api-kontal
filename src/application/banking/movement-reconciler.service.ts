@@ -15,6 +15,7 @@ import type {
     NormalizedMovement,
     PendingReason,
 } from '@/domain/banking/bank-movement.js';
+import { titleTypeOf } from '@/domain/banking/bank-movement.js';
 import {
     BANK_MOVEMENT_REPOSITORY,
     type IBankMovementRepository,
@@ -50,9 +51,10 @@ export class MovementReconciler {
     ): Promise<ReconcileResult> {
         const record = await this.movements.record(connection, movement);
         if (!record) return { status: 'DUPLICATE' };
-        if (movement.kind !== 'PAYMENT' || movement.direction !== 'IN')
+        if (movement.kind !== 'PAYMENT')
             return this.parkWithoutSuggestions(record, 'UNSUPPORTED_KIND');
-        const linked = await this.linkToCharge(connection, record);
+        const linked =
+            movement.direction === 'IN' ? await this.linkToCharge(connection, record) : null;
         if (linked) return linked;
         return this.conciliateByPayer(connection, record);
     }
@@ -83,9 +85,12 @@ export class MovementReconciler {
         record: BankMovementRecord,
     ): Promise<ReconcileResult> {
         const document = record.counterparty.document;
-        const party = document ? await this.match.findParty(record.companyId, document) : null;
+        const type = titleTypeOf(record.direction);
+        const party = document
+            ? await this.match.findParty(record.companyId, document, type)
+            : null;
         if (!document || !party) return this.park(record, 'PAYER_UNKNOWN');
-        const titles = await this.match.openTitlesByDocument(record.companyId, document, 'INCOME');
+        const titles = await this.match.openTitlesByDocument(record.companyId, document, type);
         if (titles.length === 0) return this.createTitle(connection, record, party);
         const candidates = titles.filter(title => title.remaining === record.amount);
         if (candidates.length > 1) return this.park(record, 'AMBIGUOUS');
@@ -146,7 +151,10 @@ export class MovementReconciler {
                 principal: record.amount,
                 paidAt: record.occurredAt,
                 paymentMethod: method,
-                description: 'Recebimento conciliado pelo extrato',
+                description:
+                    record.direction === 'IN'
+                        ? 'Recebimento conciliado pelo extrato'
+                        : 'Pagamento conciliado pelo extrato',
                 source: 'ASAAS',
                 entryId,
             });
@@ -209,6 +217,7 @@ export class MovementReconciler {
             record.companyId,
             record.counterparty.document,
             record.amount,
+            titleTypeOf(record.direction),
         );
     }
 }

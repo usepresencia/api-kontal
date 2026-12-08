@@ -9,6 +9,7 @@ const movement = (patch: Partial<BankMovementRecord> = {}): BankMovementRecord =
         companyId: 'c1',
         amount: 15000,
         status: 'PENDING',
+        direction: 'IN',
         pendingReason: 'PAYER_UNKNOWN',
         counterparty: { name: 'Maria', document: null },
         ...patch,
@@ -81,5 +82,19 @@ describe('MovementPendingNotifier', () => {
         );
         await expect(notifier.notify(movement(), now)).resolves.toBeUndefined();
         expect(movements.markNotified).not.toHaveBeenCalled();
+    });
+
+    it('saída fala em favorecido', async () => {
+        const { notifier, schedule } = setup();
+        await notifier.notify(
+            movement({ direction: 'OUT', counterparty: { name: null, document: null } }),
+            now,
+        );
+        expect(schedule.enqueue).toHaveBeenCalledWith(
+            expect.objectContaining({
+                description:
+                    'Favorecido não identificado · R$ 150,00 · favorecido não encontrado no cadastro',
+            }),
+        );
     });
 });
