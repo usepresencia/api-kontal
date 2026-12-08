@@ -12,7 +12,7 @@ export interface DeliveryOutcome {
 export const CANCELLED: DeliveryOutcome = { status: 'CANCELLED' };
 export const SENT: DeliveryOutcome = { status: 'SENT' };
 
-/** Uso do template para cada tipo de aviso de título. */
+/** Uso do template para cada tipo de aviso de título ao cliente. */
 export const USE_BY_TYPE: Partial<Record<NotificationType, TemplateUse>> = {
     PAYABLE_DUE: 'reminder_due',
     RECEIVABLE_DUE: 'reminder_due',
@@ -22,6 +22,18 @@ export const USE_BY_TYPE: Partial<Record<NotificationType, TemplateUse>> = {
     RECEIVABLE_CREATED: 'title_created',
     PAYABLE_PAID: 'title_settled',
     RECEIVABLE_RECEIVED: 'title_settled',
+};
+
+/** Uso do template para cada tipo de aviso de título ao membro da empresa. */
+export const MEMBER_USE_BY_TYPE: Partial<Record<NotificationType, TemplateUse>> = {
+    PAYABLE_DUE: 'member_reminder_due',
+    RECEIVABLE_DUE: 'member_reminder_due',
+    PAYABLE_OVERDUE: 'member_reminder_overdue',
+    RECEIVABLE_OVERDUE: 'member_reminder_overdue',
+    PAYABLE_CREATED: 'member_title_created',
+    RECEIVABLE_CREATED: 'member_title_created',
+    PAYABLE_PAID: 'member_title_settled',
+    RECEIVABLE_RECEIVED: 'member_title_settled',
 };
 
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);

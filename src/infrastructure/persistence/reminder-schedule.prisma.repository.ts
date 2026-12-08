@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { ChargeStatus } from '@/domain/asaas/title-charge.repository.interface.js';
 import type {
     ReminderKind,
     ReminderRule,
@@ -16,6 +17,9 @@ import { PrismaService } from './prisma.service.js';
 const CHANNELS = ['EMAIL', 'WHATSAPP'] as const;
 /** Padrão dos avisos de vencimento: no app e por e-mail; o WhatsApp o usuário liga. */
 const DEFAULT_PREFERENCE = { inApp: true, email: true, whatsapp: false };
+
+/** Cobranças em aberto: só com uma delas o cliente recebe lembrete, que leva o link de pagamento. */
+const ACTIVE_CHARGE: ChargeStatus[] = ['PENDING', 'OVERDUE'];
 
 @Injectable()
 export class ReminderSchedulePrismaRepository implements IReminderScheduleRepository {
@@ -47,6 +51,7 @@ export class ReminderSchedulePrismaRepository implements IReminderScheduleReposi
                 companyId,
                 status: 'OPEN',
                 type: kind === 'PAYABLE' ? 'EXPENSE' : 'INCOME',
+                ...(kind === 'RECEIVABLE' ? { charge: { status: { in: ACTIVE_CHARGE } } } : {}),
                 expirationDate,
                 ...(createdBefore ? { createdAt: { lt: createdBefore } } : {}),
             },
