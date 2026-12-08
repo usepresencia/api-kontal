@@ -661,6 +661,13 @@ describe('MovementReconciler', () => {
             expect(createEntry.execute).not.toHaveBeenCalled();
         });
 
+        it('desconto de tarifa (entrada) também é lançado direto e fica JOURNALED', async () => {
+            const { reconciler, movements, feeJournaler } = setup();
+            await reconciler.reconcile(feeConnection, fee({ direction: 'IN' }));
+            expect(feeJournaler.journal).toHaveBeenCalledTimes(1);
+            expect(only(movements)).toMatchObject({ status: 'JOURNALED', direction: 'IN' });
+        });
+
         it('sem conta de tarifas fica PENDING/FEE_ACCOUNT_MISSING e avisa o dono', async () => {
             const { reconciler, movements, feeJournaler, notifier } = setup();
             await reconciler.reconcile(connection, fee());
@@ -703,13 +710,6 @@ describe('MovementReconciler', () => {
                 status: 'PENDING',
                 pendingReason: 'SETTLEMENT_BLOCKED',
             });
-        });
-
-        it('tarifa de sentido de entrada fica UNSUPPORTED_KIND', async () => {
-            const { reconciler, movements, feeJournaler } = setup();
-            await reconciler.reconcile(feeConnection, fee({ direction: 'IN' }));
-            expect(feeJournaler.journal).not.toHaveBeenCalled();
-            expect(only(movements)).toMatchObject({ pendingReason: 'UNSUPPORTED_KIND' });
         });
     });
 

@@ -88,6 +88,20 @@ describe('BankFeeJournaler', () => {
         ]);
     });
 
+    it('desconto de tarifa (entrada) grava D caixa / C conta de tarifas', async () => {
+        const { journaler, written } = setup();
+        await journaler.journal(connection, {
+            ...record,
+            direction: 'IN',
+            description: 'Desconto na tarifa',
+        });
+        expect(written[0].description).toBe('Desconto na tarifa');
+        expect(written[0].lines).toEqual([
+            { accountId: 'cash1', debit: 199, credit: 0, memo: '' },
+            { accountId: 'fee1', debit: 0, credit: 199, memo: '' },
+        ]);
+    });
+
     it('chamado de novo devolve o lançamento existente sem gravar', async () => {
         const { journaler, tx } = setup({ existing: { id: 'j-old' } });
         expect(await journaler.journal(connection, record)).toEqual({ journalId: 'j-old' });
