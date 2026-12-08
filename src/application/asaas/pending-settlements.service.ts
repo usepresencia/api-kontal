@@ -18,6 +18,7 @@ import {
     type RoleFix,
 } from './pending-role-resolver.service.js';
 import { PendingSettlementRetrier } from './pending-settlement-retrier.service.js';
+import { formatMoney } from '@/domain/money.js';
 
 export type { ResolveAction, ResolveScope };
 
@@ -55,7 +56,7 @@ export class PendingSettlementsService {
                 reason: pending.reason,
                 missingRole: pending.missingRole,
                 message: pending.payload.message,
-                amount: ((principal + interest + fine - discount) / 100).toFixed(2),
+                amount: formatMoney(principal + interest + fine - discount),
                 createdAt: pending.createdAt.toISOString(),
             });
         }

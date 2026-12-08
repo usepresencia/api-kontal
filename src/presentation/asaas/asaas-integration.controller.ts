@@ -27,6 +27,7 @@ const updateSchema = z
         methods: methods.optional(),
         chargeByDefault: z.boolean().optional(),
         cashAccountId: z.uuid().optional(),
+        feeAccountId: z.uuid().nullable().optional(),
     })
     .refine(body => Object.keys(body).length > 0, 'Nada para alterar');
 

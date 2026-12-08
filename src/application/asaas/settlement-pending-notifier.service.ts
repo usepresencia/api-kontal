@@ -10,6 +10,7 @@ import {
 } from '@/domain/reminders/reminder-schedule.repository.interface.js';
 import type { ITitleReadRepository } from '@/domain/repositories/title-read.repository.interface.js';
 import { TITLE_READ_REPOSITORY } from '@/infrastructure/persistence/persistence.tokens.js';
+import { toReais } from '@/domain/money.js';
 
 const money = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 });
 
@@ -41,7 +42,7 @@ export class SettlementPendingNotifierService {
         const view = await this.titles.find(pending.companyId, pending.titleId);
         if (!view) return;
         const day = now.toISOString().slice(0, 10);
-        const amount = (pending.payload.principal + pending.payload.interest) / 100;
+        const amount = toReais(pending.payload.principal + pending.payload.interest);
         for (const userId of await this.schedule.ownerIds(pending.companyId))
             await this.schedule.enqueue({
                 companyId: pending.companyId,

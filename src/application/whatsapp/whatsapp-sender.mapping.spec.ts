@@ -328,7 +328,7 @@ describe('template escolhido na regra', () => {
             sender.sendTemplate(company, '11988887777', 'title_created', null, fields),
         ).rejects.toMatchObject({
             code: 'TEMPLATE_UNFILLED',
-            message: 'Nenhum template escolhido para "Título criado".',
+            message: 'Nenhum template escolhido para "Título criado ao cliente".',
         });
     });
 

@@ -9,6 +9,7 @@ import {
     providerUnavailable,
     ProviderRequestError,
 } from '@/domain/whatsapp/whatsapp-errors.js';
+import { evolutionButtonsTitle, evolutionPlainText } from './evolution-text.js';
 import { providerJson } from './provider-http.js';
 
 const qrSchema = z.object({
@@ -193,8 +194,7 @@ export class EvolutionClient implements IEvolutionClient {
         if (message.buttons.length) {
             const raw = await this.request('message/sendButtons', instance, 'POST', {
                 number: phone,
-                title: message.header || message.body,
-                ...(message.header ? { description: message.body } : {}),
+                title: evolutionButtonsTitle(message),
                 ...(message.footer ? { footer: message.footer } : {}),
                 ...(message.media || message.previewImageUrl
                     ? { thumbnailUrl: message.media?.base64 ?? message.previewImageUrl }
@@ -222,7 +222,7 @@ export class EvolutionClient implements IEvolutionClient {
                 throw providerUnavailable();
             return;
         }
-        const text = [message.header, message.body, message.footer].filter(Boolean).join('\n\n');
+        const text = evolutionPlainText(message);
         if (!message.media) return this.send(instance, phone, text);
         const raw = await this.request('message/sendMedia', instance, 'POST', {
             number: phone,

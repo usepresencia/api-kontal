@@ -26,6 +26,12 @@ describe('CreateTitleService: aviso de movimentação', () => {
         expect(movements.titleCreated).toHaveBeenCalledWith('c1', view.title.id);
     });
 
+    it('com notifyParty falso, cria o título sem avisar', async () => {
+        const { service, movements } = setup();
+        await service.execute('c1', { ...input, notifyParty: false });
+        expect(movements.titleCreated).not.toHaveBeenCalled();
+    });
+
     it('não avisa quando a criação falha', async () => {
         const { service, movements, tx } = setup();
         tx.presets.find.mockResolvedValue(null);

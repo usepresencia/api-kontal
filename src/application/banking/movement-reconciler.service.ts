@@ -1,0 +1,206 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { BankFeeJournaler } from '@/application/banking/bank-fee-journaler.service.js';
+import { BankTitleCreator } from '@/application/banking/bank-title-creator.service.js';
+import { bankSettlementInput } from '@/application/banking/bank-settlement.js';
+import { MovementParker } from '@/application/banking/movement-parker.service.js';
+import { TransferRouter } from '@/application/banking/transfer-router.service.js';
+import { blockerReason, type ReconcileResult } from '@/application/banking/reconcile-result.js';
+import { CreateEntryService } from '@/application/ledger/entries/create-entry.service.js';
+import {
+    TITLE_CHARGE_REPOSITORY,
+    type ITitleChargeRepository,
+} from '@/domain/asaas/title-charge.repository.interface.js';
+import type {
+    BankConnectionRef,
+    BankMovementRecord,
+    NormalizedMovement,
+} from '@/domain/banking/bank-movement.js';
+import { titleTypeOf } from '@/domain/banking/bank-movement.js';
+import {
+    BANK_MOVEMENT_REPOSITORY,
+    type IBankMovementRepository,
+} from '@/domain/banking/bank-movement.repository.interface.js';
+import {
+    MOVEMENT_MATCH_REPOSITORY,
+    type IMovementMatchRepository,
+} from '@/domain/banking/movement-match.repository.interface.js';
+import { DomainError } from '@/domain/errors/domain-error.js';
+
+/** Motor único de conciliação: dá destino às movimentações de qualquer banco, uma vez só. */
+@Injectable()
+export class MovementReconciler {
+    constructor(
+        @Inject(BANK_MOVEMENT_REPOSITORY) private readonly movements: IBankMovementRepository,
+        @Inject(TITLE_CHARGE_REPOSITORY) private readonly charges: ITitleChargeRepository,
+        @Inject(MOVEMENT_MATCH_REPOSITORY) private readonly match: IMovementMatchRepository,
+        private readonly createEntry: CreateEntryService,
+        private readonly titleCreator: BankTitleCreator,
+        private readonly feeJournaler: BankFeeJournaler,
+        private readonly parker: MovementParker,
+        private readonly transfers: TransferRouter,
+    ) {}
+
+    /** Registra a movimentação e a concilia com um título; sem título certo, deixa pendente. */
+    async reconcile(
+        connection: BankConnectionRef,
+        movement: NormalizedMovement,
+    ): Promise<ReconcileResult> {
+        const record = await this.movements.record(connection, movement);
+        if (!record) return { status: 'DUPLICATE' };
+        return this.route(connection, record);
+    }
+
+    /**
+     * Passa de novo pelo motor uma movimentação pendente (por exemplo, depois de configurar a conta
+     * de tarifas). Se outra execução a pegou antes, devolve `DUPLICATE`.
+     */
+    async retry(
+        connection: BankConnectionRef,
+        record: BankMovementRecord,
+    ): Promise<ReconcileResult> {
+        const reserved = await this.movements.resolve(record.id, 'PENDING', {
+            status: 'RECEIVED',
+            pendingReason: null,
+        });
+        if (!reserved) return { status: 'DUPLICATE' };
+        return this.route(connection, { ...record, status: 'RECEIVED', pendingReason: null });
+    }
+
+    private async route(
+        connection: BankConnectionRef,
+        record: BankMovementRecord,
+    ): Promise<ReconcileResult> {
+        if (record.kind === 'FEE' && record.direction === 'OUT')
+            return this.journalFee(connection, record);
+        if (record.kind === 'REFUND') return this.parker.parkWithoutSuggestions(record, 'REFUND');
+        if (await this.transfers.isTransfer(record))
+            return this.transfers.route(connection, record);
+        if (record.kind !== 'PAYMENT')
+            return this.parker.parkWithoutSuggestions(record, 'UNSUPPORTED_KIND');
+        const linked =
+            record.direction === 'IN' ? await this.linkToCharge(connection, record) : null;
+        if (linked) return linked;
+        return this.conciliateByPayer(connection, record);
+    }
+
+    /** Tarifa: lança D tarifas / C caixa e marca JOURNALED; sem conta de tarifas, fica pendente. */
+    private async journalFee(
+        connection: BankConnectionRef,
+        record: BankMovementRecord,
+    ): Promise<ReconcileResult> {
+        if (!connection.feeAccountId)
+            return this.parker.parkWithoutSuggestions(record, 'FEE_ACCOUNT_MISSING');
+        try {
+            await this.feeJournaler.journal(connection, record);
+        } catch (error) {
+            if (error instanceof DomainError)
+                return this.parker.parkWithoutSuggestions(record, blockerReason(error));
+            await this.parker.parkWithoutSuggestions(record, 'SETTLEMENT_BLOCKED');
+            throw error;
+        }
+        const done = await this.movements.resolve(record.id, 'RECEIVED', { status: 'JOURNALED' });
+        return done ? { status: 'JOURNALED', movementId: record.id } : { status: 'DUPLICATE' };
+    }
+
+    /** Cobrança do Kontal: liga ao lançamento já feito; sem baixa ainda, a baixa por cobrança liga depois. */
+    private async linkToCharge(
+        connection: BankConnectionRef,
+        record: BankMovementRecord,
+    ): Promise<ReconcileResult | null> {
+        if (!record.externalPaymentId) return null;
+        const charge = await this.charges.findByPayment(connection.id, record.externalPaymentId);
+        if (!charge) return null;
+        if (!charge.settledEntryId) return { status: 'RECEIVED', movementId: record.id };
+        const linked = await this.movements.resolve(record.id, 'RECEIVED', {
+            status: 'CONCILIATED',
+            titleId: charge.titleId,
+            entryId: charge.settledEntryId,
+        });
+        return linked ? { status: 'CONCILIATED', movementId: record.id } : { status: 'DUPLICATE' };
+    }
+
+    /**
+     * Pagador sem título aberto: cria o título pelo histórico dele e baixa. Com títulos abertos,
+     * baixa o único de saldo igual ao valor; sem certeza, deixa pendente com sugestões.
+     */
+    private async conciliateByPayer(
+        connection: BankConnectionRef,
+        record: BankMovementRecord,
+    ): Promise<ReconcileResult> {
+        const document = record.counterparty.document;
+        const type = titleTypeOf(record.direction);
+        const party = document
+            ? await this.match.findParty(record.companyId, document, type)
+            : null;
+        if (!document || !party) return this.parker.park(record, 'PAYER_UNKNOWN');
+        const titles = await this.match.openTitlesByDocument(record.companyId, document, type);
+        if (titles.length === 0) return this.createTitle(connection, record, party);
+        const candidates = titles.filter(title => title.remaining === record.amount);
+        if (candidates.length > 1) return this.parker.park(record, 'AMBIGUOUS');
+        if (candidates.length === 0) return this.parker.park(record, 'NO_MATCH');
+        if (!record.method) return this.parker.park(record, 'SETTLEMENT_BLOCKED');
+        return this.settle(connection, record, candidates[0].id, record.method);
+    }
+
+    /** Reserva a movimentação como criada, cria o título e baixa; se falhar, devolve à pendência. */
+    private async createTitle(
+        connection: BankConnectionRef,
+        record: BankMovementRecord,
+        party: { id: string; defaultPresetId: string | null },
+    ): Promise<ReconcileResult> {
+        if (!party.defaultPresetId) return this.parker.park(record, 'NO_DEFAULT_PRESET');
+        if (!record.method) return this.parker.park(record, 'SETTLEMENT_BLOCKED');
+        const entryId = randomUUID();
+        const reserved = await this.movements.resolve(record.id, 'RECEIVED', {
+            status: 'CREATED',
+            entryId,
+        });
+        if (!reserved) return { status: 'DUPLICATE' };
+        try {
+            const { titleId } = await this.titleCreator.createAndSettle(
+                connection,
+                record,
+                { id: party.id, presetId: party.defaultPresetId },
+                record.method,
+                entryId,
+            );
+            await this.movements.resolve(record.id, 'CREATED', { status: 'CREATED', titleId });
+        } catch (error) {
+            if (error instanceof DomainError)
+                return this.parker.release(record, 'CREATED', blockerReason(error));
+            await this.parker.release(record, 'CREATED', 'SETTLEMENT_BLOCKED');
+            throw error;
+        }
+        return { status: 'CREATED', movementId: record.id };
+    }
+
+    /** Reserva a movimentação antes de lançar; se o razão recusar, desfaz a reserva. */
+    private async settle(
+        connection: BankConnectionRef,
+        record: BankMovementRecord,
+        titleId: string,
+        method: NonNullable<BankMovementRecord['method']>,
+    ): Promise<ReconcileResult> {
+        const entryId = randomUUID();
+        const reserved = await this.movements.resolve(record.id, 'RECEIVED', {
+            status: 'CONCILIATED',
+            titleId,
+            entryId,
+        });
+        if (!reserved) return { status: 'DUPLICATE' };
+        try {
+            await this.createEntry.execute(
+                record.companyId,
+                titleId,
+                bankSettlementInput(connection, record, method, entryId, 'statement'),
+            );
+        } catch (error) {
+            if (error instanceof DomainError)
+                return this.parker.release(record, 'CONCILIATED', blockerReason(error));
+            await this.parker.release(record, 'CONCILIATED', 'SETTLEMENT_BLOCKED');
+            throw error;
+        }
+        return { status: 'CONCILIATED', movementId: record.id };
+    }
+}

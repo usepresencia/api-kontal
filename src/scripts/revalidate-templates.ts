@@ -35,8 +35,8 @@ interface RevalidationResult {
     metaSkipped: number;
 }
 
-/** Etapa que vincula os padrões e roda uma única vez. */
-const BIND_DEFAULTS = 'revalidate-templates:bind-defaults:v1';
+/** Etapa que vincula os padrões e roda uma única vez; a v3 vincula também o uso do aviso de movimentação pendente. */
+const BIND_DEFAULTS = 'revalidate-templates:bind-defaults:v3';
 
 /**
  * Revalida os vínculos dos templates das conexões Evolution pelas regras atuais: a cada execução

@@ -8,6 +8,7 @@ import { PayLinkService } from '@/application/asaas/pay-link.service.js';
 import { AsaasPaymentIssuer } from '@/application/asaas/asaas-payment-issuer.service.js';
 import { ChargePreparer } from '@/application/asaas/charge-preparer.service.js';
 import { ChargeService } from '@/application/asaas/charge.service.js';
+import { BankConnectionHooksModule } from '@/presentation/banking/bank-connection-hooks.module.js';
 import { CREDENTIAL_CIPHER } from '@/domain/whatsapp/credential-cipher.port.js';
 import { AsaasGatewayModule } from '@/infrastructure/asaas/asaas-gateway.module.js';
 import { CredentialCipher } from '@/infrastructure/whatsapp/credential-cipher.js';
@@ -18,7 +19,7 @@ import { ChargeOptionsController } from './charge-options.controller.js';
 import { ChargesController } from './charges.controller.js';
 
 @Module({
-    imports: [AsaasGatewayModule],
+    imports: [AsaasGatewayModule, BankConnectionHooksModule],
     controllers: [
         AsaasIntegrationController,
         ChargesController,

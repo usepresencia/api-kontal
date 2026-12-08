@@ -15,6 +15,13 @@ const TITLE_FIELDS: VariableField[] = [
     'TITLE_AMOUNT',
     'TITLE_DUE_DATE',
 ];
+/** Campos dos avisos aos membros: os do título e a outra parte dele, fornecedor ou cliente. */
+const MEMBER_TITLE_FIELDS: VariableField[] = [
+    ...TITLE_FIELDS,
+    'COUNTERPARTY_ROLE',
+    'COUNTERPARTY_NAME',
+    'ACTION_LINK',
+];
 /**
  * Campos que cada uso conhece: os que sempre têm valor e os que só às vezes têm.
  * Serve apenas aos avisos da tela; o envio busca os campos que o template pede.
@@ -45,22 +52,35 @@ const USE_FIELDS: Record<TemplateUse, { always: VariableField[]; sometimes: Vari
         always: ['RECIPIENT_NAME', 'RECIPIENT_PHONE', 'OWNER_FIRST_NAME', 'COMPANY_NAME'],
         sometimes: [],
     },
-    reminder_due: { always: TITLE_FIELDS, sometimes: ['PAYMENT_LINK'] },
-    reminder_overdue: { always: TITLE_FIELDS, sometimes: ['PAYMENT_LINK'] },
+    reminder_due: { always: [...TITLE_FIELDS, 'PAYMENT_LINK'], sometimes: [] },
+    reminder_overdue: { always: [...TITLE_FIELDS, 'PAYMENT_LINK'], sometimes: [] },
     title_created: { always: TITLE_FIELDS, sometimes: ['PAYMENT_LINK'] },
     title_settled: { always: TITLE_FIELDS, sometimes: [] },
     charge: { always: [...TITLE_FIELDS, 'PAYMENT_LINK'], sometimes: [] },
+    member_reminder_due: { always: MEMBER_TITLE_FIELDS, sometimes: [] },
+    member_reminder_overdue: { always: MEMBER_TITLE_FIELDS, sometimes: [] },
+    member_title_created: { always: MEMBER_TITLE_FIELDS, sometimes: [] },
+    member_title_settled: { always: MEMBER_TITLE_FIELDS, sometimes: [] },
+    member_movement_pending: {
+        always: ['RECIPIENT_NAME', 'COMPANY_NAME', 'REQUEST_DETAIL', 'ACTION_LINK'],
+        sometimes: [],
+    },
 };
 /** Nome de cada uso, como a tela o mostra. */
 const USE_LABELS: Record<TemplateUse, string> = {
     invitation: 'Convite de usuário',
     notification: 'Notificação contábil',
     consent: 'Pedido de consentimento',
-    reminder_due: 'Lembrete de vencimento',
-    reminder_overdue: 'Aviso de atraso',
-    title_created: 'Título criado',
-    title_settled: 'Pagamento confirmado',
+    reminder_due: 'Lembrete de vencimento ao cliente',
+    reminder_overdue: 'Aviso de atraso ao cliente',
+    title_created: 'Título criado ao cliente',
+    title_settled: 'Pagamento confirmado ao cliente',
     charge: 'Cobrança',
+    member_reminder_due: 'Lembrete de vencimento ao membro',
+    member_reminder_overdue: 'Aviso de atraso ao membro',
+    member_title_created: 'Título criado ao membro',
+    member_title_settled: 'Pagamento confirmado ao membro',
+    member_movement_pending: 'Movimentação do banco pendente ao membro',
 };
 /** Nome do uso, como a tela o mostra. */
 export function useLabel(use: TemplateUse): string {
@@ -80,6 +100,8 @@ const FIELD_LABELS: Record<VariableField, string> = {
     TITLE_DUE_DATE: 'o vencimento do título',
     PAYMENT_LINK: 'o link de pagamento',
     ACTION_LINK: 'o link de acesso',
+    COUNTERPARTY_ROLE: 'o papel da outra parte',
+    COUNTERPARTY_NAME: 'o nome da outra parte',
 };
 
 /** Indica se o template pode ser usado em envios automáticos no provedor, em qualquer uso. */

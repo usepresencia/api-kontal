@@ -52,15 +52,17 @@ export interface ReminderEnqueueInput {
         | 'PAYABLE_OVERDUE'
         | 'PAYABLE_CREATED'
         | 'PAYABLE_PAID'
-        | 'SETTLEMENT_PENDING';
+        | 'SETTLEMENT_PENDING'
+        | 'MOVEMENT_PENDING';
     title: string;
     description: string;
     eventId: string;
-    titleId: string;
+    /** Ausente nos avisos que não falam de um título, como a movimentação pendente do banco. */
+    titleId?: string;
     ruleId?: string;
     templateId?: string | null;
     amount?: number;
-    expirationSnapshot: Date;
+    expirationSnapshot?: Date;
 }
 
 export interface IReminderScheduleRepository {

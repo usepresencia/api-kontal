@@ -10,6 +10,7 @@ vi.hoisted(() =>
         KONTAL_WEB_URL: 'https://app.kontal.test',
         API_PUBLIC_URL: 'https://api.kontal.test/api/v1',
         ENCRYPTION_KEY: 'a'.repeat(64),
+        ASAAS_SIMULATED: 'true',
     }),
 );
 vi.mock('@/infrastructure/notifications/mailtrap-email.transport.js', () => ({
@@ -193,6 +194,20 @@ describe('lembretes de conta a pagar ao dono', () => {
 });
 
 describe('lembretes de conta a receber à contraparte', () => {
+    beforeEach(async () => {
+        await api()
+            .post('/api/v1/company/integrations/asaas')
+            .set(await asAdmin())
+            .send({
+                apiKey: '$aact_hmlg_chave-de-teste-0001',
+                environment: 'SANDBOX',
+                methods: ['PIX', 'BOLETO'],
+                chargeByDefault: true,
+                cashAccountId: seed.accounts.bank,
+            })
+            .expect(200);
+    });
+
     it('envia por e-mail com o link de descadastro quando há e-mail e consentimento presumido', async () => {
         await db().party.update({
             where: { id: seed.party.id },

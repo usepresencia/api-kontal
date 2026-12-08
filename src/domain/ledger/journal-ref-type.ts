@@ -7,6 +7,7 @@ export const JournalRefType = {
     MANUAL_REVERSAL: 'MANUAL_REVERSAL',
     CLOSING: 'CLOSING',
     CLOSING_REVERSAL: 'CLOSING_REVERSAL',
+    BANK_MOVEMENT: 'BANK_MOVEMENT',
 } as const;
 
 export type JournalRefType = (typeof JournalRefType)[keyof typeof JournalRefType];
