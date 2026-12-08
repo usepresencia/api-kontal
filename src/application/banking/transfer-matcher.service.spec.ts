@@ -41,6 +41,7 @@ const other = (patch: Partial<BankMovementRecord> = {}) =>
 function setup(
     options: {
         candidates?: BankMovementRecord[];
+        resolved?: BankMovementRecord[];
         takeCandidate?: boolean;
         takeOwn?: boolean;
         journal?: () => Promise<{ journalId: string }>;
@@ -48,6 +49,7 @@ function setup(
     } = {},
 ) {
     const movements = {
+        listResolvedTransferCandidates: vi.fn(() => Promise.resolve(options.resolved ?? [])),
         listOpenTransferCandidates: vi.fn(() => Promise.resolve(options.candidates ?? [])),
         resolve: vi.fn((id: string, _from: string, _patch: unknown) =>
             Promise.resolve(
@@ -197,5 +199,69 @@ describe('TransferMatcher', () => {
         const { matcher, movements } = setup({ candidates: [other()], otherIntegration: null });
         expect(await matcher.match(connection, movement())).toEqual({ status: 'NONE' });
         expect(movements.resolve).not.toHaveBeenCalled();
+    });
+
+    describe('ponta que chega depois de resolvida pelo dono', () => {
+        const resolvedOut = (patch: Partial<BankMovementRecord> = {}) =>
+            other({
+                status: 'JOURNALED',
+                pendingReason: null,
+                journalId: 'jOld',
+                transferAccountId: 'cashA',
+                ...patch,
+            });
+
+        it('pede a candidata que aponta para o caixa desta conexão', async () => {
+            const { matcher, movements } = setup();
+            await matcher.match(connection, movement());
+            expect(movements.listResolvedTransferCandidates).toHaveBeenCalledWith('c1', 'i1', {
+                direction: 'OUT',
+                amount: 50000,
+                from: new Date('2026-12-03T00:00:00Z'),
+                to: new Date('2026-12-07T00:00:00Z'),
+                transferAccountId: 'cashA',
+            });
+        });
+
+        it('liga-se ao lançamento existente sem lançar de novo', async () => {
+            const { matcher, movements, journaler } = setup({ resolved: [resolvedOut()] });
+            expect(await matcher.match(connection, movement())).toEqual({
+                status: 'MATCHED',
+                journalId: 'jOld',
+                counterpartId: 'mOut',
+            });
+            expect(journaler.journal).not.toHaveBeenCalled();
+            expect(movements.listOpenTransferCandidates).not.toHaveBeenCalled();
+            expect(movements.resolve).toHaveBeenCalledTimes(1);
+            expect(movements.resolve).toHaveBeenCalledWith('mIn', 'RECEIVED', {
+                status: 'JOURNALED',
+                journalId: 'jOld',
+                transferAccountId: 'cashB',
+            });
+        });
+
+        it('duas candidatas resolvidas viram AMBIGUOUS sem ligar nem lançar', async () => {
+            const { matcher, movements, journaler } = setup({
+                resolved: [resolvedOut(), resolvedOut({ id: 'mOut2', journalId: 'jOld2' })],
+            });
+            expect(await matcher.match(connection, movement())).toEqual({ status: 'AMBIGUOUS' });
+            expect(movements.resolve).not.toHaveBeenCalled();
+            expect(journaler.journal).not.toHaveBeenCalled();
+        });
+
+        it('a própria ponta pega por outra execução devolve DUPLICATE', async () => {
+            const { matcher, journaler } = setup({ resolved: [resolvedOut()], takeOwn: false });
+            expect(await matcher.match(connection, movement())).toEqual({ status: 'DUPLICATE' });
+            expect(journaler.journal).not.toHaveBeenCalled();
+        });
+
+        it('sem resolvida cai na regra (a) com as pendentes', async () => {
+            const { matcher, journaler } = setup({ candidates: [other()] });
+            expect(await matcher.match(connection, movement())).toMatchObject({
+                status: 'MATCHED',
+                journalId: 'j1',
+            });
+            expect(journaler.journal).toHaveBeenCalledTimes(1);
+        });
     });
 });

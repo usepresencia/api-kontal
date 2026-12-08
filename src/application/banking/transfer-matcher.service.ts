@@ -31,7 +31,8 @@ export class TransferMatcher {
     ) {}
 
     /**
-     * Casa a movimentação recebida (`RECEIVED`) com a única ponta oposta pendente de outra conexão:
+     * Liga a movimentação recebida (`RECEIVED`) à ponta oposta já resolvida pelo dono (regra b) ou,
+     * sem ela, casa com a única ponta oposta pendente de outra conexão (regra a):
      * valor exato e até 2 dias de diferença. Lança D caixa de entrada / C caixa de saída e marca as
      * duas pontas `JOURNALED` com o mesmo lançamento. Sem candidato devolve `NONE`; com mais de um,
      * `AMBIGUOUS`; se outra execução pegou uma das pontas antes, `NONE` (candidata) ou `DUPLICATE`
@@ -39,15 +40,18 @@ export class TransferMatcher {
      * relança.
      */
     async match(connection: BankConnectionRef, record: BankMovementRecord): Promise<TransferMatch> {
+        const query = {
+            direction: record.direction === 'IN' ? ('OUT' as const) : ('IN' as const),
+            amount: record.amount,
+            from: shiftDays(record.occurredAt, -WINDOW_DAYS),
+            to: shiftDays(record.occurredAt, WINDOW_DAYS),
+        };
+        const resolved = await this.linkToResolved(connection, record, query);
+        if (resolved) return resolved;
         const candidates = await this.movements.listOpenTransferCandidates(
             record.companyId,
             connection.id,
-            {
-                direction: record.direction === 'IN' ? 'OUT' : 'IN',
-                amount: record.amount,
-                from: shiftDays(record.occurredAt, -WINDOW_DAYS),
-                to: shiftDays(record.occurredAt, WINDOW_DAYS),
-            },
+            query,
         );
         if (candidates.length === 0) return { status: 'NONE' };
         if (candidates.length > 1) return { status: 'AMBIGUOUS' };
@@ -60,6 +64,37 @@ export class TransferMatcher {
             record,
             other,
         );
+    }
+
+    /**
+     * Regra (b): o dono já resolveu a primeira ponta apontando para o caixa desta conexão; a nova
+     * ponta se liga ao lançamento existente, sem lançar de novo. Devolve null sem candidata.
+     */
+    private async linkToResolved(
+        connection: BankConnectionRef,
+        record: BankMovementRecord,
+        query: Omit<
+            Parameters<IBankMovementRepository['listResolvedTransferCandidates']>[2],
+            'transferAccountId'
+        >,
+    ): Promise<TransferMatch | null> {
+        const candidates = await this.movements.listResolvedTransferCandidates(
+            record.companyId,
+            connection.id,
+            { ...query, transferAccountId: connection.cashAccountId },
+        );
+        if (candidates.length === 0) return null;
+        if (candidates.length > 1) return { status: 'AMBIGUOUS' };
+        const other = candidates[0];
+        const otherConnection = await this.integrations.findById(other.connectionId);
+        if (!otherConnection || !other.journalId) return null;
+        const linked = await this.movements.resolve(record.id, 'RECEIVED', {
+            status: 'JOURNALED',
+            journalId: other.journalId,
+            transferAccountId: otherConnection.cashAccountId,
+        });
+        if (!linked) return { status: 'DUPLICATE' };
+        return { status: 'MATCHED', journalId: other.journalId, counterpartId: other.id };
     }
 
     /** Reserva as duas pontas, lança uma vez e grava o lançamento em ambas. */
