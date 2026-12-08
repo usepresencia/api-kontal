@@ -6,7 +6,11 @@ import {
     ASAAS_INTEGRATION_REPOSITORY,
     type IAsaasIntegrationRepository,
 } from '@/domain/asaas/asaas-integration.repository.interface.js';
-import type { BankConnectionRef, BankMovementRecord } from '@/domain/banking/bank-movement.js';
+import {
+    titleTypeOf,
+    type BankConnectionRef,
+    type BankMovementRecord,
+} from '@/domain/banking/bank-movement.js';
 import {
     BANK_MOVEMENT_REPOSITORY,
     type IBankMovementRepository,
@@ -88,8 +92,8 @@ export class BankMovementsService {
     }
 
     /**
-     * Baixa o título escolhido com o valor da movimentação; só aceita título a receber em aberto
-     * cujo saldo é igual ao valor.
+     * Baixa o título escolhido com o valor da movimentação; só aceita título em aberto do tipo do
+     * sentido (a receber para entrada, a pagar para saída) cujo saldo é igual ao valor.
      * @throws DomainError BANK_MOVEMENT_NOT_FOUND, BANK_MOVEMENT_NOT_PENDING, TITLE_NOT_FOUND,
      *   BANK_MOVEMENT_AMOUNT_MISMATCH e os bloqueios da baixa
      */
@@ -103,7 +107,7 @@ export class BankMovementsService {
         const record = await this.pendingOf(companyId, id);
         const method = methodOf(record, options);
         const view = await this.titles.find(companyId, titleId);
-        if (!view || view.title.type !== 'INCOME')
+        if (!view || view.title.type !== titleTypeOf(record.direction))
             throw new DomainError(ErrorCode.TITLE_NOT_FOUND, 'Título não encontrado.');
         if (view.title.status !== 'OPEN')
             throw new DomainError(ErrorCode.TITLE_NOT_OPEN, 'O título não está em aberto.');
@@ -121,7 +125,10 @@ export class BankMovementsService {
                 principal: record.amount,
                 paidAt: record.occurredAt,
                 paymentMethod: method,
-                description: 'Recebimento conciliado manualmente',
+                description:
+                    record.direction === 'IN'
+                        ? 'Recebimento conciliado manualmente'
+                        : 'Pagamento conciliado manualmente',
                 source: 'ASAAS',
                 entryId,
             }),

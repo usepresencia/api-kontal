@@ -8,6 +8,7 @@ const record = (patch: Partial<BankMovementRecord> = {}): BankMovementRecord =>
         id: 'm1',
         companyId: 'c1',
         connectionId: 'i1',
+        direction: 'IN',
         status: 'PENDING',
         pendingReason: 'NO_MATCH',
         amount: 10000,
@@ -197,5 +198,42 @@ describe('BankMovementsService', () => {
             'CREATED',
             expect.objectContaining({ status: 'PENDING', titleId: null, entryId: null }),
         );
+    });
+
+    describe('saídas', () => {
+        const out = () => record({ direction: 'OUT' });
+
+        it('linkTitle de saída baixa título a pagar e recusa título a receber', async () => {
+            const ok = setup({ found: out(), title: openTitle(10000, { type: 'EXPENSE' }) });
+            await ok.service.linkTitle('c1', 'u1', 'm1', 't1');
+            expect(ok.createEntry.execute).toHaveBeenCalledTimes(1);
+            expect((ok.createEntry.execute.mock.calls[0] as unknown[])[2]).toMatchObject({
+                description: 'Pagamento conciliado manualmente',
+            });
+            const wrong = setup({ found: out() });
+            await rejects(
+                wrong.service.linkTitle('c1', 'u1', 'm1', 't1'),
+                ErrorCode.TITLE_NOT_FOUND,
+            );
+            expect(wrong.createEntry.execute).not.toHaveBeenCalled();
+        });
+
+        it('linkTitle de entrada recusa título a pagar', async () => {
+            const { service, createEntry } = setup({
+                title: openTitle(10000, { type: 'EXPENSE' }),
+            });
+            await rejects(service.linkTitle('c1', 'u1', 'm1', 't1'), ErrorCode.TITLE_NOT_FOUND);
+            expect(createEntry.execute).not.toHaveBeenCalled();
+        });
+
+        it('createTitle de saída entrega ao criador a movimentação com o sentido de saída', async () => {
+            const { service, titleCreator } = setup({ found: out() });
+            await service.createTitle('c1', 'u1', 'm1', { partyId: 'p1', presetId: 'h1' });
+            const [, passed] = titleCreator.createAndSettle.mock.calls[0] as unknown as [
+                unknown,
+                BankMovementRecord,
+            ];
+            expect(passed.direction).toBe('OUT');
+        });
     });
 });
