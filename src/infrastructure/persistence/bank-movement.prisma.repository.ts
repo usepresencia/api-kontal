@@ -90,6 +90,14 @@ export class BankMovementPrismaRepository implements IBankMovementRepository {
         return rows.map(toRecord);
     }
 
+    async listPendingByKind(connectionId: string, kind: BankMovementRecord['kind']) {
+        const rows = await this.db.bankMovement.findMany({
+            where: { connectionId, kind, status: 'PENDING' },
+            orderBy: [{ occurredAt: 'asc' }, { createdAt: 'asc' }],
+        });
+        return rows.map(toRecord);
+    }
+
     async listDueForReminder(before: Date) {
         const rows = await this.db.bankMovement.findMany({
             where: {

@@ -29,6 +29,8 @@ function setup(
         reserved?: boolean;
         entry?: () => Promise<unknown>;
         create?: () => Promise<{ titleId: string }>;
+        journalFee?: () => Promise<{ journalId: string }>;
+        feeAccountId?: string | null;
     } = {},
 ) {
     const movements = {
@@ -40,7 +42,12 @@ function setup(
     };
     const integrations = {
         findById: vi.fn(() =>
-            Promise.resolve({ id: 'i1', companyId: 'c1', cashAccountId: 'cash1' }),
+            Promise.resolve({
+                id: 'i1',
+                companyId: 'c1',
+                cashAccountId: 'cash1',
+                feeAccountId: options.feeAccountId === undefined ? 'fee1' : options.feeAccountId,
+            }),
         ),
     };
     const titles = {
@@ -52,14 +59,18 @@ function setup(
     const titleCreator = {
         createAndSettle: vi.fn(options.create ?? (() => Promise.resolve({ titleId: 'tnew' }))),
     };
+    const feeJournaler = {
+        journal: vi.fn(options.journalFee ?? (() => Promise.resolve({ journalId: 'j1' }))),
+    };
     const service = new BankMovementsService(
         movements as never,
         integrations as never,
         titles as never,
         createEntry as never,
         titleCreator as never,
+        feeJournaler as never,
     );
-    return { service, movements, createEntry, titleCreator };
+    return { service, movements, createEntry, titleCreator, feeJournaler };
 }
 
 const rejects = (promise: Promise<unknown>, code: string) =>
@@ -234,6 +245,63 @@ describe('BankMovementsService', () => {
                 BankMovementRecord,
             ];
             expect(passed.direction).toBe('OUT');
+        });
+    });
+
+    describe('registerFee', () => {
+        const outgoing = () => record({ direction: 'OUT', kind: 'FEE' });
+
+        it('lança a tarifa, marca JOURNALED e registra quem decidiu', async () => {
+            const { service, movements, feeJournaler } = setup({ found: outgoing() });
+            await service.registerFee('c1', 'u1', 'm1');
+            expect(feeJournaler.journal).toHaveBeenCalledTimes(1);
+            expect(movements.resolve).toHaveBeenCalledWith('m1', 'PENDING', {
+                status: 'JOURNALED',
+                resolvedById: 'u1',
+            });
+        });
+
+        it('sem conta de tarifas recusa e não reserva a movimentação', async () => {
+            const { service, movements, feeJournaler } = setup({
+                found: outgoing(),
+                feeAccountId: null,
+            });
+            await rejects(service.registerFee('c1', 'u1', 'm1'), ErrorCode.ASAAS_ACCOUNT_INVALID);
+            expect(movements.resolve).not.toHaveBeenCalled();
+            expect(feeJournaler.journal).not.toHaveBeenCalled();
+        });
+
+        it('entrada não vira tarifa', async () => {
+            const { service, feeJournaler } = setup();
+            await rejects(service.registerFee('c1', 'u1', 'm1'), ErrorCode.VALIDATION_ERROR);
+            expect(feeJournaler.journal).not.toHaveBeenCalled();
+        });
+
+        it('fora de PENDING falha com BANK_MOVEMENT_NOT_PENDING sem lançar', async () => {
+            const { service, feeJournaler } = setup({
+                found: record({ direction: 'OUT', status: 'JOURNALED' }),
+            });
+            await rejects(
+                service.registerFee('c1', 'u1', 'm1'),
+                ErrorCode.BANK_MOVEMENT_NOT_PENDING,
+            );
+            expect(feeJournaler.journal).not.toHaveBeenCalled();
+        });
+
+        it('período fechado devolve a movimentação a PENDING e relança o erro', async () => {
+            const error = new DomainError(ErrorCode.PERIOD_CLOSED, 'Período fechado');
+            const { service, movements } = setup({
+                found: outgoing(),
+                journalFee: () => Promise.reject(error),
+            });
+            await expect(service.registerFee('c1', 'u1', 'm1')).rejects.toBe(error);
+            expect(movements.resolve).toHaveBeenLastCalledWith('m1', 'JOURNALED', {
+                status: 'PENDING',
+                titleId: null,
+                entryId: null,
+                pendingReason: 'NO_MATCH',
+                resolvedById: null,
+            });
         });
     });
 });

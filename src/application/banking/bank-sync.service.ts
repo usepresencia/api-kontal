@@ -6,18 +6,11 @@ import {
 } from '@/domain/asaas/asaas-integration.repository.interface.js';
 import { BANK_FEEDS, type IBankFeed } from '@/domain/banking/bank-feed.port.js';
 import type { BankConnectionRef } from '@/domain/banking/bank-movement.js';
+import { toConnectionRef } from './connection-ref.js';
 import { MovementReconciler } from './movement-reconciler.service.js';
 
 /** Sobreposição da janela: o extrato é por dia e o último dia pode ter chegado incompleto. */
 const OVERLAP_MS = 2 * 86_400_000;
-
-const toConnection = (integration: AsaasIntegrationRecord): BankConnectionRef => ({
-    id: integration.id,
-    companyId: integration.companyId,
-    provider: 'ASAAS',
-    cashAccountId: integration.cashAccountId,
-    feeAccountId: integration.feeAccountId,
-});
 
 /** Alimenta o motor de conciliação com o extrato do banco e com pagamentos avisados pelo webhook. */
 @Injectable()
@@ -48,14 +41,14 @@ export class BankSyncService {
 
     /** Concilia o pagamento que o webhook avisou e que não é cobrança do Kontal. */
     async syncPayment(integration: AsaasIntegrationRecord, paymentId: string): Promise<void> {
-        const connection = toConnection(integration);
+        const connection = toConnectionRef(integration);
         const movement = await this.feed(connection).movementFromPayment(connection, paymentId);
         if (movement) await this.reconciler.reconcile(connection, movement);
     }
 
     /** Lê desde o cursor (ou a conexão), concilia e só então avança o cursor. */
     private async syncStatement(integration: AsaasIntegrationRecord, now: Date) {
-        const connection = toConnection(integration);
+        const connection = toConnectionRef(integration);
         const since = integration.statementSyncedAt
             ? new Date(integration.statementSyncedAt.getTime() - OVERLAP_MS)
             : integration.connectedAt;

@@ -163,6 +163,15 @@ describe('BankMovementPrismaRepository', () => {
         expect(args.orderBy).toEqual([{ occurredAt: 'desc' }, { createdAt: 'desc' }]);
     });
 
+    it('listPendingByKind filtra por conexão, tipo e PENDING, mais antigas primeiro', async () => {
+        const { repo, model } = makeRepo();
+        model.findMany.mockResolvedValue([row]);
+        expect(await repo.listPendingByKind('i1', 'FEE')).toHaveLength(1);
+        const args = model.findMany.mock.calls[0][0];
+        expect(args.where).toEqual({ connectionId: 'i1', kind: 'FEE', status: 'PENDING' });
+        expect(args.orderBy).toEqual([{ occurredAt: 'asc' }, { createdAt: 'asc' }]);
+    });
+
     it('listDueForReminder só pega pendentes nunca avisadas ou avisadas antes do limite', async () => {
         const { repo, model } = makeRepo();
         model.findMany.mockResolvedValue([]);

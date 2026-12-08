@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { BankFeeJournaler } from '@/application/banking/bank-fee-journaler.service.js';
 import { BankTitleCreator } from '@/application/banking/bank-title-creator.service.js';
 import { CreateEntryService } from '@/application/ledger/entries/create-entry.service.js';
 import {
@@ -53,6 +54,7 @@ export class BankMovementsService {
         @Inject(TITLE_READ_REPOSITORY) private readonly titles: ITitleReadRepository,
         private readonly createEntry: CreateEntryService,
         private readonly titleCreator: BankTitleCreator,
+        private readonly feeJournaler: BankFeeJournaler,
     ) {}
 
     /** Movimentações pendentes da empresa, as mais recentes primeiro, com as sugestões. */
@@ -163,6 +165,30 @@ export class BankMovementsService {
         });
     }
 
+    /**
+     * Registra a saída pendente como tarifa do banco: lança D conta de tarifas / C caixa.
+     * @throws DomainError BANK_MOVEMENT_NOT_FOUND, BANK_MOVEMENT_NOT_PENDING, VALIDATION_ERROR
+     *   para entrada, ASAAS_ACCOUNT_INVALID sem conta de tarifas e os bloqueios do lançamento
+     */
+    async registerFee(companyId: string, userId: string, id: string): Promise<void> {
+        const record = await this.pendingOf(companyId, id);
+        if (record.direction !== 'OUT')
+            throw new DomainError(
+                ErrorCode.VALIDATION_ERROR,
+                'Só saídas podem ser registradas como tarifa.',
+            );
+        const connection = await this.connectionOf(record);
+        if (!connection.feeAccountId)
+            throw new DomainError(
+                ErrorCode.ASAAS_ACCOUNT_INVALID,
+                'Configure a conta de tarifas antes de registrar tarifas.',
+            );
+        await this.reserve(record, 'JOURNALED', userId, {});
+        await this.undoOnFailure(record, 'JOURNALED', () =>
+            this.feeJournaler.journal(connection, record),
+        );
+    }
+
     private async pendingOf(companyId: string, id: string): Promise<BankMovementRecord> {
         const record = await this.movements.findById(companyId, id);
         if (!record)
@@ -176,9 +202,9 @@ export class BankMovementsService {
 
     private async reserve(
         record: BankMovementRecord,
-        status: 'CONCILIATED' | 'CREATED',
+        status: 'CONCILIATED' | 'CREATED' | 'JOURNALED',
         userId: string,
-        patch: { titleId?: string; entryId: string },
+        patch: { titleId?: string; entryId?: string },
     ): Promise<void> {
         const reserved = await this.movements.resolve(record.id, 'PENDING', {
             status,
@@ -191,7 +217,7 @@ export class BankMovementsService {
     /** Executa a baixa já reservada; se falhar, devolve a movimentação à pendência e relança. */
     private async undoOnFailure(
         record: BankMovementRecord,
-        reserved: 'CONCILIATED' | 'CREATED',
+        reserved: 'CONCILIATED' | 'CREATED' | 'JOURNALED',
         action: () => Promise<unknown>,
     ): Promise<void> {
         try {
