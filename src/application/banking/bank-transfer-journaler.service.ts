@@ -29,7 +29,7 @@ export class BankTransferJournaler {
     /**
      * Grava D conta de destino / C conta de origem; se a referência já tem lançamento, devolve o
      * existente sem gravar de novo.
-     * @throws DomainError ASAAS_ACCOUNT_INVALID para conta que não é de ativo, PERIOD_CLOSED,
+     * @throws DomainError BANK_ACCOUNT_INVALID para conta que não é de ativo, PERIOD_CLOSED,
      *   MANUAL_ENTRY_ACCOUNT_INVALID, MANUAL_ENTRY_CONTROL_ACCOUNT
      */
     async journal(params: TransferJournalParams): Promise<{ journalId: string }> {
@@ -50,7 +50,7 @@ export class BankTransferJournaler {
                 );
                 if (refs.some(ref => ref.nature !== AccountNature.ASSET))
                     throw new DomainError(
-                        ErrorCode.ASAAS_ACCOUNT_INVALID,
+                        ErrorCode.BANK_ACCOUNT_INVALID,
                         'A transferência só vale entre contas de ativo.',
                     );
                 const entry = transferJournal(params);

@@ -17,7 +17,7 @@ export class BankFeeJournaler {
     /**
      * Grava o lançamento da tarifa; se a movimentação já tem lançamento, devolve o existente sem
      * gravar de novo.
-     * @throws DomainError ASAAS_ACCOUNT_INVALID sem conta de tarifas, PERIOD_CLOSED,
+     * @throws DomainError BANK_ACCOUNT_INVALID sem conta de tarifas, PERIOD_CLOSED,
      *   MANUAL_ENTRY_ACCOUNT_INVALID, MANUAL_ENTRY_CONTROL_ACCOUNT
      */
     async journal(
@@ -26,7 +26,7 @@ export class BankFeeJournaler {
     ): Promise<{ journalId: string }> {
         if (!connection.feeAccountId)
             throw new DomainError(
-                ErrorCode.ASAAS_ACCOUNT_INVALID,
+                ErrorCode.BANK_ACCOUNT_INVALID,
                 'A conta de tarifas não está configurada.',
             );
         const feeAccountId = connection.feeAccountId;

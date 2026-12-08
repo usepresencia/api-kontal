@@ -272,7 +272,7 @@ describe('BankMovementsService', () => {
                 found: outgoing(),
                 feeAccountId: null,
             });
-            await rejects(service.registerFee('c1', 'u1', 'm1'), ErrorCode.ASAAS_ACCOUNT_INVALID);
+            await rejects(service.registerFee('c1', 'u1', 'm1'), ErrorCode.BANK_ACCOUNT_INVALID);
             expect(movements.resolve).not.toHaveBeenCalled();
             expect(feeJournaler.journal).not.toHaveBeenCalled();
         });
@@ -353,7 +353,7 @@ describe('BankMovementsService', () => {
             const { service, movements, transferJournaler } = setup();
             await rejects(
                 service.registerTransfer('c1', 'u1', 'm1', 'cash1'),
-                ErrorCode.ASAAS_ACCOUNT_INVALID,
+                ErrorCode.BANK_ACCOUNT_INVALID,
             );
             expect(movements.resolve).not.toHaveBeenCalled();
             expect(transferJournaler.journal).not.toHaveBeenCalled();

@@ -318,7 +318,7 @@ describe('API das movimentações pendentes: tarifas', () => {
                 .set(await asAdmin());
         const noAccount = await register().then(res => res);
         expect(noAccount.status).toBe(400);
-        expect(noAccount.body.code).toBe('ASAAS_ACCOUNT_INVALID');
+        expect(noAccount.body.code).toBe('BANK_ACCOUNT_INVALID');
         await setFeeAccount(seed.accounts.expense);
         await db().company.update({
             where: { id: seed.company.id },
@@ -414,10 +414,10 @@ describe('API de pendências: registrar como transferência', () => {
         const movement = await pendingTransfer();
         const expense = await register(movement.id, seed.accounts.expense);
         expect(expense.status).toBe(400);
-        expect(expense.body.code).toBe('ASAAS_ACCOUNT_INVALID');
+        expect(expense.body.code).toBe('BANK_ACCOUNT_INVALID');
         const cash = await register(movement.id, seed.accounts.bank);
         expect(cash.status).toBe(400);
-        expect(cash.body.code).toBe('ASAAS_ACCOUNT_INVALID');
+        expect(cash.body.code).toBe('BANK_ACCOUNT_INVALID');
         expect((await register(movement.id, seed.accounts.receivable)).status).toBe(400);
         expect(await journals(movement.id)).toBe(0);
         const row = await db().bankMovement.findUniqueOrThrow({ where: { id: movement.id } });

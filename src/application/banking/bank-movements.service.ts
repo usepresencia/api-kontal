@@ -5,9 +5,9 @@ import { BankTransferJournaler } from '@/application/banking/bank-transfer-journ
 import { BankTitleCreator } from '@/application/banking/bank-title-creator.service.js';
 import { CreateEntryService } from '@/application/ledger/entries/create-entry.service.js';
 import {
-    ASAAS_INTEGRATION_REPOSITORY,
-    type IAsaasIntegrationRepository,
-} from '@/domain/asaas/asaas-integration.repository.interface.js';
+    BANK_CONNECTION_REPOSITORY,
+    type IBankConnectionRepository,
+} from '@/domain/banking/bank-connection.repository.interface.js';
 import {
     titleTypeOf,
     type BankConnectionRef,
@@ -51,8 +51,8 @@ export interface MovementDecisionOptions {
 export class BankMovementsService {
     constructor(
         @Inject(BANK_MOVEMENT_REPOSITORY) private readonly movements: IBankMovementRepository,
-        @Inject(ASAAS_INTEGRATION_REPOSITORY)
-        private readonly integrations: IAsaasIntegrationRepository,
+        @Inject(BANK_CONNECTION_REPOSITORY)
+        private readonly connections: IBankConnectionRepository,
         @Inject(TITLE_READ_REPOSITORY) private readonly titles: ITitleReadRepository,
         private readonly createEntry: CreateEntryService,
         private readonly titleCreator: BankTitleCreator,
@@ -172,7 +172,7 @@ export class BankMovementsService {
     /**
      * Registra a saída pendente como tarifa do banco: lança D conta de tarifas / C caixa.
      * @throws DomainError BANK_MOVEMENT_NOT_FOUND, BANK_MOVEMENT_NOT_PENDING, VALIDATION_ERROR
-     *   para entrada, ASAAS_ACCOUNT_INVALID sem conta de tarifas e os bloqueios do lançamento
+     *   para entrada, BANK_ACCOUNT_INVALID sem conta de tarifas e os bloqueios do lançamento
      */
     async registerFee(companyId: string, userId: string, id: string): Promise<void> {
         const record = await this.pendingOf(companyId, id);
@@ -184,7 +184,7 @@ export class BankMovementsService {
         const connection = await this.connectionOf(record);
         if (!connection.feeAccountId)
             throw new DomainError(
-                ErrorCode.ASAAS_ACCOUNT_INVALID,
+                ErrorCode.BANK_ACCOUNT_INVALID,
                 'Configure a conta de tarifas antes de registrar tarifas.',
             );
         await this.reserve(record, 'JOURNALED', userId, {});
@@ -197,7 +197,7 @@ export class BankMovementsService {
      * Registra a pendência como transferência entre o caixa da conexão e a conta de ativo escolhida:
      * saída lança D conta escolhida / C caixa; entrada, D caixa / C conta escolhida.
      * @throws DomainError BANK_MOVEMENT_NOT_FOUND, BANK_MOVEMENT_NOT_PENDING,
-     *   ASAAS_ACCOUNT_INVALID para a conta do próprio caixa ou que não é de ativo e os bloqueios
+     *   BANK_ACCOUNT_INVALID para a conta do próprio caixa ou que não é de ativo e os bloqueios
      *   do lançamento
      */
     async registerTransfer(
@@ -210,7 +210,7 @@ export class BankMovementsService {
         const connection = await this.connectionOf(record);
         if (accountId === connection.cashAccountId)
             throw new DomainError(
-                ErrorCode.ASAAS_ACCOUNT_INVALID,
+                ErrorCode.BANK_ACCOUNT_INVALID,
                 'Escolha uma conta diferente do caixa do banco.',
             );
         const outgoing = record.direction === 'OUT';
@@ -283,15 +283,9 @@ export class BankMovementsService {
     }
 
     private async connectionOf(record: BankMovementRecord): Promise<BankConnectionRef> {
-        const integration = await this.integrations.findById(record.connectionId);
-        if (!integration)
+        const connection = await this.connections.findById(record.connectionId);
+        if (!connection)
             throw new DomainError(ErrorCode.BANK_MOVEMENT_NOT_FOUND, 'Conexão não encontrada.');
-        return {
-            id: integration.id,
-            companyId: integration.companyId,
-            provider: 'ASAAS',
-            cashAccountId: integration.cashAccountId,
-            feeAccountId: integration.feeAccountId,
-        };
+        return connection;
     }
 }

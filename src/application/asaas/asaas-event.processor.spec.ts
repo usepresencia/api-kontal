@@ -173,7 +173,7 @@ describe('AsaasEventProcessor.process', () => {
     it('pagamento recebido sem cobrança do Kontal vai para a conciliação bancária', async () => {
         const { processor, bank, events, settlement, integrationRow } = setup({ charge: null });
         await processor.process('row-1');
-        expect(bank.syncPayment).toHaveBeenCalledWith(integrationRow, 'pay_1');
+        expect(bank.syncPayment).toHaveBeenCalledWith(integrationRow?.id, 'pay_1');
         expect(settlement.settle).not.toHaveBeenCalled();
         expect(events.markProcessed).toHaveBeenCalledWith('row-1');
     });

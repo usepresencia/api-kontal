@@ -102,10 +102,10 @@ describe('BankTransferJournaler', () => {
     it.each([
         ['de despesa', { refs: [ref('dest', { nature: 'EXPENSE' }), ref('cash1')] }],
         ['de passivo', { refs: [ref('dest', { nature: 'LIABILITY' }), ref('cash1')] }],
-    ])('conta %s é ASAAS_ACCOUNT_INVALID', async (_name, options) => {
+    ])('conta %s é BANK_ACCOUNT_INVALID', async (_name, options) => {
         const { journaler, tx } = setup(options);
         await expect(journaler.journal(params)).rejects.toMatchObject({
-            code: ErrorCode.ASAAS_ACCOUNT_INVALID,
+            code: ErrorCode.BANK_ACCOUNT_INVALID,
         });
         expect(tx.journal.writeAll).not.toHaveBeenCalled();
     });

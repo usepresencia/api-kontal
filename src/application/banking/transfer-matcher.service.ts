@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { BankTransferJournaler } from '@/application/banking/bank-transfer-journaler.service.js';
 import {
-    ASAAS_INTEGRATION_REPOSITORY,
-    type IAsaasIntegrationRepository,
-} from '@/domain/asaas/asaas-integration.repository.interface.js';
+    BANK_CONNECTION_REPOSITORY,
+    type IBankConnectionRepository,
+} from '@/domain/banking/bank-connection.repository.interface.js';
 import type { BankConnectionRef, BankMovementRecord } from '@/domain/banking/bank-movement.js';
 import {
     BANK_MOVEMENT_REPOSITORY,
@@ -26,8 +26,8 @@ export type TransferMatch =
 export class TransferMatcher {
     constructor(
         @Inject(BANK_MOVEMENT_REPOSITORY) private readonly movements: IBankMovementRepository,
-        @Inject(ASAAS_INTEGRATION_REPOSITORY)
-        private readonly integrations: IAsaasIntegrationRepository,
+        @Inject(BANK_CONNECTION_REPOSITORY)
+        private readonly connections: IBankConnectionRepository,
         private readonly journaler: BankTransferJournaler,
     ) {}
 
@@ -57,7 +57,7 @@ export class TransferMatcher {
         if (candidates.length === 0) return { status: 'NONE' };
         if (candidates.length > 1) return { status: 'AMBIGUOUS' };
         const other = candidates[0];
-        const otherConnection = await this.integrations.findById(other.connectionId);
+        const otherConnection = await this.connections.findById(other.connectionId);
         if (!otherConnection) return { status: 'NONE' };
         return this.journalPair(
             connection.cashAccountId,
@@ -84,7 +84,7 @@ export class TransferMatcher {
         if (candidates.length === 0) return null;
         if (candidates.length > 1) return { status: 'AMBIGUOUS' };
         const other = candidates[0];
-        const otherConnection = await this.integrations.findById(other.connectionId);
+        const otherConnection = await this.connections.findById(other.connectionId);
         if (!otherConnection || !other.journalId) return null;
         const linked = await this.movements.resolve(record.id, 'RECEIVED', {
             status: 'JOURNALED',

@@ -1,12 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
-    ASAAS_INTEGRATION_REPOSITORY,
-    type AsaasIntegrationRecord,
-    type IAsaasIntegrationRepository,
-} from '@/domain/asaas/asaas-integration.repository.interface.js';
+    BANK_CONNECTION_REPOSITORY,
+    type BankSyncConnection,
+    type IBankConnectionRepository,
+} from '@/domain/banking/bank-connection.repository.interface.js';
 import { BANK_FEEDS, type IBankFeed } from '@/domain/banking/bank-feed.port.js';
 import type { BankConnectionRef } from '@/domain/banking/bank-movement.js';
-import { toConnectionRef } from './connection-ref.js';
 import { MovementReconciler } from './movement-reconciler.service.js';
 
 /** Sobreposição da janela: o extrato é por dia e o último dia pode ter chegado incompleto. */
@@ -18,8 +17,8 @@ export class BankSyncService {
     private readonly logger = new Logger(BankSyncService.name);
 
     constructor(
-        @Inject(ASAAS_INTEGRATION_REPOSITORY)
-        private readonly integrations: IAsaasIntegrationRepository,
+        @Inject(BANK_CONNECTION_REPOSITORY)
+        private readonly connections: IBankConnectionRepository,
         @Inject(BANK_FEEDS) private readonly feeds: IBankFeed[],
         private readonly reconciler: MovementReconciler,
     ) {}
@@ -27,9 +26,9 @@ export class BankSyncService {
     /** Lê o extrato de cada empresa conectada e concilia; falha em uma não impede as outras. */
     async run(now: Date): Promise<{ read: number; duplicates: number }> {
         const total = { read: 0, duplicates: 0 };
-        for (const integration of await this.integrations.listConnected()) {
+        for (const connection of await this.connections.listActive()) {
             try {
-                const done = await this.syncStatement(integration, now);
+                const done = await this.syncStatement(connection, now);
                 total.read += done.read;
                 total.duplicates += done.duplicates;
             } catch {
@@ -40,25 +39,25 @@ export class BankSyncService {
     }
 
     /** Concilia o pagamento que o webhook avisou e que não é cobrança do Kontal. */
-    async syncPayment(integration: AsaasIntegrationRecord, paymentId: string): Promise<void> {
-        const connection = toConnectionRef(integration);
+    async syncPayment(connectionId: string, paymentId: string): Promise<void> {
+        const connection = await this.connections.findById(connectionId);
+        if (!connection) return;
         const movement = await this.feed(connection).movementFromPayment(connection, paymentId);
         if (movement) await this.reconciler.reconcile(connection, movement);
     }
 
     /** Lê desde o cursor (ou a conexão), concilia e só então avança o cursor. */
-    private async syncStatement(integration: AsaasIntegrationRecord, now: Date) {
-        const connection = toConnectionRef(integration);
-        const since = integration.statementSyncedAt
-            ? new Date(integration.statementSyncedAt.getTime() - OVERLAP_MS)
-            : integration.connectedAt;
+    private async syncStatement(connection: BankSyncConnection, now: Date) {
+        const since = connection.statementSyncedAt
+            ? new Date(connection.statementSyncedAt.getTime() - OVERLAP_MS)
+            : connection.connectedAt;
         const movements = await this.feed(connection).fetchMovements(connection, since, now);
         let duplicates = 0;
         for (const movement of movements) {
             const result = await this.reconciler.reconcile(connection, movement);
             if (result.status === 'DUPLICATE') duplicates += 1;
         }
-        await this.integrations.markStatementSynced(integration.id, now);
+        await this.connections.markStatementSynced(connection.id, now);
         return { read: movements.length, duplicates };
     }
 

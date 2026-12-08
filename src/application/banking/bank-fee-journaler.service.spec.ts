@@ -132,6 +132,6 @@ describe('BankFeeJournaler', () => {
         const { journaler } = setup();
         await expect(
             journaler.journal({ ...connection, feeAccountId: null }, record),
-        ).rejects.toMatchObject({ code: 'ASAAS_ACCOUNT_INVALID' });
+        ).rejects.toMatchObject({ code: 'BANK_ACCOUNT_INVALID' });
     });
 });

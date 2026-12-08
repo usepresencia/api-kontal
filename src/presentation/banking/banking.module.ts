@@ -9,8 +9,10 @@ import { BankTitleCreator } from '@/application/banking/bank-title-creator.servi
 import { MovementPendingNotifier } from '@/application/banking/movement-pending-notifier.service.js';
 import { MovementSuggester } from '@/application/banking/movement-suggester.service.js';
 import { MovementReconciler } from '@/application/banking/movement-reconciler.service.js';
+import { BANK_CONNECTION_REPOSITORY } from '@/domain/banking/bank-connection.repository.interface.js';
 import { BANK_FEEDS } from '@/domain/banking/bank-feed.port.js';
 import { AsaasGatewayModule } from '@/infrastructure/asaas/asaas-gateway.module.js';
+import { AsaasBankConnections } from '@/infrastructure/banking/asaas-bank-connections.js';
 import { AsaasBankFeed } from '@/infrastructure/banking/asaas-bank-feed.js';
 import { AsaasModule } from '@/presentation/asaas/asaas.module.js';
 import { BankMovementsController } from '@/presentation/banking/bank-movements.controller.js';
@@ -22,6 +24,7 @@ import { LedgerModule } from '@/presentation/ledger/ledger.module.js';
     controllers: [BankMovementsController],
     providers: [
         AsaasBankFeed,
+        { provide: BANK_CONNECTION_REPOSITORY, useClass: AsaasBankConnections },
         {
             provide: BANK_FEEDS,
             inject: [AsaasBankFeed],

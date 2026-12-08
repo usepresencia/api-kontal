@@ -1,30 +1,28 @@
-import type { AsaasIntegrationRecord } from '@/domain/asaas/asaas-integration.repository.interface.js';
-import type { BankMovementRecord } from '@/domain/banking/bank-movement.js';
+import type { BankConnectionRef, BankMovementRecord } from '@/domain/banking/bank-movement.js';
 import { AsaasIntegrationHooks } from '@/application/asaas/asaas-integration-hooks.js';
 import { BankFeeBacklog } from './bank-fee-backlog.service.js';
 
-const integration = (patch: Partial<AsaasIntegrationRecord> = {}) =>
-    ({
-        id: 'i1',
-        companyId: 'c1',
-        cashAccountId: 'cash1',
-        feeAccountId: 'fee1',
-        status: 'CONNECTED',
-        ...patch,
-    }) as AsaasIntegrationRecord;
+const connection = (patch: Partial<BankConnectionRef> = {}): BankConnectionRef => ({
+    id: 'i1',
+    companyId: 'c1',
+    provider: 'ASAAS',
+    cashAccountId: 'cash1',
+    feeAccountId: 'fee1',
+    ...patch,
+});
 const fee = (id: string) => ({ id, kind: 'FEE' }) as BankMovementRecord;
 
 function setup(
     options: {
-        integration?: AsaasIntegrationRecord | null;
+        connection?: BankConnectionRef | null;
         pending?: BankMovementRecord[];
         retry?: (record: BankMovementRecord) => Promise<{ status: string }>;
     } = {},
 ) {
-    const row = options.integration === undefined ? integration() : options.integration;
-    const integrations = {
-        find: vi.fn(() => Promise.resolve(row)),
-        listConnected: vi.fn(() => Promise.resolve(row ? [row] : [])),
+    const row = options.connection === undefined ? connection() : options.connection;
+    const connections = {
+        findActiveByCompany: vi.fn(() => Promise.resolve(row)),
+        listActive: vi.fn(() => Promise.resolve(row ? [row] : [])),
     };
     const movements = {
         listPendingByKind: vi.fn(() => Promise.resolve(options.pending ?? [fee('m1'), fee('m2')])),
@@ -36,7 +34,7 @@ function setup(
     };
     const hooks = new AsaasIntegrationHooks();
     const backlog = new BankFeeBacklog(
-        integrations as never,
+        connections as never,
         movements as never,
         reconciler as never,
         hooks,
@@ -57,13 +55,9 @@ describe('BankFeeBacklog', () => {
         });
     });
 
-    it('sem conta de tarifas, sem conexão ou desconectada não faz nada', async () => {
-        for (const row of [
-            integration({ feeAccountId: null }),
-            integration({ status: 'DISCONNECTED' }),
-            null,
-        ]) {
-            const { backlog, reconciler } = setup({ integration: row });
+    it('sem conta de tarifas ou sem conexão ativa não faz nada', async () => {
+        for (const row of [connection({ feeAccountId: null }), null]) {
+            const { backlog, reconciler } = setup({ connection: row });
             expect(await backlog.reprocess('c1')).toBe(0);
             expect(reconciler.retry).not.toHaveBeenCalled();
         }
