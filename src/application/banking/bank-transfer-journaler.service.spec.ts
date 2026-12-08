@@ -1,12 +1,10 @@
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import type { JournalEntryEntity } from '@/domain/entities/journal-entry.entity.js';
-import {
-    BankTransferJournaler,
-    type TransferJournalParams,
-} from './bank-transfer-journaler.service.js';
+import type { BankMovementJournalParams } from '@/application/ledger/journal-builder.js';
+import { BankTransferJournaler } from './bank-transfer-journaler.service.js';
 
-const params: TransferJournalParams = {
+const params: BankMovementJournalParams = {
     companyId: 'c1',
     referenceId: 'm1',
     date: new Date('2026-11-17T00:00:00Z'),
@@ -102,10 +100,10 @@ describe('BankTransferJournaler', () => {
     it.each([
         ['de despesa', { refs: [ref('dest', { nature: 'EXPENSE' }), ref('cash1')] }],
         ['de passivo', { refs: [ref('dest', { nature: 'LIABILITY' }), ref('cash1')] }],
-    ])('conta %s é ASAAS_ACCOUNT_INVALID', async (_name, options) => {
+    ])('conta %s é BANK_ACCOUNT_INVALID', async (_name, options) => {
         const { journaler, tx } = setup(options);
         await expect(journaler.journal(params)).rejects.toMatchObject({
-            code: ErrorCode.ASAAS_ACCOUNT_INVALID,
+            code: ErrorCode.BANK_ACCOUNT_INVALID,
         });
         expect(tx.journal.writeAll).not.toHaveBeenCalled();
     });

@@ -40,3 +40,14 @@ export function formatSignedMoney(cents: Cents): string {
     }
     return cents < 0 ? `-${formatMoney(-cents)}` : formatMoney(cents);
 }
+
+/** Converte centavos (inclusive negativos) no número de reais que as APIs externas esperam. */
+export function toReais(cents: Cents): number {
+    return Number(formatSignedMoney(cents));
+}
+
+/** Converte o número de reais recebido de uma API externa em centavos, arredondando em 2 casas. */
+export function fromReais(reais: number): Cents {
+    const cents = parseMoney(Math.abs(reais).toFixed(2));
+    return reais < 0 ? -cents : cents;
+}

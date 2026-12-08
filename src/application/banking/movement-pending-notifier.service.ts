@@ -8,6 +8,7 @@ import {
     REMINDER_SCHEDULE_REPOSITORY,
     type IReminderScheduleRepository,
 } from '@/domain/reminders/reminder-schedule.repository.interface.js';
+import { toReais } from '@/domain/money.js';
 
 const money = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 });
 const REMIND_AFTER_MS = 24 * 3_600_000;
@@ -67,11 +68,11 @@ export class MovementPendingNotifier {
                     userId,
                     type: 'MOVEMENT_PENDING',
                     title: 'Movimentação do banco aguardando decisão',
-                    description: [payer, `R$ ${money.format(movement.amount / 100)}`, reason]
+                    description: [payer, `R$ ${money.format(toReais(movement.amount))}`, reason]
                         .filter(Boolean)
                         .join(' · '),
                     eventId: `movement-pending:${movement.id}:${day}:${userId}`,
-                    amount: movement.amount / 100,
+                    amount: toReais(movement.amount),
                 });
             await this.movements.markNotified(movement.id, now);
         } catch {

@@ -1,5 +1,5 @@
 import type { PaymentMethod } from '@/domain/entities/entry.entity.js';
-import type { Cents } from '@/domain/money.js';
+import { fromReais, type Cents } from '@/domain/money.js';
 import type { AsaasPayment } from './asaas-gateway.port.js';
 
 export interface AsaasSettlement {
@@ -16,7 +16,6 @@ const METHODS: Record<string, PaymentMethod> = {
     BOLETO: 'BOLETO',
     CREDIT_CARD: 'CREDIT',
 };
-const cents = (reais: number): Cents => Math.round(reais * 100);
 
 /**
  * Decompõe um pagamento do Asaas em principal, encargos e desconto.
@@ -27,10 +26,10 @@ export function toSettlement(payment: AsaasPayment): AsaasSettlement {
     const method = METHODS[payment.billingType];
     if (!method) throw new Error('Pagamento do Asaas sem meio de pagamento definido.');
     return {
-        principal: cents(payment.originalValue),
-        interest: cents(payment.interestValue),
-        fine: cents(payment.fineValue),
-        discount: cents(payment.discountValue),
+        principal: fromReais(payment.originalValue),
+        interest: fromReais(payment.interestValue),
+        fine: fromReais(payment.fineValue),
+        discount: fromReais(payment.discountValue),
         paidAt: new Date(`${payment.paymentDate}T00:00:00.000Z`),
         method,
     };

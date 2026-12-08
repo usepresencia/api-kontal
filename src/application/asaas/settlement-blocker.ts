@@ -3,6 +3,7 @@ import type { AsaasSettlement } from '@/domain/asaas/asaas-settlement.js';
 import type { PendingReason } from '@/domain/asaas/pending-settlement.repository.interface.js';
 import type { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
+import { fromReais } from '@/domain/money.js';
 
 /** Motivo que impede a baixa automática de um pagamento. */
 export interface Blocker {
@@ -10,9 +11,6 @@ export interface Blocker {
     role: string | null;
     message: string;
 }
-
-/** Converte reais em centavos. */
-export const cents = (reais: number) => Math.round(reais * 100);
 
 /** Converte o erro do lançamento no motivo da pendência. */
 export function blockerOf(error: DomainError, settlement: AsaasSettlement): Blocker {
@@ -40,10 +38,10 @@ export function blockerOf(error: DomainError, settlement: AsaasSettlement): Bloc
 /** Valores do que o Asaas informou, para registrar a pendência quando o pagamento veio incompleto. */
 export function incompleteSettlement(payment: AsaasPayment): AsaasSettlement {
     return {
-        principal: cents(payment.originalValue),
-        interest: cents(payment.interestValue),
-        fine: cents(payment.fineValue),
-        discount: cents(payment.discountValue),
+        principal: fromReais(payment.originalValue),
+        interest: fromReais(payment.interestValue),
+        fine: fromReais(payment.fineValue),
+        discount: fromReais(payment.discountValue),
         paidAt: new Date(),
         method: 'PIX',
     };

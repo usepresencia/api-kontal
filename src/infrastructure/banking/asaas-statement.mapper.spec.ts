@@ -89,5 +89,7 @@ describe('mapStatementLine', () => {
         expect(mapStatementLine(line({ value: 10.1 })).amount).toBe(1010);
         expect(mapStatementLine(line({ value: 0.29 })).amount).toBe(29);
         expect(mapStatementLine(line({ value: 1234.56 })).amount).toBe(123456);
+        expect(mapStatementLine(line({ value: 1.15 })).amount).toBe(115);
+        expect(mapStatementLine(line({ value: -4.35 })).amount).toBe(435);
     });
 });

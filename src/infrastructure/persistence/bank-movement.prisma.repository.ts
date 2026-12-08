@@ -1,16 +1,39 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { MovementSuggestions } from '@/domain/banking/movement-suggestions.js';
-import type { BankMovementRecord } from '@/domain/banking/bank-movement.js';
+import type {
+    BankConnectionRef,
+    BankMovementRecord,
+    NormalizedMovement,
+} from '@/domain/banking/bank-movement.js';
 import type {
     IBankMovementRepository,
     MovementResolution,
+    ResolvedTransferCandidateQuery,
+    TransferCandidateQuery,
 } from '@/domain/banking/bank-movement.repository.interface.js';
+import { toCents, toDecimal } from './money.mapper.js';
 import { PrismaService } from './prisma.service.js';
 
 type Row = Prisma.BankMovementGetPayload<object>;
 
-const toCents = (value: Prisma.Decimal) => Math.round(Number(value) * 100);
+const OLDEST_FIRST: Prisma.BankMovementOrderByWithRelationInput[] = [
+    { occurredAt: 'asc' },
+    { createdAt: 'asc' },
+];
+
+/** Filtro comum das pontas de transferência: empresa, outras conexões, sentido, valor e janela. */
+const transferWindow = (
+    companyId: string,
+    excludeConnectionId: string,
+    query: TransferCandidateQuery,
+): Prisma.BankMovementWhereInput => ({
+    companyId,
+    connectionId: { not: excludeConnectionId },
+    direction: query.direction,
+    amount: toDecimal(query.amount),
+    occurredAt: { gte: query.from, lte: query.to },
+});
 
 const toRecord = (row: Row): BankMovementRecord => ({
     id: row.id,
@@ -42,10 +65,7 @@ const toRecord = (row: Row): BankMovementRecord => ({
 export class BankMovementPrismaRepository implements IBankMovementRepository {
     constructor(private readonly db: PrismaService) {}
 
-    async record(
-        connection: Parameters<IBankMovementRepository['record']>[0],
-        movement: Parameters<IBankMovementRepository['record']>[1],
-    ) {
+    async record(connection: BankConnectionRef, movement: NormalizedMovement) {
         try {
             const row = await this.db.bankMovement.create({
                 data: {
@@ -55,7 +75,7 @@ export class BankMovementPrismaRepository implements IBankMovementRepository {
                     externalId: movement.externalId,
                     direction: movement.direction,
                     kind: movement.kind,
-                    amount: movement.amount / 100,
+                    amount: toDecimal(movement.amount),
                     occurredAt: movement.occurredAt,
                     method: movement.method,
                     counterpartyName: movement.counterparty.name,
@@ -95,7 +115,7 @@ export class BankMovementPrismaRepository implements IBankMovementRepository {
     async listPendingByKind(connectionId: string, kind: BankMovementRecord['kind']) {
         const rows = await this.db.bankMovement.findMany({
             where: { connectionId, kind, status: 'PENDING' },
-            orderBy: [{ occurredAt: 'asc' }, { createdAt: 'asc' }],
+            orderBy: OLDEST_FIRST,
         });
         return rows.map(toRecord);
     }
@@ -103,19 +123,15 @@ export class BankMovementPrismaRepository implements IBankMovementRepository {
     async listOpenTransferCandidates(
         companyId: string,
         excludeConnectionId: string,
-        query: Parameters<IBankMovementRepository['listOpenTransferCandidates']>[2],
+        query: TransferCandidateQuery,
     ) {
         const rows = await this.db.bankMovement.findMany({
             where: {
-                companyId,
-                connectionId: { not: excludeConnectionId },
+                ...transferWindow(companyId, excludeConnectionId, query),
                 status: 'PENDING',
                 pendingReason: 'TRANSFER_ACCOUNT_NEEDED',
-                direction: query.direction,
-                amount: query.amount / 100,
-                occurredAt: { gte: query.from, lte: query.to },
             },
-            orderBy: [{ occurredAt: 'asc' }, { createdAt: 'asc' }],
+            orderBy: OLDEST_FIRST,
         });
         return rows.map(toRecord);
     }
@@ -123,20 +139,16 @@ export class BankMovementPrismaRepository implements IBankMovementRepository {
     async listResolvedTransferCandidates(
         companyId: string,
         excludeConnectionId: string,
-        query: Parameters<IBankMovementRepository['listResolvedTransferCandidates']>[2],
+        query: ResolvedTransferCandidateQuery,
     ) {
         const rows = await this.db.bankMovement.findMany({
             where: {
-                companyId,
-                connectionId: { not: excludeConnectionId },
+                ...transferWindow(companyId, excludeConnectionId, query),
                 status: 'JOURNALED',
                 journalId: { not: null },
                 transferAccountId: query.transferAccountId,
-                direction: query.direction,
-                amount: query.amount / 100,
-                occurredAt: { gte: query.from, lte: query.to },
             },
-            orderBy: [{ occurredAt: 'asc' }, { createdAt: 'asc' }],
+            orderBy: OLDEST_FIRST,
         });
         if (rows.length === 0) return [];
         const sharing = await this.db.bankMovement.groupBy({

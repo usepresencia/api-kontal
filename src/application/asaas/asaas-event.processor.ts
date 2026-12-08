@@ -57,7 +57,7 @@ export class AsaasEventProcessor {
                 integration.status !== 'DISCONNECTED' &&
                 row.type === 'PAYMENT_RECEIVED'
             )
-                await this.bank.syncPayment(integration, row.asaasPaymentId);
+                await this.bank.syncPayment(integration.id, row.asaasPaymentId);
             await this.events.markProcessed(row.id);
             return;
         }

@@ -1,5 +1,6 @@
 import type { AsaasStatementLine } from '@/domain/asaas/asaas-gateway.port.js';
 import type { MovementKind, NormalizedMovement } from '@/domain/banking/bank-movement.js';
+import { parseMoney } from '@/domain/money.js';
 import type { PaymentMethod } from '@/domain/entities/entry.entity.js';
 
 /*
@@ -36,7 +37,7 @@ export function mapStatementLine(
         externalId: externalIdOf(line, kind),
         direction: outgoing ? 'OUT' : 'IN',
         kind,
-        amount: Math.round(Math.abs(line.value) * 100),
+        amount: parseMoney(Math.abs(line.value).toFixed(2)),
         occurredAt: new Date(`${line.date}T00:00:00Z`),
         method: method ?? null,
         counterparty: { name: payer?.name ?? null, document: payer?.document ?? null },

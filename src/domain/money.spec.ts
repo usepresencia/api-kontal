@@ -1,4 +1,11 @@
-import { formatMoney, formatSignedMoney, MONEY_PATTERN, parseMoney } from '@/domain/money.js';
+import {
+    formatMoney,
+    formatSignedMoney,
+    fromReais,
+    MONEY_PATTERN,
+    parseMoney,
+    toReais,
+} from '@/domain/money.js';
 
 describe('parseMoney', () => {
     it.each([
@@ -67,5 +74,24 @@ describe('formatSignedMoney', () => {
         expect(() => formatSignedMoney(cents)).toThrow(
             expect.objectContaining({ code: 'INTERNAL_ERROR' }),
         );
+    });
+});
+
+describe('toReais e fromReais', () => {
+    it.each([
+        [0, 0],
+        [1, 0.01],
+        [29, 0.29],
+        [115, 1.15],
+        [123456, 1234.56],
+        [-435, -4.35],
+    ])('%i centavos <-> %d reais', (cents, reais) => {
+        expect(toReais(cents)).toBe(reais);
+        expect(fromReais(reais)).toBe(cents);
+    });
+
+    it('arredonda em 2 casas o que vier da API externa', () => {
+        expect(fromReais(10.004)).toBe(1000);
+        expect(fromReais(33.3)).toBe(3330);
     });
 });

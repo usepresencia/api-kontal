@@ -74,7 +74,7 @@ describe('BankMovementPrismaRepository', () => {
             companyId: 'c1',
             connectionId: 'i1',
             externalId: 'ftn_1',
-            amount: 99.99,
+            amount: new Prisma.Decimal('99.99'),
             counterpartyDoc: '52998224725',
         });
         expect(record).toMatchObject({ id: 'm1', amount: 9999, status: 'RECEIVED' });
@@ -248,7 +248,7 @@ describe('BankMovementPrismaRepository', () => {
             status: 'PENDING',
             pendingReason: 'TRANSFER_ACCOUNT_NEEDED',
             direction: 'OUT',
-            amount: 500,
+            amount: new Prisma.Decimal('500.00'),
             occurredAt: { gte: from, lte: to },
         });
     });
@@ -273,7 +273,7 @@ describe('BankMovementPrismaRepository', () => {
                 journalId: { not: null },
                 transferAccountId: 'cashA',
                 direction: 'OUT',
-                amount: 500,
+                amount: new Prisma.Decimal('500.00'),
                 occurredAt: { gte: query.from, lte: query.to },
             });
             expect(model.groupBy).not.toHaveBeenCalled();

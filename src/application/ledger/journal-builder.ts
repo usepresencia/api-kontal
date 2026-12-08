@@ -83,40 +83,20 @@ export function manualJournal(params: {
     });
 }
 
-/** Tarifa do banco: D conta de tarifas / C caixa do banco, referenciando a movimentação. */
-export function bankFeeJournal(params: {
+/** O que o lançamento de uma movimentação do banco precisa: a referência, a data, o valor e as duas contas. */
+export interface BankMovementJournalParams {
     companyId: string;
-    movementId: string;
-    date: Date;
-    amount: Cents;
-    description: string;
-    feeAccountId: string;
-    cashAccountId: string;
-}): JournalEntryEntity {
-    return JournalEntryEntity.create({
-        id: randomUUID(),
-        companyId: params.companyId,
-        date: params.date,
-        description: params.description,
-        referenceType: JournalRefType.BANK_MOVEMENT,
-        referenceId: params.movementId,
-        lines: [
-            { accountId: params.feeAccountId, debit: params.amount, credit: 0, memo: '' },
-            { accountId: params.cashAccountId, debit: 0, credit: params.amount, memo: '' },
-        ],
-    });
-}
-
-/** Transferência entre contas de ativo: D conta de destino / C conta de origem, referenciando a movimentação. */
-export function transferJournal(params: {
-    companyId: string;
+    /** Id da movimentação que dispara o lançamento; a referência única do razão. */
     referenceId: string;
     date: Date;
     amount: Cents;
     description: string;
     debitAccountId: string;
     creditAccountId: string;
-}): JournalEntryEntity {
+}
+
+/** Movimentação do banco (tarifa ou transferência): D conta de débito / C conta de crédito, referenciando a movimentação. */
+export function bankMovementJournal(params: BankMovementJournalParams): JournalEntryEntity {
     return JournalEntryEntity.create({
         id: randomUUID(),
         companyId: params.companyId,

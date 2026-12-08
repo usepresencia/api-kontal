@@ -9,7 +9,7 @@ import type {
 } from '@/domain/asaas/asaas-integration.repository.interface.js';
 import type { ICredentialCipher } from '@/domain/whatsapp/credential-cipher.port.js';
 import { AsaasSimulatedGateway } from '@/infrastructure/asaas/asaas-simulated.gateway.js';
-import { AsaasIntegrationHooks } from './asaas-integration-hooks.js';
+import { BankConnectionHooks } from '@/application/banking/bank-connection-hooks.js';
 import { AsaasIntegrationService } from './asaas-integration.service.js';
 
 const COMPANY = 'company-1';
@@ -99,7 +99,7 @@ function setup(
                 ASAAS_SIMULATED: true,
             })[key],
     } as unknown as ConfigService<Env, true>;
-    const hooks = new AsaasIntegrationHooks();
+    const hooks = new BankConnectionHooks();
     const service = new AsaasIntegrationService(
         repository,
         gateway,

@@ -1,24 +1,16 @@
-import type { AsaasIntegrationRecord } from '@/domain/asaas/asaas-integration.repository.interface.js';
+import type { BankSyncConnection } from '@/domain/banking/bank-connection.repository.interface.js';
 import type { NormalizedMovement } from '@/domain/banking/bank-movement.js';
 import { BankSyncService } from './bank-sync.service.js';
 
 const DAY = 86_400_000;
 const now = new Date('2026-11-20T12:00:00Z');
 
-const integration = (patch: Partial<AsaasIntegrationRecord> = {}): AsaasIntegrationRecord => ({
+const integration = (patch: Partial<BankSyncConnection> = {}): BankSyncConnection => ({
     id: 'i1',
     companyId: 'c1',
-    environment: 'SANDBOX',
-    apiKeyCiphertext: 'x',
-    apiKeyLast4: '0001',
-    webhookTokenHash: 'h',
-    webhookId: null,
-    webhookStatus: 'OK',
-    methods: ['PIX'],
-    chargeByDefault: false,
+    provider: 'ASAAS',
     cashAccountId: 'cash1',
     feeAccountId: null,
-    status: 'CONNECTED',
     connectedAt: new Date('2026-11-01T00:00:00Z'),
     statementSyncedAt: null,
     ...patch,
@@ -38,13 +30,14 @@ const movement = (externalId: string): NormalizedMovement => ({
 
 function setup(
     options: {
-        integrations?: AsaasIntegrationRecord[];
+        integrations?: BankSyncConnection[];
         fetch?: (companyId: string) => Promise<NormalizedMovement[]>;
         reconcile?: (externalId: string) => Promise<{ status: string }>;
     } = {},
 ) {
     const repository = {
-        listConnected: vi.fn().mockResolvedValue(options.integrations ?? [integration()]),
+        listActive: vi.fn().mockResolvedValue(options.integrations ?? [integration()]),
+        findById: vi.fn().mockResolvedValue(integration()),
         markStatementSynced: vi.fn().mockResolvedValue(undefined),
     };
     const feed = {
@@ -117,10 +110,17 @@ describe('BankSyncService.run', () => {
 });
 
 describe('BankSyncService.syncPayment', () => {
+    it('conexão que não existe mais não gera movimentação', async () => {
+        const { service, repository, feed } = setup();
+        repository.findById.mockResolvedValue(null);
+        await service.syncPayment('i9', 'pay_1');
+        expect(feed.movementFromPayment).not.toHaveBeenCalled();
+    });
+
     it('lê o pagamento no banco e entrega ao motor', async () => {
         const { service, feed, reconciler } = setup();
         feed.movementFromPayment.mockResolvedValue(movement('pay_1'));
-        await service.syncPayment(integration(), 'pay_1');
+        await service.syncPayment('i1', 'pay_1');
         expect(feed.movementFromPayment.mock.calls[0][1]).toBe('pay_1');
         expect(reconciler.reconcile).toHaveBeenCalledTimes(1);
     });
@@ -128,7 +128,7 @@ describe('BankSyncService.syncPayment', () => {
     it('pagamento ainda não recebido não gera movimentação', async () => {
         const { service, feed, reconciler } = setup();
         feed.movementFromPayment.mockResolvedValue(null);
-        await service.syncPayment(integration(), 'pay_1');
+        await service.syncPayment('i1', 'pay_1');
         expect(reconciler.reconcile).not.toHaveBeenCalled();
     });
 });

@@ -6,7 +6,9 @@ import type {
 } from '@/domain/banking/bank-movement.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
+import { MovementParker } from './movement-parker.service.js';
 import { MovementReconciler } from './movement-reconciler.service.js';
+import { TransferRouter } from './transfer-router.service.js';
 
 const connection: BankConnectionRef = {
     id: 'i1',
@@ -139,16 +141,17 @@ function setup(
     const transferMatcher = {
         match: vi.fn(options.transferMatch ?? (() => Promise.resolve({ status: 'NONE' }))),
     };
+    const parker = new MovementParker(movements as never, suggester as never, notifier as never);
+    const transfers = new TransferRouter(match as never, transferMatcher as never, parker);
     const reconciler = new MovementReconciler(
         movements as never,
         charges as never,
         match as never,
         createEntry as never,
         titleCreator as never,
-        suggester as never,
-        notifier as never,
         feeJournaler as never,
-        transferMatcher as never,
+        parker,
+        transfers,
     );
     return {
         reconciler,
@@ -212,7 +215,7 @@ describe('MovementReconciler', () => {
                 status: 'PENDING',
                 pendingReason: 'TRANSFER_ACCOUNT_NEEDED',
             });
-            expect(suggester.suggest.mock.calls[0][4]).toEqual({ transferFor: connection });
+            expect(suggester.suggest.mock.calls[0][0]).toMatchObject({ transferFor: connection });
             expect(notifier.notify).toHaveBeenCalledTimes(1);
             expect(createEntry.execute).not.toHaveBeenCalled();
             expect(titleCreator.createAndSettle).not.toHaveBeenCalled();
@@ -245,7 +248,7 @@ describe('MovementReconciler', () => {
                 status: 'PENDING',
                 pendingReason: 'AMBIGUOUS',
             });
-            expect(suggester.suggest.mock.calls[0][4]).toEqual({ transferFor: connection });
+            expect(suggester.suggest.mock.calls[0][0]).toMatchObject({ transferFor: connection });
         });
 
         it('outra execução ter pego a ponta devolve DUPLICATE sem pendência', async () => {
@@ -445,7 +448,12 @@ describe('MovementReconciler', () => {
     it('NO_MATCH guarda as sugestões do pagador', async () => {
         const { reconciler, movements, suggester } = setup({ titles: [title('t1', 5000)] });
         await reconciler.reconcile(connection, movement());
-        expect(suggester.suggest).toHaveBeenCalledWith('c1', '52998224725', 10000, 'INCOME');
+        expect(suggester.suggest).toHaveBeenCalledWith({
+            companyId: 'c1',
+            document: '52998224725',
+            amount: 10000,
+            type: 'INCOME',
+        });
         expect(only(movements).suggestions).toEqual(suggestions);
     });
 
@@ -620,12 +628,12 @@ describe('MovementReconciler', () => {
             await reconciler.reconcile(connection, out());
             expect(only(movements)).toMatchObject({ pendingReason: 'AMBIGUOUS' });
             expect(createEntry.execute).not.toHaveBeenCalled();
-            expect(suggester.suggest).toHaveBeenCalledWith(
-                'c1',
-                '11222333000181',
-                10000,
-                'EXPENSE',
-            );
+            expect(suggester.suggest).toHaveBeenCalledWith({
+                companyId: 'c1',
+                document: '11222333000181',
+                amount: 10000,
+                type: 'EXPENSE',
+            });
         });
     });
 

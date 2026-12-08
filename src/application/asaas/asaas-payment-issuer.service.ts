@@ -19,6 +19,7 @@ import type { IPartyRepository } from '@/domain/repositories/party.repository.in
 import { PARTY_REPOSITORY } from '@/infrastructure/persistence/persistence.tokens.js';
 import { CLOCK } from '@/infrastructure/time/time.tokens.js';
 import { asaasFailure, notPossible } from './charge.errors.js';
+import { toReais } from '@/domain/money.js';
 
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -48,7 +49,7 @@ export class AsaasPaymentIssuer {
             return await this.gateway.createPayment(credentials, {
                 customerId,
                 billingType,
-                value: title.remainingAmount / 100,
+                value: toReais(title.remainingAmount),
                 dueDate: this.dueDate(title),
                 description: title.description.slice(0, 500),
                 externalReference: title.id,
@@ -79,7 +80,7 @@ export class AsaasPaymentIssuer {
             methods,
             billingType: payment.billingType === 'UNDEFINED' ? null : payment.billingType,
             status: 'PENDING' as const,
-            amount: title.remainingAmount / 100,
+            amount: toReais(title.remainingAmount),
             invoiceUrl: payment.invoiceUrl,
             outdated: false,
             lastError: null,

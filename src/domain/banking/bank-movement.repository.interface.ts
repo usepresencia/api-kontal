@@ -25,18 +25,29 @@ export interface MovementResolution {
     resolvedById?: string | null;
 }
 
+/** Filtro das pontas de transferência: sentido, valor exato e janela de datas. */
+export interface TransferCandidateQuery {
+    direction: MovementDirection;
+    amount: Cents;
+    from: Date;
+    to: Date;
+}
+
+/** Filtro das pontas já resolvidas: o mesmo das abertas e a conta escolhida pelo dono. */
+export interface ResolvedTransferCandidateQuery extends TransferCandidateQuery {
+    transferAccountId: string;
+}
+
 export interface IBankMovementRepository {
     /** Grava a movimentação como recebida; devolve null quando a conexão já a tem. */
     record(
         connection: BankConnectionRef,
         movement: NormalizedMovement,
     ): Promise<BankMovementRecord | null>;
-    /** Acha a movimentação ligada a um pagamento do banco. */
     findByPayment(
         connectionId: string,
         externalPaymentId: string,
     ): Promise<BankMovementRecord | null>;
-    /** Acha a movimentação da empresa. */
     findById(companyId: string, id: string): Promise<BankMovementRecord | null>;
     /** Movimentações da empresa no status, as mais recentes primeiro. */
     listByStatus(companyId: string, status: MovementStatus): Promise<BankMovementRecord[]>;
@@ -49,7 +60,7 @@ export interface IBankMovementRepository {
     listOpenTransferCandidates(
         companyId: string,
         excludeConnectionId: string,
-        query: { direction: MovementDirection; amount: Cents; from: Date; to: Date },
+        query: TransferCandidateQuery,
     ): Promise<BankMovementRecord[]>;
     /**
      * Pontas de transferência já resolvidas (`JOURNALED`) de outras conexões da empresa, no sentido,
@@ -59,13 +70,7 @@ export interface IBankMovementRepository {
     listResolvedTransferCandidates(
         companyId: string,
         excludeConnectionId: string,
-        query: {
-            direction: MovementDirection;
-            amount: Cents;
-            from: Date;
-            to: Date;
-            transferAccountId: string;
-        },
+        query: ResolvedTransferCandidateQuery,
     ): Promise<BankMovementRecord[]>;
     /** Pendências de empresas ativas nunca avisadas ou avisadas antes do limite. */
     listDueForReminder(before: Date): Promise<BankMovementRecord[]>;

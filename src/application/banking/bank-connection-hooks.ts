@@ -2,9 +2,9 @@ import { Injectable } from '@nestjs/common';
 
 type Listener = (companyId: string) => Promise<unknown>;
 
-/** Avisos de mudança na conexão do banco para quem precisa reagir sem depender do módulo do Asaas. */
+/** Avisos de mudança na conexão do banco, de qualquer banco, para quem precisa reagir sem depender do módulo dele. */
 @Injectable()
-export class AsaasIntegrationHooks {
+export class BankConnectionHooks {
     private readonly feeAccountListeners: Listener[] = [];
 
     /** Registra quem deve ser chamado quando uma conta de tarifas passa a valer. */

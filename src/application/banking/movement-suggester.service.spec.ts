@@ -41,7 +41,12 @@ describe('MovementSuggester', () => {
             title('t6', 30000, '2026-11-01'),
         ];
         const { suggester } = setup({ titles });
-        const { titles: suggested } = await suggester.suggest('c1', '52998224725', 10000, 'INCOME');
+        const { titles: suggested } = await suggester.suggest({
+            companyId: 'c1',
+            document: '52998224725',
+            amount: 10000,
+            type: 'INCOME',
+        });
         expect(suggested.map(item => item.id)).toEqual([
             'exato-cedo',
             'exato-tarde',
@@ -66,7 +71,12 @@ describe('MovementSuggester', () => {
                 { id: 'h3', name: 'Serviços' },
             ],
         });
-        const { presets } = await suggester.suggest('c1', '52998224725', 100, 'INCOME');
+        const { presets } = await suggester.suggest({
+            companyId: 'c1',
+            document: '52998224725',
+            amount: 100,
+            type: 'INCOME',
+        });
         expect(presets).toEqual([
             { id: 'h2', name: 'Mensalidade', usedByPayer: true },
             { id: 'h1', name: 'Vendas', usedByPayer: false },
@@ -77,27 +87,51 @@ describe('MovementSuggester', () => {
     it('limita os históricos a 5', async () => {
         const company = Array.from({ length: 8 }, (_, i) => ({ id: `h${i}`, name: `H${i}` }));
         const { suggester } = setup({ company });
-        expect((await suggester.suggest('c1', '52998224725', 100, 'INCOME')).presets).toHaveLength(
-            5,
-        );
+        expect(
+            (
+                await suggester.suggest({
+                    companyId: 'c1',
+                    document: '52998224725',
+                    amount: 100,
+                    type: 'INCOME',
+                })
+            ).presets,
+        ).toHaveLength(5);
     });
 
     it('sem documento ou com pagador desconhecido, não sugere títulos nem consulta o histórico do pagador', async () => {
         const noDocument = setup({ company: [{ id: 'h1', name: 'Vendas' }] });
-        const result = await noDocument.suggester.suggest('c1', null, 100, 'INCOME');
+        const result = await noDocument.suggester.suggest({
+            companyId: 'c1',
+            document: null,
+            amount: 100,
+            type: 'INCOME',
+        });
         expect(result.titles).toEqual([]);
         expect(result.presets).toEqual([{ id: 'h1', name: 'Vendas', usedByPayer: false }]);
         expect(noDocument.match.findParty).not.toHaveBeenCalled();
         const unknown = setup({ party: null, titles: [title('t', 1, '2026-11-01')] });
         expect(
-            (await unknown.suggester.suggest('c1', '11144477735', 100, 'INCOME')).titles,
+            (
+                await unknown.suggester.suggest({
+                    companyId: 'c1',
+                    document: '11144477735',
+                    amount: 100,
+                    type: 'INCOME',
+                })
+            ).titles,
         ).toEqual([]);
         expect(unknown.match.presetsUsedBy).not.toHaveBeenCalled();
     });
 
     it('para saída consulta o histórico e os títulos a pagar da contraparte', async () => {
         const { suggester, match } = setup({ titles: [title('t1', 100, '2026-11-01')] });
-        await suggester.suggest('c1', '11222333000181', 100, 'EXPENSE');
+        await suggester.suggest({
+            companyId: 'c1',
+            document: '11222333000181',
+            amount: 100,
+            type: 'EXPENSE',
+        });
         expect(match.findParty).toHaveBeenCalledWith('c1', '11222333000181', 'EXPENSE');
         expect(match.openTitlesByDocument).toHaveBeenCalledWith('c1', '11222333000181', 'EXPENSE');
         expect(match.presetsUsedBy).toHaveBeenCalledWith('c1', 'p1', 'EXPENSE');
@@ -125,7 +159,11 @@ describe('MovementSuggester', () => {
                     account('a6', 'Veículos', '1.2.2'),
                 ],
             });
-            const result = await suggester.suggest('c1', null, 100, 'EXPENSE', {
+            const result = await suggester.suggest({
+                companyId: 'c1',
+                document: null,
+                amount: 100,
+                type: 'EXPENSE',
                 transferFor: connection,
             });
             expect(match.transferAccounts).toHaveBeenCalledWith('c1', 'cash1');
@@ -136,7 +174,12 @@ describe('MovementSuggester', () => {
 
         it('fora de transferência não sugere contas', async () => {
             const { suggester, match } = setup();
-            const result = await suggester.suggest('c1', null, 100, 'INCOME');
+            const result = await suggester.suggest({
+                companyId: 'c1',
+                document: null,
+                amount: 100,
+                type: 'INCOME',
+            });
             expect(result.accounts).toEqual([]);
             expect(match.transferAccounts).not.toHaveBeenCalled();
         });
