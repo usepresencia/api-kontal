@@ -1,3 +1,4 @@
+import { BankSyncService } from '@/application/banking/bank-sync.service.js';
 import { AsaasEventProcessor } from '@/application/asaas/asaas-event.processor.js';
 import { AsaasSimulatedGateway } from '@/infrastructure/asaas/asaas-simulated.gateway.js';
 import { bearer, bearerWithClaims, useTestApp } from '@test/e2e/support/app.js';
@@ -188,5 +189,74 @@ describe('API das movimentações pendentes', () => {
             .set(await asAdmin())
             .expect(200);
         expect(body).toHaveLength(0);
+    });
+});
+
+describe('API das movimentações pendentes: saídas', () => {
+    /** Saída sem favorecido identificado: vira pendência PAYER_UNKNOWN. */
+    async function pendingOut() {
+        await pendingMovement('evt_in');
+        const { transferId } = resolve(AsaasSimulatedGateway).simulateTransfer({
+            value: 150,
+            date: new Date().toISOString().slice(0, 10),
+            recipient: { name: 'Fornecedor Exemplo', document: null },
+        });
+        await resolve(BankSyncService).run(new Date());
+        return db().bankMovement.findFirstOrThrow({
+            where: { companyId: seed.company.id, externalId: `ftn_${transferId}` },
+        });
+    }
+
+    async function payableTitle() {
+        const { body } = await api()
+            .post('/api/v1/titles')
+            .set(await asAdmin())
+            .send(titleBody(seed, { type: 'EXPENSE', amount: '150.00' }))
+            .expect(201);
+        return body.id as string;
+    }
+
+    it('vincular baixa o título a pagar uma vez, e título a receber é recusado', async () => {
+        const movement = await pendingOut();
+        const receivable = await openTitle();
+        await api()
+            .post(url(`/${movement.id}/link-title`))
+            .set(await asAdmin())
+            .send({ titleId: receivable })
+            .expect(404);
+        const titleId = await payableTitle();
+        await api()
+            .post(url(`/${movement.id}/link-title`))
+            .set(await asAdmin())
+            .send({ titleId })
+            .expect(200);
+        expect(await entries(titleId)).toBe(1);
+        expect(await entries(receivable)).toBe(0);
+        const row = await db().bankMovement.findUniqueOrThrow({ where: { id: movement.id } });
+        expect(row).toMatchObject({ status: 'CONCILIATED', titleId });
+        await api()
+            .post(url(`/${movement.id}/link-title`))
+            .set(await asAdmin())
+            .send({ titleId })
+            .expect(409);
+        expect(await entries(titleId)).toBe(1);
+    });
+
+    it('criar título numa saída cria o título a pagar, baixa e responde 409 na repetição', async () => {
+        const movement = await pendingOut();
+        await api()
+            .post(url(`/${movement.id}/create-title`))
+            .set(await asAdmin())
+            .send({ partyId: seed.party.id, presetId: seed.preset.id })
+            .expect(200);
+        const row = await db().bankMovement.findUniqueOrThrow({ where: { id: movement.id } });
+        expect(row.status).toBe('CREATED');
+        const title = await db().title.findUniqueOrThrow({ where: { id: row.titleId! } });
+        expect(title).toMatchObject({ type: 'EXPENSE', status: 'SETTLED' });
+        await api()
+            .post(url(`/${movement.id}/create-title`))
+            .set(await asAdmin())
+            .send({ partyId: seed.party.id, presetId: seed.preset.id })
+            .expect(409);
     });
 });
