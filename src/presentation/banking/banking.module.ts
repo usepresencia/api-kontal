@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { BankMovementsService } from '@/application/banking/bank-movements.service.js';
 import { BankSyncService } from '@/application/banking/bank-sync.service.js';
 import { BankTitleCreator } from '@/application/banking/bank-title-creator.service.js';
 import { MovementPendingNotifier } from '@/application/banking/movement-pending-notifier.service.js';
@@ -8,11 +9,13 @@ import { BANK_FEEDS } from '@/domain/banking/bank-feed.port.js';
 import { AsaasGatewayModule } from '@/infrastructure/asaas/asaas-gateway.module.js';
 import { AsaasBankFeed } from '@/infrastructure/banking/asaas-bank-feed.js';
 import { AsaasModule } from '@/presentation/asaas/asaas.module.js';
+import { BankMovementsController } from '@/presentation/banking/bank-movements.controller.js';
 import { LedgerModule } from '@/presentation/ledger/ledger.module.js';
 
 /** Conciliação bancária: o motor único e os adaptadores de cada banco. */
 @Module({
     imports: [AsaasModule, AsaasGatewayModule, LedgerModule],
+    controllers: [BankMovementsController],
     providers: [
         AsaasBankFeed,
         {
@@ -25,6 +28,7 @@ import { LedgerModule } from '@/presentation/ledger/ledger.module.js';
         BankTitleCreator,
         MovementReconciler,
         BankSyncService,
+        BankMovementsService,
     ],
     exports: [BankSyncService, MovementReconciler, MovementPendingNotifier],
 })

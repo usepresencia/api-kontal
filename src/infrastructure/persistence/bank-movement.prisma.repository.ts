@@ -124,7 +124,10 @@ export class BankMovementPrismaRepository implements IBankMovementRepository {
                       }),
                 ...(patch.resolvedById === undefined
                     ? {}
-                    : { resolvedById: patch.resolvedById, resolvedAt: new Date() }),
+                    : {
+                          resolvedById: patch.resolvedById,
+                          resolvedAt: patch.resolvedById === null ? null : new Date(),
+                      }),
             },
         });
         return count === 1;
