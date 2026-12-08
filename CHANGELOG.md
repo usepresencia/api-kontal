@@ -2,6 +2,33 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.26](https://github.com/usepresencia/api-kontal/compare/v0.0.25...v0.0.26) (2026-12-08)
+
+### Features
+
+- **asaas:** configurar a conta de tarifas da conexão ([#324](https://github.com/usepresencia/api-kontal/issues/324)) ([31fe26c](https://github.com/usepresencia/api-kontal/commit/31fe26c4c93be26351304fbde39a795005ea26e8))
+- **banking:** API para o dono resolver as movimentações pendentes ([#315](https://github.com/usepresencia/api-kontal/issues/315)) ([f3439e3](https://github.com/usepresencia/api-kontal/commit/f3439e338851678b4eecb7b59c884e5c9a5be2b4))
+- **banking:** avisar o dono das movimentações pendentes ([#314](https://github.com/usepresencia/api-kontal/issues/314)) ([d5ec2c0](https://github.com/usepresencia/api-kontal/commit/d5ec2c0e1c60f715408a01853c80625f7dc1e8c7))
+- **banking:** casar as duas pontas de transferência entre bancos da empresa ([#335](https://github.com/usepresencia/api-kontal/issues/335)) ([a0ce944](https://github.com/usepresencia/api-kontal/commit/a0ce94481da2317e76d493ac379f8bca8f98d003))
+- **banking:** classificar transferências e estornos das movimentações ([#333](https://github.com/usepresencia/api-kontal/issues/333)) ([69a1f09](https://github.com/usepresencia/api-kontal/commit/69a1f09cf7c57057e924fb4778867f5af6b9ce53))
+- **banking:** conciliar as entradas do banco com os títulos abertos do pagador ([#299](https://github.com/usepresencia/api-kontal/issues/299)) ([acc2daa](https://github.com/usepresencia/api-kontal/commit/acc2daa3fb353ffe30bc5a04ca32fb7957ed0355))
+- **banking:** conciliar e criar título a pagar nas saídas a terceiros ([#322](https://github.com/usepresencia/api-kontal/issues/322)) ([98445e5](https://github.com/usepresencia/api-kontal/commit/98445e5b9a974685821220e7475925ed3c8bff7e))
+- **banking:** criar o título pelo histórico do pagador e baixar no mesmo ato ([#313](https://github.com/usepresencia/api-kontal/issues/313)) ([976225e](https://github.com/usepresencia/api-kontal/commit/976225ea25c36ab9aacbb2e135b44284c4d34417))
+- **banking:** guardar sugestões e o estado das pendências de movimentação ([#312](https://github.com/usepresencia/api-kontal/issues/312)) ([1d036b4](https://github.com/usepresencia/api-kontal/commit/1d036b486b9aca1e84ab90e2e8cd7b696033bc5b))
+- **banking:** lançar a transferência com a conta escolhida pelo dono ([#334](https://github.com/usepresencia/api-kontal/issues/334)) ([84ef1ac](https://github.com/usepresencia/api-kontal/commit/84ef1ac942e5765f47ee8a808f68b2c6b18b4879))
+- **banking:** lançar as tarifas do banco na conta de tarifas ([#325](https://github.com/usepresencia/api-kontal/issues/325)) ([7bf55e3](https://github.com/usepresencia/api-kontal/commit/7bf55e3e9c50d6a306918522e55e5d51929481a2))
+- **banking:** ler o extrato e os pagamentos do Asaas como movimentações ([#298](https://github.com/usepresencia/api-kontal/issues/298)) ([a155b11](https://github.com/usepresencia/api-kontal/commit/a155b11f054b26a1100a1e87985cde3b607c5fea))
+- **banking:** ligar a baixa por cobrança à movimentação do extrato ([#301](https://github.com/usepresencia/api-kontal/issues/301)) ([54e62aa](https://github.com/usepresencia/api-kontal/commit/54e62aabbc471653142291f01a33a430f0cf770e))
+- **banking:** ligar a ponta de transferência que chega depois de resolvida ([#336](https://github.com/usepresencia/api-kontal/issues/336)) ([535fb3b](https://github.com/usepresencia/api-kontal/commit/535fb3bd194d3c2607e0f6d3894f9ea41ad2bfca))
+- **banking:** registrar as movimentações do banco sem duplicidade ([#297](https://github.com/usepresencia/api-kontal/issues/297)) ([f37278f](https://github.com/usepresencia/api-kontal/commit/f37278f2661e9b678fb57377d6e735d1e4ed292d))
+- **banking:** reprocessar tarifas paradas e registrar pendência como tarifa ([#326](https://github.com/usepresencia/api-kontal/issues/326)) ([0076a09](https://github.com/usepresencia/api-kontal/commit/0076a09ef01aa04f7bafac0640038ab63d3d2ae7))
+- **banking:** resolver saídas pendentes pela API ([#323](https://github.com/usepresencia/api-kontal/issues/323)) ([09bca54](https://github.com/usepresencia/api-kontal/commit/09bca54a4eabcdfea818610a8a8239b35cd2d072))
+- **banking:** sincronizar o extrato e conciliar os pagamentos sem cobrança do Kontal ([#300](https://github.com/usepresencia/api-kontal/issues/300)) ([b358f98](https://github.com/usepresencia/api-kontal/commit/b358f983718456785d47f952bd13db402fcb87be))
+- **banking:** traduzir as saídas e o favorecido do extrato do Asaas ([#321](https://github.com/usepresencia/api-kontal/issues/321)) ([a0d4829](https://github.com/usepresencia/api-kontal/commit/a0d48296350c800070af3fd947a767dd4844eabc))
+- **notifications:** aceitar aviso de movimentação pendente sem título ([#311](https://github.com/usepresencia/api-kontal/issues/311)) ([0c42fb7](https://github.com/usepresencia/api-kontal/commit/0c42fb79465a5d8c86f3a932646890eeeaa31788))
+- **notifications:** enviar o aviso de movimentação pendente por template no WhatsApp ([#311](https://github.com/usepresencia/api-kontal/issues/311)) ([917e63d](https://github.com/usepresencia/api-kontal/commit/917e63d1ae6f67eab01c460525f338e51b50828b))
+- **whatsapp:** padronizar templates por público e enviar lembretes só com cobrança ([#293](https://github.com/usepresencia/api-kontal/issues/293)) ([e295214](https://github.com/usepresencia/api-kontal/commit/e295214762bb8529f5a98b17d6058bf6ffb3b393))
+
 ### [0.0.25](https://github.com/usepresencia/api-kontal/compare/v0.0.24...v0.0.25) (2026-12-04)
 
 ### Features
