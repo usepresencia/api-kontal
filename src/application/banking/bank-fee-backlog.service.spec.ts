@@ -1,5 +1,5 @@
 import type { BankConnectionRef, BankMovementRecord } from '@/domain/banking/bank-movement.js';
-import { AsaasIntegrationHooks } from '@/application/asaas/asaas-integration-hooks.js';
+import { BankConnectionHooks } from '@/application/banking/bank-connection-hooks.js';
 import { BankFeeBacklog } from './bank-fee-backlog.service.js';
 
 const connection = (patch: Partial<BankConnectionRef> = {}): BankConnectionRef => ({
@@ -32,7 +32,7 @@ function setup(
             (options.retry ?? (() => Promise.resolve({ status: 'JOURNALED' })))(record),
         ),
     };
-    const hooks = new AsaasIntegrationHooks();
+    const hooks = new BankConnectionHooks();
     const backlog = new BankFeeBacklog(
         connections as never,
         movements as never,

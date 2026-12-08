@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { AsaasIntegrationHooks } from '@/application/asaas/asaas-integration-hooks.js';
+import { BankConnectionHooks } from '@/application/banking/bank-connection-hooks.js';
 import {
     BANK_CONNECTION_REPOSITORY,
     type IBankConnectionRepository,
@@ -21,7 +21,7 @@ export class BankFeeBacklog implements OnModuleInit {
         private readonly connections: IBankConnectionRepository,
         @Inject(BANK_MOVEMENT_REPOSITORY) private readonly movements: IBankMovementRepository,
         private readonly reconciler: MovementReconciler,
-        private readonly hooks: AsaasIntegrationHooks,
+        private readonly hooks: BankConnectionHooks,
     ) {}
 
     /** Passa a reprocessar as tarifas da empresa assim que a conta de tarifas é configurada. */

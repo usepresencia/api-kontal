@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { AsaasIntegrationService } from '@/application/asaas/asaas-integration.service.js';
-import { AsaasIntegrationHooks } from '@/application/asaas/asaas-integration-hooks.js';
 import { ChargeHooksService } from '@/application/asaas/charge-hooks.service.js';
 import { AsaasWebhookService } from '@/application/asaas/asaas-webhook.service.js';
 import { ChargeOptionsService } from '@/application/asaas/charge-options.service.js';
@@ -9,6 +8,7 @@ import { PayLinkService } from '@/application/asaas/pay-link.service.js';
 import { AsaasPaymentIssuer } from '@/application/asaas/asaas-payment-issuer.service.js';
 import { ChargePreparer } from '@/application/asaas/charge-preparer.service.js';
 import { ChargeService } from '@/application/asaas/charge.service.js';
+import { BankConnectionHooksModule } from '@/presentation/banking/bank-connection-hooks.module.js';
 import { CREDENTIAL_CIPHER } from '@/domain/whatsapp/credential-cipher.port.js';
 import { AsaasGatewayModule } from '@/infrastructure/asaas/asaas-gateway.module.js';
 import { CredentialCipher } from '@/infrastructure/whatsapp/credential-cipher.js';
@@ -19,7 +19,7 @@ import { ChargeOptionsController } from './charge-options.controller.js';
 import { ChargesController } from './charges.controller.js';
 
 @Module({
-    imports: [AsaasGatewayModule],
+    imports: [AsaasGatewayModule, BankConnectionHooksModule],
     controllers: [
         AsaasIntegrationController,
         ChargesController,
@@ -29,7 +29,6 @@ import { ChargesController } from './charges.controller.js';
     ],
     providers: [
         AsaasIntegrationService,
-        AsaasIntegrationHooks,
         ChargeService,
         ChargePreparer,
         AsaasPaymentIssuer,
@@ -40,6 +39,6 @@ import { ChargesController } from './charges.controller.js';
         AsaasWebhookService,
         { provide: CREDENTIAL_CIPHER, useClass: CredentialCipher },
     ],
-    exports: [AsaasIntegrationService, AsaasIntegrationHooks, ChargeService, ChargeHooksService],
+    exports: [AsaasIntegrationService, ChargeService, ChargeHooksService],
 })
 export class AsaasModule {}

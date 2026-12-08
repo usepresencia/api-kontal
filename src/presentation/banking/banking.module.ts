@@ -19,12 +19,13 @@ import { AsaasGatewayModule } from '@/infrastructure/asaas/asaas-gateway.module.
 import { AsaasBankConnections } from '@/infrastructure/banking/asaas-bank-connections.js';
 import { AsaasBankFeed } from '@/infrastructure/banking/asaas-bank-feed.js';
 import { AsaasModule } from '@/presentation/asaas/asaas.module.js';
+import { BankConnectionHooksModule } from '@/presentation/banking/bank-connection-hooks.module.js';
 import { BankMovementsController } from '@/presentation/banking/bank-movements.controller.js';
 import { LedgerModule } from '@/presentation/ledger/ledger.module.js';
 
 /** Conciliação bancária: o motor único e os adaptadores de cada banco. */
 @Module({
-    imports: [AsaasModule, AsaasGatewayModule, LedgerModule],
+    imports: [AsaasModule, AsaasGatewayModule, BankConnectionHooksModule, LedgerModule],
     controllers: [BankMovementsController],
     providers: [
         AsaasBankFeed,

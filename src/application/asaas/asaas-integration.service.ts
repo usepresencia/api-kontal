@@ -14,7 +14,7 @@ import {
     type AsaasIntegrationRecord,
     type IAsaasIntegrationRepository,
 } from '@/domain/asaas/asaas-integration.repository.interface.js';
-import { AsaasIntegrationHooks } from './asaas-integration-hooks.js';
+import { BankConnectionHooks } from '@/application/banking/bank-connection-hooks.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import type { IBillingAccountRepository } from '@/domain/repositories/billing-account.repository.interface.js';
@@ -61,7 +61,7 @@ export class AsaasIntegrationService {
         @Inject(CREDENTIAL_CIPHER) private readonly cipher: ICredentialCipher,
         @Inject(BILLING_ACCOUNT_REPOSITORY) private readonly accounts: IBillingAccountRepository,
         private readonly config: ConfigService<Env, true>,
-        private readonly hooks: AsaasIntegrationHooks,
+        private readonly hooks: BankConnectionHooks,
     ) {}
 
     /**
