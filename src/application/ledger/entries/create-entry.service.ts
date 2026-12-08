@@ -12,7 +12,6 @@ import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import { assertSettlementAccount } from '@/domain/ledger/account-compatibility.policy.js';
 import { paymentLines } from '@/domain/ledger/posting.policy.js';
-import type { Cents } from '@/domain/money.js';
 import type {
     EntryView,
     IEntryReadRepository,
@@ -23,6 +22,7 @@ import {
     LEDGER_UNIT_OF_WORK,
 } from '@/infrastructure/persistence/persistence.tokens.js';
 import { CLOCK } from '@/infrastructure/time/time.tokens.js';
+import { toReais, type Cents } from '@/domain/money.js';
 
 export interface CreateEntryInput {
     billingAccountId: string;
@@ -109,7 +109,7 @@ export class CreateEntryService {
         const view = await requireEntryView(this.entries, companyId, paid.entryId);
         await this.movements?.titleSettled(companyId, titleId, {
             entryId: paid.entryId,
-            amount: paid.amount / 100,
+            amount: toReais(paid.amount),
             paidAt: paid.paidAt,
         });
         return view;
