@@ -154,6 +154,7 @@ describe('conciliação bancária: pagamentos que só existem no Asaas', () => {
     it('título de outro pagador com o mesmo valor não é baixado', async () => {
         const other = await createPartyFixture(db(), seed.company.id, seed.preset.id);
         const othersTitle = await openTitle(other.id);
+        await openTitle(seed.party.id, '99.00');
         const paymentId = await bankOnlyPayment(seed.party.document);
         await receiveWebhook(paymentId, 'evt_1');
         expect(await entries(othersTitle)).toBe(0);
@@ -161,6 +162,31 @@ describe('conciliação bancária: pagamentos que só existem no Asaas', () => {
             status: 'PENDING',
             pendingReason: 'NO_MATCH',
         });
+    });
+
+    it('pagador sem título aberto e com histórico padrão ganha o título criado e baixado', async () => {
+        await db().party.update({
+            where: { id: seed.party.id },
+            data: { defaultPresetId: seed.preset.id },
+        });
+        const paymentId = await bankOnlyPayment(seed.party.document);
+        await receiveWebhook(paymentId, 'evt_1');
+        const [movement] = await movementsOf(paymentId);
+        expect(movement).toMatchObject({ status: 'CREATED', pendingReason: null });
+        const title = await db().title.findUniqueOrThrow({ where: { id: movement.titleId! } });
+        expect(title).toMatchObject({ partyId: seed.party.id, status: 'SETTLED' });
+        expect(await entries(title.id)).toBe(1);
+        expect(movement.entryId).not.toBeNull();
+    });
+
+    it('pagador sem título aberto e sem histórico padrão fica pendente com sugestões', async () => {
+        await db().party.update({ where: { id: seed.party.id }, data: { defaultPresetId: null } });
+        const paymentId = await bankOnlyPayment(seed.party.document);
+        await receiveWebhook(paymentId, 'evt_1');
+        const [movement] = await movementsOf(paymentId);
+        expect(movement).toMatchObject({ status: 'PENDING', pendingReason: 'NO_DEFAULT_PRESET' });
+        expect(movement.suggestions).toMatchObject({ titles: [], presets: expect.any(Array) });
+        expect(await db().title.count({ where: { companyId: seed.company.id } })).toBe(0);
     });
 
     it('a sincronização grava o cursor do extrato', async () => {
