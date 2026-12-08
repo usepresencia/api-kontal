@@ -100,6 +100,26 @@ export class BankMovementPrismaRepository implements IBankMovementRepository {
         return rows.map(toRecord);
     }
 
+    async listOpenTransferCandidates(
+        companyId: string,
+        excludeConnectionId: string,
+        query: Parameters<IBankMovementRepository['listOpenTransferCandidates']>[2],
+    ) {
+        const rows = await this.db.bankMovement.findMany({
+            where: {
+                companyId,
+                connectionId: { not: excludeConnectionId },
+                status: 'PENDING',
+                pendingReason: 'TRANSFER_ACCOUNT_NEEDED',
+                direction: query.direction,
+                amount: query.amount / 100,
+                occurredAt: { gte: query.from, lte: query.to },
+            },
+            orderBy: [{ occurredAt: 'asc' }, { createdAt: 'asc' }],
+        });
+        return rows.map(toRecord);
+    }
+
     async listDueForReminder(before: Date) {
         const rows = await this.db.bankMovement.findMany({
             where: {
