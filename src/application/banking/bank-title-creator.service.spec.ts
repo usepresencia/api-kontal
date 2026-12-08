@@ -8,6 +8,7 @@ const connection: BankConnectionRef = {
     companyId: 'c1',
     provider: 'ASAAS',
     cashAccountId: 'cash1',
+    feeAccountId: null,
 };
 
 const record = (patch: Partial<BankMovementRecord> = {}) =>

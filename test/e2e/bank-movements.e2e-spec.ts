@@ -328,3 +328,75 @@ describe('conciliação bancária: saídas a terceiros', () => {
         expect(await entries(second)).toBe(0);
     });
 });
+
+describe('conciliação bancária: tarifas', () => {
+    const today = () => new Date().toISOString().slice(0, 10);
+
+    /** Tarifa no extrato simulado; o simulado é compartilhado, então filtra pelo id da linha. */
+    async function bankFee(value = 1.99) {
+        const { lineId } = resolve(AsaasSimulatedGateway).simulateFee({ value, date: today() });
+        await resolve(BankSyncService).run(new Date());
+        return db().bankMovement.findFirstOrThrow({
+            where: { companyId: seed.company.id, externalId: lineId },
+        });
+    }
+
+    const setFeeAccount = (feeAccountId: string | null) =>
+        db().asaasIntegration.update({ where: { id: integration.id }, data: { feeAccountId } });
+    const journals = (movementId: string) =>
+        db().journalEntry.findMany({
+            where: { referenceType: 'BANK_MOVEMENT', referenceId: movementId },
+            include: { lines: true },
+        });
+
+    it('sem conta de tarifas a tarifa fica pendente e nada é lançado', async () => {
+        const movement = await bankFee();
+        expect(movement).toMatchObject({
+            kind: 'FEE',
+            status: 'PENDING',
+            pendingReason: 'FEE_ACCOUNT_MISSING',
+        });
+        expect(await journals(movement.id)).toHaveLength(0);
+    });
+
+    it('com conta de tarifas lança D tarifas / C caixa uma vez e marca JOURNALED', async () => {
+        await setFeeAccount(seed.accounts.expense);
+        const movement = await bankFee();
+        expect(movement).toMatchObject({ status: 'JOURNALED', pendingReason: null });
+        const [entry] = await journals(movement.id);
+        expect(entry.lines).toHaveLength(2);
+        const byAccount = new Map(entry.lines.map(line => [line.accountId, line]));
+        expect(Number(byAccount.get(seed.accounts.expense)!.debit)).toBe(1.99);
+        expect(Number(byAccount.get(seed.accounts.bank)!.credit)).toBe(1.99);
+        await resolve(BankSyncService).run(new Date());
+        expect(await journals(movement.id)).toHaveLength(1);
+    });
+
+    it('a mesma tarifa chegando em paralelo gera um único lançamento', async () => {
+        await setFeeAccount(seed.accounts.expense);
+        const { lineId } = resolve(AsaasSimulatedGateway).simulateFee({
+            value: 3.5,
+            date: today(),
+        });
+        await Promise.all([
+            resolve(BankSyncService).run(new Date()),
+            resolve(BankSyncService).run(new Date()),
+        ]);
+        const movements = await db().bankMovement.findMany({
+            where: { companyId: seed.company.id, externalId: lineId },
+        });
+        expect(movements).toHaveLength(1);
+        expect(await journals(movements[0].id)).toHaveLength(1);
+    });
+
+    it('período fechado deixa a tarifa pendente com o motivo e sem lançamento', async () => {
+        await setFeeAccount(seed.accounts.expense);
+        await db().company.update({
+            where: { id: seed.company.id },
+            data: { closedThrough: new Date(`${today()}T00:00:00Z`) },
+        });
+        const movement = await bankFee();
+        expect(movement).toMatchObject({ status: 'PENDING', pendingReason: 'PERIOD_CLOSED' });
+        expect(await journals(movement.id)).toHaveLength(0);
+    });
+});

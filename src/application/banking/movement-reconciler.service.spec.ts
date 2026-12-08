@@ -13,6 +13,7 @@ const connection: BankConnectionRef = {
     companyId: 'c1',
     provider: 'ASAAS',
     cashAccountId: 'cash1',
+    feeAccountId: null,
 };
 
 const movement = (patch: Partial<NormalizedMovement> = {}): NormalizedMovement => ({
@@ -98,6 +99,7 @@ function setup(
         titles?: ReturnType<typeof title>[];
         createEntry?: () => Promise<unknown>;
         createAndSettle?: () => Promise<{ titleId: string }>;
+        journalFee?: () => Promise<{ journalId: string }>;
     } = {},
 ) {
     const movements = memoryMovements();
@@ -122,6 +124,9 @@ function setup(
     };
     const suggester = { suggest: vi.fn().mockResolvedValue(suggestions) };
     const notifier = { notify: vi.fn(() => Promise.resolve()) };
+    const feeJournaler = {
+        journal: vi.fn(options.journalFee ?? (() => Promise.resolve({ journalId: 'j1' }))),
+    };
     const reconciler = new MovementReconciler(
         movements as never,
         charges as never,
@@ -130,6 +135,7 @@ function setup(
         titleCreator as never,
         suggester as never,
         notifier as never,
+        feeJournaler as never,
     );
     return {
         reconciler,
@@ -140,6 +146,7 @@ function setup(
         titleCreator,
         suggester,
         notifier,
+        feeJournaler,
     };
 }
 
@@ -155,7 +162,7 @@ describe('MovementReconciler', () => {
     });
 
     it.each([
-        ['tarifa', { kind: 'FEE' as const, direction: 'OUT' as const }],
+        ['estorno', { kind: 'REFUND' as const, direction: 'OUT' as const }],
         ['transferência', { kind: 'TRANSFER' as const, direction: 'OUT' as const }],
     ])('%s fica PENDING/UNSUPPORTED_KIND', async (_name, patch) => {
         const { reconciler, movements, createEntry } = setup();
@@ -315,9 +322,9 @@ describe('MovementReconciler', () => {
         expect(only(movements).suggestions).toEqual(suggestions);
     });
 
-    it('tarifa não calcula sugestões', async () => {
+    it('estorno não calcula sugestões', async () => {
         const { reconciler, suggester } = setup();
-        await reconciler.reconcile(connection, movement({ kind: 'FEE', direction: 'OUT' }));
+        await reconciler.reconcile(connection, movement({ kind: 'REFUND', direction: 'OUT' }));
         expect(suggester.suggest).not.toHaveBeenCalled();
     });
 
@@ -492,6 +499,82 @@ describe('MovementReconciler', () => {
                 10000,
                 'EXPENSE',
             );
+        });
+    });
+
+    describe('tarifas', () => {
+        const feeConnection = { ...connection, feeAccountId: 'fee1' };
+        const fee = (patch: Partial<NormalizedMovement> = {}) =>
+            movement({
+                externalId: 'ftn_fee',
+                kind: 'FEE',
+                direction: 'OUT',
+                amount: 199,
+                method: null,
+                externalPaymentId: 'pay_1',
+                ...patch,
+            });
+
+        it('com conta de tarifas lança o lançamento direto e fica JOURNALED, sem aviso', async () => {
+            const { reconciler, movements, feeJournaler, notifier, createEntry } = setup();
+            const result = await reconciler.reconcile(feeConnection, fee());
+            expect(feeJournaler.journal).toHaveBeenCalledTimes(1);
+            expect((feeJournaler.journal.mock.calls[0] as unknown[])[0]).toBe(feeConnection);
+            expect(only(movements)).toMatchObject({ status: 'JOURNALED', pendingReason: null });
+            expect(result).toEqual({ status: 'JOURNALED', movementId: only(movements).id });
+            expect(notifier.notify).not.toHaveBeenCalled();
+            expect(createEntry.execute).not.toHaveBeenCalled();
+        });
+
+        it('sem conta de tarifas fica PENDING/FEE_ACCOUNT_MISSING e avisa o dono', async () => {
+            const { reconciler, movements, feeJournaler, notifier } = setup();
+            await reconciler.reconcile(connection, fee());
+            expect(feeJournaler.journal).not.toHaveBeenCalled();
+            expect(only(movements)).toMatchObject({
+                status: 'PENDING',
+                pendingReason: 'FEE_ACCOUNT_MISSING',
+            });
+            expect(notifier.notify).toHaveBeenCalledTimes(1);
+        });
+
+        it('período fechado ou outro bloqueio deixa PENDING com o motivo', async () => {
+            const closed = setup({
+                journalFee: () =>
+                    Promise.reject(new DomainError(ErrorCode.PERIOD_CLOSED, 'Período fechado')),
+            });
+            await closed.reconciler.reconcile(feeConnection, fee());
+            expect(only(closed.movements)).toMatchObject({
+                status: 'PENDING',
+                pendingReason: 'PERIOD_CLOSED',
+            });
+            const blocked = setup({
+                journalFee: () =>
+                    Promise.reject(
+                        new DomainError(ErrorCode.MANUAL_ENTRY_ACCOUNT_INVALID, 'Conta inválida'),
+                    ),
+            });
+            await blocked.reconciler.reconcile(feeConnection, fee());
+            expect(only(blocked.movements)).toMatchObject({
+                pendingReason: 'SETTLEMENT_BLOCKED',
+            });
+        });
+
+        it('erro inesperado deixa a tarifa PENDING/SETTLEMENT_BLOCKED e propaga', async () => {
+            const { reconciler, movements } = setup({
+                journalFee: () => Promise.reject(new Error('banco fora')),
+            });
+            await expect(reconciler.reconcile(feeConnection, fee())).rejects.toThrow('banco fora');
+            expect(only(movements)).toMatchObject({
+                status: 'PENDING',
+                pendingReason: 'SETTLEMENT_BLOCKED',
+            });
+        });
+
+        it('tarifa de sentido de entrada fica UNSUPPORTED_KIND', async () => {
+            const { reconciler, movements, feeJournaler } = setup();
+            await reconciler.reconcile(feeConnection, fee({ direction: 'IN' }));
+            expect(feeJournaler.journal).not.toHaveBeenCalled();
+            expect(only(movements)).toMatchObject({ pendingReason: 'UNSUPPORTED_KIND' });
         });
     });
 });

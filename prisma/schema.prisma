@@ -183,6 +183,7 @@ enum JournalRefType {
   MANUAL_REVERSAL
   CLOSING
   CLOSING_REVERSAL
+  BANK_MOVEMENT
 }
 
 model User {
@@ -715,6 +716,7 @@ enum BankMovementPendingReason {
   PERIOD_CLOSED
   SETTLEMENT_BLOCKED
   NO_DEFAULT_PRESET
+  FEE_ACCOUNT_MISSING
 }
 
 model BankMovement {

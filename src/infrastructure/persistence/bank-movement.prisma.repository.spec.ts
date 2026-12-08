@@ -8,6 +8,7 @@ const connection: BankConnectionRef = {
     companyId: 'c1',
     provider: 'ASAAS',
     cashAccountId: 'a1',
+    feeAccountId: null,
 };
 
 const movement: NormalizedMovement = {
