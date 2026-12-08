@@ -1,5 +1,6 @@
 import type { PaymentMethod } from '@/domain/entities/entry.entity.js';
 import type { Cents } from '@/domain/money.js';
+import type { MovementSuggestions } from './movement-suggestions.js';
 
 export type BankProvider = 'ASAAS';
 export type MovementDirection = 'IN' | 'OUT';
@@ -12,7 +13,8 @@ export type PendingReason =
     | 'NO_MATCH'
     | 'AMBIGUOUS'
     | 'PERIOD_CLOSED'
-    | 'SETTLEMENT_BLOCKED';
+    | 'SETTLEMENT_BLOCKED'
+    | 'NO_DEFAULT_PRESET';
 
 /** Movimentação do banco já traduzida para o vocabulário do Kontal, igual para qualquer banco. */
 export interface NormalizedMovement {
@@ -45,4 +47,9 @@ export interface BankMovementRecord extends NormalizedMovement {
     pendingReason: PendingReason | null;
     titleId: string | null;
     entryId: string | null;
+    suggestions: MovementSuggestions | null;
+    /** Quando o dono foi avisado da pendência pela última vez. */
+    notifiedAt: Date | null;
+    resolvedById: string | null;
+    resolvedAt: Date | null;
 }

@@ -41,10 +41,20 @@ const row = {
     pendingReason: null,
     titleId: null,
     entryId: null,
+    suggestions: null,
+    notifiedAt: null,
+    resolvedById: null,
+    resolvedAt: null,
 };
 
 function makeRepo() {
-    const model = { create: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() };
+    const model = {
+        create: vi.fn(),
+        findFirst: vi.fn(),
+        findMany: vi.fn(),
+        update: vi.fn(),
+        updateMany: vi.fn(),
+    };
     return {
         model,
         repo: new BankMovementPrismaRepository({ bankMovement: model } as unknown as PrismaService),
@@ -132,5 +142,59 @@ describe('BankMovementPrismaRepository', () => {
         expect(found?.externalPaymentId).toBe('pay_1');
         model.findFirst.mockResolvedValue(null);
         expect(await repo.findByPayment('i1', 'pay_x')).toBeNull();
+    });
+
+    it('findById escopa pela empresa', async () => {
+        const { repo, model } = makeRepo();
+        model.findFirst.mockResolvedValue(row);
+        expect((await repo.findById('c1', 'm1'))?.id).toBe('m1');
+        expect(model.findFirst.mock.calls[0][0].where).toEqual({ id: 'm1', companyId: 'c1' });
+        model.findFirst.mockResolvedValue(null);
+        expect(await repo.findById('c2', 'm1')).toBeNull();
+    });
+
+    it('listByStatus filtra por empresa e status, mais recentes primeiro', async () => {
+        const { repo, model } = makeRepo();
+        model.findMany.mockResolvedValue([row]);
+        expect(await repo.listByStatus('c1', 'PENDING')).toHaveLength(1);
+        const args = model.findMany.mock.calls[0][0];
+        expect(args.where).toEqual({ companyId: 'c1', status: 'PENDING' });
+        expect(args.orderBy).toEqual([{ occurredAt: 'desc' }, { createdAt: 'desc' }]);
+    });
+
+    it('listDueForReminder só pega pendentes nunca avisadas ou avisadas antes do limite', async () => {
+        const { repo, model } = makeRepo();
+        model.findMany.mockResolvedValue([]);
+        const before = new Date('2026-12-06T12:00:00Z');
+        await repo.listDueForReminder(before);
+        expect(model.findMany.mock.calls[0][0].where).toMatchObject({
+            status: 'PENDING',
+            OR: [{ notifiedAt: null }, { notifiedAt: { lt: before } }],
+            connection: { status: { not: 'DISCONNECTED' }, company: { isActive: true } },
+        });
+    });
+
+    it('markNotified grava o momento do aviso', async () => {
+        const { repo, model } = makeRepo();
+        const at = new Date('2026-12-07T12:00:00Z');
+        await repo.markNotified('m1', at);
+        expect(model.update).toHaveBeenCalledWith({
+            where: { id: 'm1' },
+            data: { notifiedAt: at },
+        });
+    });
+
+    it('resolve grava as sugestões e, com quem decidiu, também o momento', async () => {
+        const { repo, model } = makeRepo();
+        model.updateMany.mockResolvedValue({ count: 1 });
+        const suggestions = { titles: [], presets: [] };
+        await repo.resolve('m1', 'RECEIVED', { status: 'PENDING', suggestions });
+        expect(model.updateMany.mock.calls[0][0].data).toMatchObject({ suggestions });
+        expect(model.updateMany.mock.calls[0][0].data).not.toHaveProperty('resolvedAt');
+        await repo.resolve('m1', 'PENDING', { status: 'IGNORED', resolvedById: 'u1' });
+        expect(model.updateMany.mock.calls[1][0].data).toMatchObject({
+            resolvedById: 'u1',
+            resolvedAt: expect.any(Date),
+        });
     });
 });

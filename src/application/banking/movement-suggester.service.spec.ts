@@ -1,0 +1,91 @@
+import { MovementSuggester } from './movement-suggester.service.js';
+
+const title = (id: string, remaining: number, expiration: string) => ({
+    id,
+    remaining,
+    expirationDate: new Date(`${expiration}T00:00:00Z`),
+    description: `Título ${id}`,
+});
+
+function setup(
+    options: {
+        party?: { id: string; defaultPresetId: string | null } | null;
+        titles?: ReturnType<typeof title>[];
+        used?: Array<{ id: string; name: string }>;
+        company?: Array<{ id: string; name: string }>;
+    } = {},
+) {
+    const match = {
+        findParty: vi
+            .fn()
+            .mockResolvedValue(
+                options.party === undefined ? { id: 'p1', defaultPresetId: null } : options.party,
+            ),
+        openTitlesByDocument: vi.fn().mockResolvedValue(options.titles ?? []),
+        presetsUsedBy: vi.fn().mockResolvedValue(options.used ?? []),
+        activePresets: vi.fn().mockResolvedValue(options.company ?? []),
+    };
+    return { match, suggester: new MovementSuggester(match as never) };
+}
+
+describe('MovementSuggester', () => {
+    it('ordena os títulos do pagador pela menor diferença de saldo e limita a 5', async () => {
+        const titles = [
+            title('longe', 90000, '2026-11-01'),
+            title('perto', 10500, '2026-11-20'),
+            title('exato-tarde', 10000, '2026-12-20'),
+            title('exato-cedo', 10000, '2026-11-10'),
+            title('t5', 20000, '2026-11-01'),
+            title('t6', 30000, '2026-11-01'),
+        ];
+        const { suggester } = setup({ titles });
+        const { titles: suggested } = await suggester.suggest('c1', '52998224725', 10000);
+        expect(suggested.map(item => item.id)).toEqual([
+            'exato-cedo',
+            'exato-tarde',
+            'perto',
+            't5',
+            't6',
+        ]);
+        expect(suggested[0]).toEqual({
+            id: 'exato-cedo',
+            description: 'Título exato-cedo',
+            remaining: 10000,
+            expirationDate: '2026-11-10',
+        });
+    });
+
+    it('põe primeiro os históricos do pagador e depois os da empresa, sem repetir', async () => {
+        const { suggester } = setup({
+            used: [{ id: 'h2', name: 'Mensalidade' }],
+            company: [
+                { id: 'h1', name: 'Vendas' },
+                { id: 'h2', name: 'Mensalidade' },
+                { id: 'h3', name: 'Serviços' },
+            ],
+        });
+        const { presets } = await suggester.suggest('c1', '52998224725', 100);
+        expect(presets).toEqual([
+            { id: 'h2', name: 'Mensalidade', usedByPayer: true },
+            { id: 'h1', name: 'Vendas', usedByPayer: false },
+            { id: 'h3', name: 'Serviços', usedByPayer: false },
+        ]);
+    });
+
+    it('limita os históricos a 5', async () => {
+        const company = Array.from({ length: 8 }, (_, i) => ({ id: `h${i}`, name: `H${i}` }));
+        const { suggester } = setup({ company });
+        expect((await suggester.suggest('c1', '52998224725', 100)).presets).toHaveLength(5);
+    });
+
+    it('sem documento ou com pagador desconhecido, não sugere títulos nem consulta o histórico do pagador', async () => {
+        const noDocument = setup({ company: [{ id: 'h1', name: 'Vendas' }] });
+        const result = await noDocument.suggester.suggest('c1', null, 100);
+        expect(result.titles).toEqual([]);
+        expect(result.presets).toEqual([{ id: 'h1', name: 'Vendas', usedByPayer: false }]);
+        expect(noDocument.match.findParty).not.toHaveBeenCalled();
+        const unknown = setup({ party: null, titles: [title('t', 1, '2026-11-01')] });
+        expect((await unknown.suggester.suggest('c1', '11144477735', 100)).titles).toEqual([]);
+        expect(unknown.match.presetsUsedBy).not.toHaveBeenCalled();
+    });
+});

@@ -12,8 +12,22 @@ export interface OpenTitleCandidate {
 }
 
 export interface IMovementMatchRepository {
-    /** Indica se a empresa tem uma contraparte com esse CPF/CNPJ (só dígitos). */
-    hasParty(companyId: string, document: string): Promise<boolean>;
+    /** Contraparte da empresa com esse CPF/CNPJ (só dígitos), com o histórico padrão dela. */
+    findParty(
+        companyId: string,
+        document: string,
+    ): Promise<{ id: string; defaultPresetId: string | null } | null>;
+    /** Históricos ativos já usados em títulos desta contraparte do tipo. */
+    presetsUsedBy(
+        companyId: string,
+        partyId: string,
+        type: 'INCOME' | 'EXPENSE',
+    ): Promise<Array<{ id: string; name: string }>>;
+    /** Históricos ativos usados em títulos do tipo na empresa, os mais usados primeiro. */
+    activePresets(
+        companyId: string,
+        type: 'INCOME' | 'EXPENSE',
+    ): Promise<Array<{ id: string; name: string }>>;
     /** Títulos abertos do tipo pedido cuja contraparte tem esse CPF/CNPJ, com o saldo em aberto. */
     openTitlesByDocument(
         companyId: string,

@@ -1,3 +1,4 @@
+import type { MovementSuggestions } from './movement-suggestions.js';
 import type {
     BankConnectionRef,
     BankMovementRecord,
@@ -14,6 +15,9 @@ export interface MovementResolution {
     titleId?: string | null;
     entryId?: string | null;
     pendingReason?: PendingReason | null;
+    suggestions?: MovementSuggestions | null;
+    /** Quem decidiu; grava também o momento da decisão. */
+    resolvedById?: string | null;
 }
 
 export interface IBankMovementRepository {
@@ -27,6 +31,13 @@ export interface IBankMovementRepository {
         connectionId: string,
         externalPaymentId: string,
     ): Promise<BankMovementRecord | null>;
+    /** Acha a movimentação da empresa. */
+    findById(companyId: string, id: string): Promise<BankMovementRecord | null>;
+    /** Movimentações da empresa no status, as mais recentes primeiro. */
+    listByStatus(companyId: string, status: MovementStatus): Promise<BankMovementRecord[]>;
+    /** Pendências de empresas ativas nunca avisadas ou avisadas antes do limite. */
+    listDueForReminder(before: Date): Promise<BankMovementRecord[]>;
+    markNotified(id: string, at: Date): Promise<void>;
     /** Dá destino à movimentação só se o status atual for o esperado; devolve se trocou. */
     resolve(id: string, from: MovementStatus, patch: MovementResolution): Promise<boolean>;
 }

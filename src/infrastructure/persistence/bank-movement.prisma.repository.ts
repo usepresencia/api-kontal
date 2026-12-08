@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import type { MovementSuggestions } from '@/domain/banking/movement-suggestions.js';
 import type { BankMovementRecord } from '@/domain/banking/bank-movement.js';
 import type {
     IBankMovementRepository,
@@ -29,6 +30,10 @@ const toRecord = (row: Row): BankMovementRecord => ({
     pendingReason: row.pendingReason,
     titleId: row.titleId,
     entryId: row.entryId,
+    suggestions: row.suggestions as unknown as MovementSuggestions | null,
+    notifiedAt: row.notifiedAt,
+    resolvedById: row.resolvedById,
+    resolvedAt: row.resolvedAt,
 });
 
 @Injectable()
@@ -72,6 +77,35 @@ export class BankMovementPrismaRepository implements IBankMovementRepository {
         return row ? toRecord(row) : null;
     }
 
+    async findById(companyId: string, id: string) {
+        const row = await this.db.bankMovement.findFirst({ where: { id, companyId } });
+        return row ? toRecord(row) : null;
+    }
+
+    async listByStatus(companyId: string, status: BankMovementRecord['status']) {
+        const rows = await this.db.bankMovement.findMany({
+            where: { companyId, status },
+            orderBy: [{ occurredAt: 'desc' }, { createdAt: 'desc' }],
+        });
+        return rows.map(toRecord);
+    }
+
+    async listDueForReminder(before: Date) {
+        const rows = await this.db.bankMovement.findMany({
+            where: {
+                status: 'PENDING',
+                OR: [{ notifiedAt: null }, { notifiedAt: { lt: before } }],
+                connection: { status: { not: 'DISCONNECTED' }, company: { isActive: true } },
+            },
+            orderBy: { createdAt: 'asc' },
+        });
+        return rows.map(toRecord);
+    }
+
+    async markNotified(id: string, at: Date) {
+        await this.db.bankMovement.update({ where: { id }, data: { notifiedAt: at } });
+    }
+
     async resolve(id: string, from: BankMovementRecord['status'], patch: MovementResolution) {
         const { count } = await this.db.bankMovement.updateMany({
             where: { id, status: from },
@@ -80,6 +114,17 @@ export class BankMovementPrismaRepository implements IBankMovementRepository {
                 titleId: patch.titleId,
                 entryId: patch.entryId,
                 pendingReason: patch.pendingReason ?? null,
+                ...(patch.suggestions === undefined
+                    ? {}
+                    : {
+                          suggestions:
+                              patch.suggestions === null
+                                  ? Prisma.DbNull
+                                  : (patch.suggestions as unknown as Prisma.InputJsonValue),
+                      }),
+                ...(patch.resolvedById === undefined
+                    ? {}
+                    : { resolvedById: patch.resolvedById, resolvedAt: new Date() }),
             },
         });
         return count === 1;
