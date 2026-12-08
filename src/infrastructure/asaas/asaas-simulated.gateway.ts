@@ -12,6 +12,7 @@ import type {
     AsaasPaymentInput,
     AsaasPaymentPatch,
     AsaasStatementLine,
+    AsaasTransferRecipient,
     IAsaasGateway,
 } from '@/domain/asaas/asaas-gateway.port.js';
 
@@ -29,6 +30,8 @@ const round = (value: number) => Math.round(value * 100) / 100;
 export class AsaasSimulatedGateway implements IAsaasGateway {
     private readonly payments = new Map<string, AsaasPayment>();
     private readonly customers = new Map<string, AsaasCustomer>();
+    private readonly transfers = new Map<string, AsaasTransferRecipient>();
+    private readonly transferLines: AsaasStatementLine[] = [];
     private readonly clock: IClock;
 
     constructor(@Optional() @Inject(CLOCK) clock?: IClock) {
@@ -63,6 +66,34 @@ export class AsaasSimulatedGateway implements IAsaasGateway {
         return Promise.resolve(customer);
     }
 
+    /** Registra uma saída por transferência, com o favorecido, e a põe no extrato. */
+    simulateTransfer(input: {
+        value: number;
+        date: string;
+        recipient: { name: string | null; document: string | null };
+        operationType?: string;
+    }): { transferId: string } {
+        const transferId = randomUUID();
+        this.transfers.set(transferId, {
+            ...input.recipient,
+            operationType: input.operationType ?? 'PIX',
+        });
+        this.transferLines.push({
+            id: `ftn_${transferId}`,
+            value: -Math.abs(input.value),
+            type: 'TRANSFER',
+            date: input.date,
+            description: 'Transferência simulada',
+            paymentId: null,
+            transferId,
+        });
+        return { transferId };
+    }
+
+    getTransferRecipient(_credentials: AsaasCredentials, transferId: string) {
+        return Promise.resolve(this.transfers.get(transferId) ?? null);
+    }
+
     /** Extrato com um recebimento por cobrança paga dentro da janela. */
     listStatement(_credentials: AsaasCredentials, since: Date, until: Date) {
         const from = since.toISOString().slice(0, 10);
@@ -84,7 +115,8 @@ export class AsaasSimulatedGateway implements IAsaasGateway {
                 paymentId: payment.id,
                 transferId: null,
             }));
-        return Promise.resolve(lines);
+        const transfers = this.transferLines.filter(line => line.date >= from && line.date <= to);
+        return Promise.resolve([...lines, ...transfers]);
     }
 
     createPayment(_credentials: AsaasCredentials, input: AsaasPaymentInput) {

@@ -10,6 +10,7 @@ import type {
 } from '@/domain/asaas/asaas-gateway.port.js';
 import { mapAsaasCustomer } from './asaas-customer.mapper.js';
 import { mapAsaasPayment } from './asaas-payment.mapper.js';
+import { mapAsaasTransferRecipient } from './asaas-transfer.mapper.js';
 import { mapAsaasStatementLine } from './asaas-statement-line.mapper.js';
 
 const BASE_URL = {
@@ -164,6 +165,21 @@ export class AsaasHttpGateway implements IAsaasGateway {
         return mapAsaasCustomer(
             await this.request(credentials, 'GET', `/customers/${encodeURIComponent(id)}`),
         );
+    }
+
+    async getTransferRecipient(credentials: AsaasCredentials, transferId: string) {
+        try {
+            return mapAsaasTransferRecipient(
+                await this.request(
+                    credentials,
+                    'GET',
+                    `/transfers/${encodeURIComponent(transferId)}`,
+                ),
+            );
+        } catch (error) {
+            if (error instanceof AsaasApiError && error.status === 404) return null;
+            throw error;
+        }
     }
 
     private async request(

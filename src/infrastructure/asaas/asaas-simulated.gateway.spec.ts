@@ -129,3 +129,28 @@ describe('AsaasSimulatedGateway: extrato e clientes', () => {
         await expect(gateway.getCustomer(credentials, 'cus_x')).rejects.toThrow();
     });
 });
+
+describe('AsaasSimulatedGateway: saídas por transferência', () => {
+    it('a saída simulada entra no extrato, com valor negativo, e tem favorecido', async () => {
+        const gateway = new AsaasSimulatedGateway();
+        const { transferId } = gateway.simulateTransfer({
+            value: 6,
+            date: '2026-11-17',
+            recipient: { name: 'Empresa Exemplo Ltda', document: '11222333000181' },
+        });
+        const lines = await gateway.listStatement(
+            credentials,
+            new Date('2026-11-01T00:00:00Z'),
+            new Date('2026-11-30T00:00:00Z'),
+        );
+        expect(lines).toEqual([
+            expect.objectContaining({ type: 'TRANSFER', value: -6, transferId }),
+        ]);
+        expect(await gateway.getTransferRecipient(credentials, transferId)).toEqual({
+            name: 'Empresa Exemplo Ltda',
+            document: '11222333000181',
+            operationType: 'PIX',
+        });
+        expect(await gateway.getTransferRecipient(credentials, 'outra')).toBeNull();
+    });
+});

@@ -1,0 +1,35 @@
+{
+    "object": "transfer",
+    "id": "11111111-2222-4333-8444-555555555555",
+    "value": 6.0,
+    "netValue": 6.0,
+    "transferFee": 0,
+    "dateCreated": "2026-12-07",
+    "status": "PENDING",
+    "effectiveDate": null,
+    "confirmedDate": null,
+    "endToEndIdentifier": null,
+    "operationType": "PIX",
+    "failReason": null,
+    "description": "Saída de teste",
+    "externalReference": null,
+    "authorized": false,
+    "scheduleDate": "2026-12-07",
+    "type": "BANK_ACCOUNT",
+    "bankAccount": {
+        "bank": {
+            "code": "237",
+            "name": "BANCO BRADESCO S.A.",
+            "ispb": "60746948"
+        },
+        "accountName": null,
+        "ownerName": "Fornecedor Exemplo",
+        "cpfCnpj": "***.456.789-**",
+        "type": "CHECKING_ACCOUNT",
+        "agency": "0001",
+        "agencyDigit": null,
+        "account": "123456",
+        "accountDigit": "1",
+        "pixAddressKey": null
+    }
+}

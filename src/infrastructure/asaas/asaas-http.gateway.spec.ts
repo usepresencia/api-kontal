@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { AsaasHttpGateway } from './asaas-http.gateway.js';
 
 const sandbox = { apiKey: '$aact_hmlg_segredo', environment: 'SANDBOX' } as const;
@@ -203,5 +204,32 @@ describe('AsaasHttpGateway: extrato e clientes', () => {
     it('getCustomer sem documento devolve null', async () => {
         const { gateway } = setup(reply({ id: 'cus_1', name: 'Maria', cpfCnpj: null }));
         expect((await gateway.getCustomer(sandbox, 'cus_1')).document).toBeNull();
+    });
+
+    describe('getTransferRecipient', () => {
+        const fixture = (name: string) =>
+            JSON.parse(readFileSync(`test/fixtures/asaas/${name}`, 'utf8')) as unknown;
+
+        it('CNPJ completo vira só dígitos, com nome e meio', async () => {
+            const { gateway, calls } = setup(reply(fixture('transfer-out-cnpj.json')));
+            expect(await gateway.getTransferRecipient(sandbox, 'tr_1')).toEqual({
+                name: 'Empresa Exemplo Ltda',
+                document: '11222333000181',
+                operationType: 'PIX',
+            });
+            expect(calls[0].url).toMatch(/\/transfers\/tr_1$/);
+        });
+
+        it('CPF mascarado devolve documento nulo', async () => {
+            const { gateway } = setup(reply(fixture('transfer-out-masked-cpf.json')));
+            expect((await gateway.getTransferRecipient(sandbox, 'tr_1'))?.document).toBeNull();
+        });
+
+        it('transferência inexistente devolve null e outro erro propaga', async () => {
+            const missing = setup(reply({ errors: [{ description: 'Não encontrada' }] }, 404));
+            expect(await missing.gateway.getTransferRecipient(sandbox, 'x')).toBeNull();
+            const broken = setup(reply({ errors: [{ description: 'Falha' }] }, 500));
+            await expect(broken.gateway.getTransferRecipient(sandbox, 'x')).rejects.toThrow();
+        });
     });
 });

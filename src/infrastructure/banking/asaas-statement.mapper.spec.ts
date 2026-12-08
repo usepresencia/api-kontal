@@ -52,13 +52,32 @@ describe('mapStatementLine', () => {
         expect(movement.externalId).toBe(fee.id);
     });
 
-    it('transferência vira TRANSFER com o sentido do sinal', () => {
-        expect(mapStatementLine(line({ type: 'TRANSFER', value: -50 }))).toMatchObject({
-            direction: 'OUT',
+    it('transferência de saída vira pagamento a terceiro e a de entrada vira TRANSFER', () => {
+        const out = mapStatementLine(line({ type: 'TRANSFER', value: -50, transferId: 't1' }));
+        expect(out).toMatchObject({ direction: 'OUT', kind: 'PAYMENT', amount: 5000 });
+        expect(out.externalId).toBe('ftn_9');
+        expect(mapStatementLine(line({ type: 'TRANSFER', value: 50 }))).toMatchObject({
+            direction: 'IN',
             kind: 'TRANSFER',
-            amount: 5000,
         });
-        expect(mapStatementLine(line({ type: 'TRANSFER', value: 50 })).direction).toBe('IN');
+    });
+
+    it('saída da fixture da sandbox vira pagamento OUT com o id da linha', () => {
+        const transfer = lines.find(item => item.type === 'TRANSFER')!;
+        expect(mapStatementLine(transfer)).toMatchObject({
+            direction: 'OUT',
+            kind: 'PAYMENT',
+            amount: 600,
+            externalId: transfer.id,
+        });
+    });
+
+    it('tarifa de transferência vira FEE e débito PIX e boleto viram pagamento', () => {
+        expect(mapStatementLine(line({ type: 'TRANSFER_FEE', value: -3.5 })).kind).toBe('FEE');
+        expect(mapStatementLine(line({ type: 'PIX_TRANSACTION_DEBIT', value: -9 })).kind).toBe(
+            'PAYMENT',
+        );
+        expect(mapStatementLine(line({ type: 'BILL_PAYMENT', value: -9 })).kind).toBe('PAYMENT');
     });
 
     it('estorno vira REFUND e tipo desconhecido vira OTHER', () => {
