@@ -81,12 +81,9 @@ describe('link de pagamento no lembrete', () => {
         expect(sent.headers['List-Unsubscribe-Post']).toBeDefined();
     });
 
-    it('sem cobrança o e-mail segue só com o descadastro', async () => {
+    it('sem cobrança não há lembrete ao cliente', async () => {
         const title = await createTitle();
-        await sendReminder(title.id);
-        const sent = mail.send.mock.calls.find(call => call[0].to === 'cliente@example.test')![0];
-        expect(sent.text).not.toContain('/pagar/');
-        expect(sent.variables.url_acao).toContain('/descadastro');
-        expect(sent.variables.texto_botao).toBe('Gerenciar avisos');
+        await resolve(ReminderSchedulerService).run(new Date());
+        expect(await db().notificationDelivery.count({ where: { titleId: title.id } })).toBe(0);
     });
 });

@@ -1,8 +1,11 @@
 import { hashInvitationToken } from '@/domain/invitations/invitation-token.js';
 import type { TemplateDraft, TemplateVariable } from '@/domain/whatsapp/whatsapp-template.js';
+import { defaultTemplates } from '@/domain/whatsapp/default-templates.js';
 import { migrateTemplateLinks, type TemplateLinkStore } from './migrate-template-links.js';
 
 const WEB = 'https://kontal.test';
+const defaultBody = (name: string) =>
+    defaultTemplates(WEB).find(d => d.draft.name === name)!.draft.bodyText;
 
 function memoryStore() {
     const templates = new Map<
@@ -31,8 +34,7 @@ function memoryStore() {
         content: {
             ...base,
             name: 'kontal_convite_usuario',
-            bodyText:
-                'Olá, {{1}}! Você foi convidado para acessar {{2}} no Kontal. Entre com o e-mail {{3}} e clique no botão abaixo para aceitar.',
+            bodyText: defaultBody('kontal_convite_usuario'),
             buttons: [
                 { type: 'URL', text: 'Aceitar convite', url: 'https://app.kontal.com.br/convites' },
             ],
@@ -46,8 +48,7 @@ function memoryStore() {
         content: {
             ...base,
             name: 'kontal_cobranca',
-            bodyText:
-                'Olá, {{1}}! Segue o aviso de {{2}}, no valor de {{3}}, com vencimento em {{4}}. Clique no botão abaixo para pagar.',
+            bodyText: defaultBody('kontal_cobranca'),
             buttons: [{ type: 'URL', text: 'Pagar agora', url: 'https://kontal.test/pagar/{{1}}' }],
         },
     });

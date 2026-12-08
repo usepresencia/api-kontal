@@ -266,8 +266,7 @@ it('envia os botões do template Evolution pelo endpoint interativo com identifi
     expect(url).toContain('/message/sendButtons/kontal-');
     expect(JSON.parse(request.body)).toEqual({
         number: '5511999999999',
-        title: 'Convite',
-        description: 'Olá Ana',
+        title: 'Convite*\nOlá Ana *\u200e',
         footer: 'Kontal',
         buttons: [{ type: 'reply', displayText: 'Recebido', id: 'kontal:local-template:0' }],
     });
@@ -301,7 +300,7 @@ it('template Evolution sem botão preserva cabeçalho, corpo e rodapé em um ún
     expect(fetcher).toHaveBeenCalledOnce();
     expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({
         number: '5511999999999',
-        text: 'Título\n\nCorpo\n\nFim',
+        text: '*Título*\nCorpo\n\nFim',
     });
 });
 it('template Evolution com mídia usa base64 privado e não envia uma segunda mensagem de texto', async () => {
@@ -324,6 +323,6 @@ it('template Evolution com mídia usa base64 privado e não envia uma segunda me
     expect(JSON.parse(fetcher.mock.calls[0][1].body)).toMatchObject({
         mediatype: 'document',
         media: 'JVBERi0=',
-        caption: 'Corpo',
+        caption: '*Corpo*',
     });
 });

@@ -14,6 +14,7 @@ const labels: Record<NotificationType, [category: string, status: string]> = {
     RECEIVABLE_CREATED: ['CONTA A RECEBER', 'CADASTRADA'],
     RECEIVABLE_RECEIVED: ['CONTA A RECEBER', 'RECEBIDA'],
     SETTLEMENT_PENDING: ['RECEBIMENTO', 'BAIXA PENDENTE'],
+    MOVEMENT_PENDING: ['MOVIMENTAÇÃO', 'PENDENTE'],
     CONSENT_REQUEST: ['CONSENTIMENTO', 'PENDENTE'],
 };
 
@@ -107,7 +108,10 @@ const EVENT_TYPES = new Set<NotificationType>([
  * Como chamar o cliente ou fornecedor: a razão social, que diz quem é de fato; o apelido do
  * cadastro vai junto nos detalhes quando difere dela.
  */
-function partyDisplay(title: { partyName: string | null; partySocialReason: string | null }) {
+export function partyDisplay(title: {
+    partyName: string | null;
+    partySocialReason: string | null;
+}) {
     const name = title.partyName?.trim() || null;
     const legal = title.partySocialReason?.trim() || null;
     const main = legal ?? name;

@@ -6,7 +6,12 @@ export type TemplatePurpose =
     | 'reminder_overdue'
     | 'title_created'
     | 'title_settled'
-    | 'charge';
+    | 'charge'
+    | 'member_reminder_due'
+    | 'member_reminder_overdue'
+    | 'member_title_created'
+    | 'member_title_settled'
+    | 'member_movement_pending';
 
 export const TEMPLATE_PURPOSES: TemplatePurpose[] = [
     'invitation',
@@ -17,6 +22,11 @@ export const TEMPLATE_PURPOSES: TemplatePurpose[] = [
     'title_created',
     'title_settled',
     'charge',
+    'member_reminder_due',
+    'member_reminder_overdue',
+    'member_title_created',
+    'member_title_settled',
+    'member_movement_pending',
 ];
 export type TemplateCategory = 'UTILITY' | 'MARKETING' | 'AUTHENTICATION';
 export const VARIABLE_SOURCES = [
@@ -34,6 +44,8 @@ export const VARIABLE_SOURCES = [
     'PAYMENT_LINK',
     'RECIPIENT_EMAIL',
     'ACTION_LINK',
+    'COUNTERPARTY_ROLE',
+    'COUNTERPARTY_NAME',
 ] as const;
 /** De onde vem o valor de uma variável do template ao montar uma mensagem. */
 export type VariableSource = (typeof VARIABLE_SOURCES)[number];

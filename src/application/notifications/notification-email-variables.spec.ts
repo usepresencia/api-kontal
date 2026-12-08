@@ -124,6 +124,22 @@ describe('outros avisos ao membro', () => {
     });
 });
 
+describe('movimentação do banco pendente, para o dono', () => {
+    it('sem título, usa o texto do aviso e a categoria de movimentação', () => {
+        const vars = member({
+            type: 'MOVEMENT_PENDING',
+            title: 'Movimentação do banco aguardando decisão',
+            description: 'Pagador não identificado · R$ 150,00 · não achamos o pagador',
+            titleId: null,
+            titleRecord: null,
+        });
+        expect(vars.categoria_notificacao).toBe('MOVIMENTAÇÃO');
+        expect(vars.status_notificacao).toBe('PENDENTE');
+        expect(vars.mensagem).toBe('Pagador não identificado · R$ 150,00 · não achamos o pagador');
+        expect(vars.detalhes).toBe('Empresa: Presencia Ltda');
+    });
+});
+
 describe('avisos ao cliente', () => {
     it('lembrete fala em nome da empresa e oferece um caminho', () => {
         const vars = client({

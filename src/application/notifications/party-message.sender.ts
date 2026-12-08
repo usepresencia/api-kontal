@@ -24,6 +24,12 @@ import { notificationEmailVariables } from './notification-email-variables.js';
 
 /** Avisos que levam o link de pagamento quando o título tem cobrança ativa. */
 const PAYABLE_BY_LINK = new Set(['RECEIVABLE_DUE', 'RECEIVABLE_OVERDUE', 'RECEIVABLE_CREATED']);
+/** Lembretes que só existem com cobrança ativa: sem ela, não há o que pagar pelo link. */
+const NEEDS_CHARGE = new Set(['RECEIVABLE_DUE', 'RECEIVABLE_OVERDUE']);
+const NO_CHARGE: DeliveryOutcome = {
+    status: 'CANCELLED',
+    reason: 'O título não tem mais cobrança em aberto.',
+};
 
 /** Envia o aviso à contraparte: e-mail com link de descadastro ou WhatsApp por template. */
 @Injectable()
@@ -42,6 +48,7 @@ export class PartyMessageSender {
         const consent = await this.repository.consent(row.partyId!, row.channel);
         if (!reminderStillValid(row) || !canReceive(row.channel, consent)) return CANCELLED;
         const payment = this.paymentLink(row);
+        if (!payment && NEEDS_CHARGE.has(row.type)) return NO_CHARGE;
         if (row.channel === 'EMAIL') await this.sendEmail(row, payment);
         else await this.sendWhatsApp(row, payment);
         return SENT;
