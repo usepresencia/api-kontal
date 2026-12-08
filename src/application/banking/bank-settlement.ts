@@ -3,7 +3,7 @@ import type { BankConnectionRef, BankMovementRecord } from '@/domain/banking/ban
 import type { PaymentMethod } from '@/domain/entities/entry.entity.js';
 
 /** Quem decidiu a baixa: o motor lendo o extrato ou o dono manualmente. */
-export type SettlementOrigin = 'statement' | 'manual';
+type SettlementOrigin = 'statement' | 'manual';
 
 const DESCRIPTIONS = {
     statement: {

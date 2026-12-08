@@ -16,6 +16,5 @@ export interface IBankConnectionRepository {
     findActiveByCompany(companyId: string): Promise<BankConnectionRef | null>;
     /** Lista as conexões ativas de todas as empresas. */
     listActive(): Promise<BankSyncConnection[]>;
-    /** Avança o cursor do extrato da conexão. */
     markStatementSynced(id: string, at: Date): Promise<void>;
 }

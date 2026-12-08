@@ -13,7 +13,7 @@ import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 
 /** Status em que a movimentação fica reservada enquanto a decisão do dono é lançada. */
-export type ReservedStatus = 'CONCILIATED' | 'CREATED' | 'JOURNALED';
+type ReservedStatus = 'CONCILIATED' | 'CREATED' | 'JOURNALED';
 
 export const notPending = () =>
     new DomainError(ErrorCode.BANK_MOVEMENT_NOT_PENDING, 'A movimentação já foi resolvida.');
@@ -42,7 +42,6 @@ export class MovementDecisionReserver {
         return record;
     }
 
-    /** Conexão bancária da movimentação. */
     async connectionOf(record: BankMovementRecord): Promise<BankConnectionRef> {
         const connection = await this.connections.findById(record.connectionId);
         if (!connection)

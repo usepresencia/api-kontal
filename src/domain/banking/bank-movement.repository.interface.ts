@@ -44,12 +44,10 @@ export interface IBankMovementRepository {
         connection: BankConnectionRef,
         movement: NormalizedMovement,
     ): Promise<BankMovementRecord | null>;
-    /** Acha a movimentação ligada a um pagamento do banco. */
     findByPayment(
         connectionId: string,
         externalPaymentId: string,
     ): Promise<BankMovementRecord | null>;
-    /** Acha a movimentação da empresa. */
     findById(companyId: string, id: string): Promise<BankMovementRecord | null>;
     /** Movimentações da empresa no status, as mais recentes primeiro. */
     listByStatus(companyId: string, status: MovementStatus): Promise<BankMovementRecord[]>;
