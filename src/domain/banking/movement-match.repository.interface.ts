@@ -12,10 +12,14 @@ export interface OpenTitleCandidate {
 }
 
 export interface IMovementMatchRepository {
-    /** Contraparte da empresa com esse CPF/CNPJ (só dígitos), com o histórico padrão dela. */
+    /**
+     * Contraparte da empresa com esse CPF/CNPJ (só dígitos), com o histórico padrão dela. Para
+     * `INCOME` só vale cliente ou ambos; para `EXPENSE`, fornecedor ou ambos.
+     */
     findParty(
         companyId: string,
         document: string,
+        type: 'INCOME' | 'EXPENSE',
     ): Promise<{ id: string; defaultPresetId: string | null } | null>;
     /** Históricos ativos já usados em títulos desta contraparte do tipo. */
     presetsUsedBy(

@@ -49,8 +49,15 @@ export class MovementPendingNotifier {
     async notify(movement: BankMovementRecord, now = new Date()): Promise<void> {
         try {
             const day = now.toISOString().slice(0, 10);
-            const payer = movement.counterparty.name ?? 'Pagador não identificado';
-            const reason = movement.pendingReason ? REASON_TEXT[movement.pendingReason] : null;
+            const outgoing = movement.direction === 'OUT';
+            const payer =
+                movement.counterparty.name ??
+                (outgoing ? 'Favorecido não identificado' : 'Pagador não identificado');
+            const reason = movement.pendingReason
+                ? outgoing && movement.pendingReason === 'PAYER_UNKNOWN'
+                    ? 'favorecido não encontrado no cadastro'
+                    : REASON_TEXT[movement.pendingReason]
+                : null;
             for (const userId of await this.schedule.ownerIds(movement.companyId))
                 await this.schedule.enqueue({
                     companyId: movement.companyId,

@@ -39,7 +39,7 @@ describe('MovementSuggester', () => {
             title('t6', 30000, '2026-11-01'),
         ];
         const { suggester } = setup({ titles });
-        const { titles: suggested } = await suggester.suggest('c1', '52998224725', 10000);
+        const { titles: suggested } = await suggester.suggest('c1', '52998224725', 10000, 'INCOME');
         expect(suggested.map(item => item.id)).toEqual([
             'exato-cedo',
             'exato-tarde',
@@ -64,7 +64,7 @@ describe('MovementSuggester', () => {
                 { id: 'h3', name: 'Serviços' },
             ],
         });
-        const { presets } = await suggester.suggest('c1', '52998224725', 100);
+        const { presets } = await suggester.suggest('c1', '52998224725', 100, 'INCOME');
         expect(presets).toEqual([
             { id: 'h2', name: 'Mensalidade', usedByPayer: true },
             { id: 'h1', name: 'Vendas', usedByPayer: false },
@@ -75,17 +75,30 @@ describe('MovementSuggester', () => {
     it('limita os históricos a 5', async () => {
         const company = Array.from({ length: 8 }, (_, i) => ({ id: `h${i}`, name: `H${i}` }));
         const { suggester } = setup({ company });
-        expect((await suggester.suggest('c1', '52998224725', 100)).presets).toHaveLength(5);
+        expect((await suggester.suggest('c1', '52998224725', 100, 'INCOME')).presets).toHaveLength(
+            5,
+        );
     });
 
     it('sem documento ou com pagador desconhecido, não sugere títulos nem consulta o histórico do pagador', async () => {
         const noDocument = setup({ company: [{ id: 'h1', name: 'Vendas' }] });
-        const result = await noDocument.suggester.suggest('c1', null, 100);
+        const result = await noDocument.suggester.suggest('c1', null, 100, 'INCOME');
         expect(result.titles).toEqual([]);
         expect(result.presets).toEqual([{ id: 'h1', name: 'Vendas', usedByPayer: false }]);
         expect(noDocument.match.findParty).not.toHaveBeenCalled();
         const unknown = setup({ party: null, titles: [title('t', 1, '2026-11-01')] });
-        expect((await unknown.suggester.suggest('c1', '11144477735', 100)).titles).toEqual([]);
+        expect(
+            (await unknown.suggester.suggest('c1', '11144477735', 100, 'INCOME')).titles,
+        ).toEqual([]);
         expect(unknown.match.presetsUsedBy).not.toHaveBeenCalled();
+    });
+
+    it('para saída consulta o histórico e os títulos a pagar da contraparte', async () => {
+        const { suggester, match } = setup({ titles: [title('t1', 100, '2026-11-01')] });
+        await suggester.suggest('c1', '11222333000181', 100, 'EXPENSE');
+        expect(match.findParty).toHaveBeenCalledWith('c1', '11222333000181', 'EXPENSE');
+        expect(match.openTitlesByDocument).toHaveBeenCalledWith('c1', '11222333000181', 'EXPENSE');
+        expect(match.presetsUsedBy).toHaveBeenCalledWith('c1', 'p1', 'EXPENSE');
+        expect(match.activePresets).toHaveBeenCalledWith('c1', 'EXPENSE');
     });
 });

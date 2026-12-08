@@ -14,6 +14,7 @@ const record = (patch: Partial<BankMovementRecord> = {}) =>
     ({
         id: 'm1',
         companyId: 'c1',
+        direction: 'IN',
         amount: 15000,
         occurredAt: new Date('2026-11-17T00:00:00Z'),
         description: 'Cobrança recebida',
@@ -126,5 +127,23 @@ describe('BankTitleCreator.createAndSettle', () => {
         ).rejects.toBe(error);
         expect(entries.execute).not.toHaveBeenCalled();
         expect(deletes.execute).not.toHaveBeenCalled();
+    });
+
+    it('saída cria título a pagar com a descrição padrão "Pagamento pelo banco"', async () => {
+        const { creator, titles, entries } = setup();
+        await creator.createAndSettle(
+            connection,
+            record({ direction: 'OUT', description: '' }),
+            party,
+            'PIX',
+            'e1',
+        );
+        expect(titles.execute.mock.calls[0][1]).toMatchObject({
+            type: 'EXPENSE',
+            description: 'Pagamento pelo banco',
+        });
+        expect(entries.execute.mock.calls[0][2]).toMatchObject({
+            description: 'Pagamento conciliado pelo extrato',
+        });
     });
 });

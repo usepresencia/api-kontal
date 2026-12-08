@@ -7,6 +7,7 @@ import {
     MOVEMENT_MATCH_REPOSITORY,
     type IMovementMatchRepository,
 } from '@/domain/banking/movement-match.repository.interface.js';
+import type { BankTitleType } from '@/domain/banking/bank-movement.js';
 import type { Cents } from '@/domain/money.js';
 
 /** Quantas sugestões de cada tipo o dono vê. */
@@ -21,20 +22,21 @@ export class MovementSuggester {
 
     /**
      * Sugere os títulos abertos do pagador, os de saldo mais próximo do valor primeiro, e os
-     * históricos: os que o pagador já usa e depois os mais usados em receitas da empresa.
+     * históricos: os que a contraparte já usa e depois os mais usados do tipo na empresa.
      */
     async suggest(
         companyId: string,
         document: string | null,
         amount: Cents,
+        type: BankTitleType,
     ): Promise<MovementSuggestions> {
-        const party = document ? await this.match.findParty(companyId, document) : null;
+        const party = document ? await this.match.findParty(companyId, document, type) : null;
         const open =
             party && document
-                ? await this.match.openTitlesByDocument(companyId, document, 'INCOME')
+                ? await this.match.openTitlesByDocument(companyId, document, type)
                 : [];
-        const used = party ? await this.match.presetsUsedBy(companyId, party.id, 'INCOME') : [];
-        const company = await this.match.activePresets(companyId, 'INCOME');
+        const used = party ? await this.match.presetsUsedBy(companyId, party.id, type) : [];
+        const company = await this.match.activePresets(companyId, type);
         const titles = [...open]
             .sort(
                 (a, b) =>

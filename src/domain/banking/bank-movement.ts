@@ -2,8 +2,15 @@ import type { PaymentMethod } from '@/domain/entities/entry.entity.js';
 import type { Cents } from '@/domain/money.js';
 import type { MovementSuggestions } from './movement-suggestions.js';
 
-export type BankProvider = 'ASAAS';
 export type MovementDirection = 'IN' | 'OUT';
+export type BankTitleType = 'INCOME' | 'EXPENSE';
+
+/** Tipo do título que a movimentação quita ou cria: entrada é a receber e saída é a pagar. */
+export function titleTypeOf(direction: MovementDirection): BankTitleType {
+    return direction === 'IN' ? 'INCOME' : 'EXPENSE';
+}
+
+export type BankProvider = 'ASAAS';
 export type MovementKind = 'PAYMENT' | 'TRANSFER' | 'FEE' | 'REFUND' | 'OTHER';
 export type MovementStatus =
     'RECEIVED' | 'CONCILIATED' | 'CREATED' | 'JOURNALED' | 'PENDING' | 'IGNORED';

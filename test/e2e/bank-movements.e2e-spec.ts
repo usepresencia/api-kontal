@@ -263,3 +263,68 @@ describe('conciliação bancária: cobrança criada pelo Kontal', () => {
         expect(await movementsOf(paymentId)).toHaveLength(1);
     });
 });
+
+describe('conciliação bancária: saídas a terceiros', () => {
+    /** Saída por transferência no extrato simulado; o simulado é compartilhado, então filtra pelo id. */
+    async function transferOut(document: string | null, value = 150) {
+        const { transferId } = resolve(AsaasSimulatedGateway).simulateTransfer({
+            value,
+            date: new Date().toISOString().slice(0, 10),
+            recipient: { name: 'Fornecedor Exemplo', document },
+        });
+        await resolve(BankSyncService).run(new Date());
+        return db().bankMovement.findFirstOrThrow({
+            where: { companyId: seed.company.id, externalId: `ftn_${transferId}` },
+        });
+    }
+
+    async function payableTitle(amount = '150.00') {
+        const { body } = await api()
+            .post('/api/v1/titles')
+            .set(await asAdmin())
+            .send(titleBody(seed, { type: 'EXPENSE', amount }))
+            .expect(201);
+        return body.id as string;
+    }
+
+    it('a saída concilia com o único título a pagar do fornecedor e o baixa uma vez', async () => {
+        const titleId = await payableTitle();
+        const movement = await transferOut(seed.party.document);
+        expect(movement).toMatchObject({ direction: 'OUT', status: 'CONCILIATED', titleId });
+        expect(await entries(titleId)).toBe(1);
+        expect((await db().title.findUniqueOrThrow({ where: { id: titleId } })).status).toBe(
+            'SETTLED',
+        );
+        await resolve(BankSyncService).run(new Date());
+        expect(await entries(titleId)).toBe(1);
+    });
+
+    it('fornecedor sem título a pagar e com histórico ganha o título criado e baixado', async () => {
+        await db().party.update({
+            where: { id: seed.party.id },
+            data: { defaultPresetId: seed.preset.id },
+        });
+        const movement = await transferOut(seed.party.document);
+        expect(movement.status).toBe('CREATED');
+        const title = await db().title.findUniqueOrThrow({ where: { id: movement.titleId! } });
+        expect(title).toMatchObject({ type: 'EXPENSE', partyId: seed.party.id, status: 'SETTLED' });
+        expect(await entries(title.id)).toBe(1);
+    });
+
+    it('favorecido sem documento fica pendente e nada é criado nem baixado', async () => {
+        const titleId = await payableTitle();
+        const movement = await transferOut(null);
+        expect(movement).toMatchObject({ status: 'PENDING', pendingReason: 'PAYER_UNKNOWN' });
+        expect(await entries(titleId)).toBe(0);
+        expect(await db().title.count({ where: { companyId: seed.company.id } })).toBe(1);
+    });
+
+    it('dois títulos a pagar de mesmo valor ficam pendentes por ambiguidade', async () => {
+        const first = await payableTitle();
+        const second = await payableTitle();
+        const movement = await transferOut(seed.party.document);
+        expect(movement).toMatchObject({ status: 'PENDING', pendingReason: 'AMBIGUOUS' });
+        expect(await entries(first)).toBe(0);
+        expect(await entries(second)).toBe(0);
+    });
+});

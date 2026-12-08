@@ -156,7 +156,7 @@ describe('MovementReconciler', () => {
 
     it.each([
         ['tarifa', { kind: 'FEE' as const, direction: 'OUT' as const }],
-        ['saída de cobrança', { direction: 'OUT' as const }],
+        ['transferência', { kind: 'TRANSFER' as const, direction: 'OUT' as const }],
     ])('%s fica PENDING/UNSUPPORTED_KIND', async (_name, patch) => {
         const { reconciler, movements, createEntry } = setup();
         const result = await reconciler.reconcile(connection, movement(patch));
@@ -311,7 +311,7 @@ describe('MovementReconciler', () => {
     it('NO_MATCH guarda as sugestões do pagador', async () => {
         const { reconciler, movements, suggester } = setup({ titles: [title('t1', 5000)] });
         await reconciler.reconcile(connection, movement());
-        expect(suggester.suggest).toHaveBeenCalledWith('c1', '52998224725', 10000);
+        expect(suggester.suggest).toHaveBeenCalledWith('c1', '52998224725', 10000, 'INCOME');
         expect(only(movements).suggestions).toEqual(suggestions);
     });
 
@@ -421,6 +421,77 @@ describe('MovementReconciler', () => {
             await waiting.reconciler.reconcile(connection, movement());
             for (const { notifier } of [conciliated, created, waiting])
                 expect(notifier.notify).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('saídas a terceiros', () => {
+        const out = (patch: Partial<NormalizedMovement> = {}) =>
+            movement({
+                externalId: 'ftn_out',
+                direction: 'OUT',
+                externalPaymentId: null,
+                counterparty: { name: 'Fornecedor', document: '11222333000181' },
+                ...patch,
+            });
+
+        it('procura o fornecedor e os títulos a pagar, sem consultar cobrança do Kontal', async () => {
+            const { reconciler, match, charges } = setup({ titles: [title('t1')] });
+            await reconciler.reconcile(connection, out());
+            expect(match.findParty).toHaveBeenCalledWith('c1', '11222333000181', 'EXPENSE');
+            expect(match.openTitlesByDocument).toHaveBeenCalledWith(
+                'c1',
+                '11222333000181',
+                'EXPENSE',
+            );
+            expect(charges.findByPayment).not.toHaveBeenCalled();
+        });
+
+        it('título a pagar de saldo igual é baixado e fica CONCILIATED', async () => {
+            const { reconciler, movements, createEntry } = setup({ titles: [title('t1')] });
+            await reconciler.reconcile(connection, out());
+            expect(createEntry.execute.mock.calls[0] as unknown[]).toEqual(
+                expect.arrayContaining([
+                    expect.objectContaining({
+                        description: 'Pagamento conciliado pelo extrato',
+                        source: 'ASAAS',
+                    }),
+                ]),
+            );
+            expect(only(movements)).toMatchObject({ status: 'CONCILIATED', titleId: 't1' });
+        });
+
+        it('fornecedor sem título e com histórico ganha título criado: CREATED', async () => {
+            const { reconciler, movements, titleCreator } = setup({ defaultPresetId: 'p1' });
+            await reconciler.reconcile(connection, out());
+            expect(titleCreator.createAndSettle).toHaveBeenCalledTimes(1);
+            expect(only(movements)).toMatchObject({ status: 'CREATED', titleId: 'tnew' });
+        });
+
+        it('contraparte que não é fornecedor ou sem documento fica PAYER_UNKNOWN', async () => {
+            const unknown = setup({ hasParty: false });
+            await unknown.reconciler.reconcile(connection, out());
+            expect(only(unknown.movements)).toMatchObject({ pendingReason: 'PAYER_UNKNOWN' });
+            const masked = setup();
+            await masked.reconciler.reconcile(
+                connection,
+                out({ counterparty: { name: 'Fulano', document: null } }),
+            );
+            expect(only(masked.movements)).toMatchObject({ pendingReason: 'PAYER_UNKNOWN' });
+        });
+
+        it('dois títulos a pagar iguais ficam AMBIGUOUS e as sugestões usam o tipo a pagar', async () => {
+            const { reconciler, movements, createEntry, suggester } = setup({
+                titles: [title('t1'), title('t2')],
+            });
+            await reconciler.reconcile(connection, out());
+            expect(only(movements)).toMatchObject({ pendingReason: 'AMBIGUOUS' });
+            expect(createEntry.execute).not.toHaveBeenCalled();
+            expect(suggester.suggest).toHaveBeenCalledWith(
+                'c1',
+                '11222333000181',
+                10000,
+                'EXPENSE',
+            );
         });
     });
 });
