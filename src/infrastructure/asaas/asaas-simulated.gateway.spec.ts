@@ -153,4 +153,17 @@ describe('AsaasSimulatedGateway: saídas por transferência', () => {
         });
         expect(await gateway.getTransferRecipient(credentials, 'outra')).toBeNull();
     });
+
+    it('a tarifa simulada entra no extrato como PAYMENT_FEE negativo', async () => {
+        const gateway = new AsaasSimulatedGateway();
+        const { lineId } = gateway.simulateFee({ value: 1.99, date: '2026-11-17' });
+        const lines = await gateway.listStatement(
+            credentials,
+            new Date('2026-11-01T00:00:00Z'),
+            new Date('2026-11-30T00:00:00Z'),
+        );
+        expect(lines).toEqual([
+            expect.objectContaining({ id: lineId, type: 'PAYMENT_FEE', value: -1.99 }),
+        ]);
+    });
 });

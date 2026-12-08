@@ -21,7 +21,8 @@ export type PendingReason =
     | 'AMBIGUOUS'
     | 'PERIOD_CLOSED'
     | 'SETTLEMENT_BLOCKED'
-    | 'NO_DEFAULT_PRESET';
+    | 'NO_DEFAULT_PRESET'
+    | 'FEE_ACCOUNT_MISSING';
 
 /** Movimentação do banco já traduzida para o vocabulário do Kontal, igual para qualquer banco. */
 export interface NormalizedMovement {
@@ -42,6 +43,8 @@ export interface BankConnectionRef {
     companyId: string;
     provider: BankProvider;
     cashAccountId: string;
+    /** Conta de despesa das tarifas; null enquanto não configurada. */
+    feeAccountId: string | null;
 }
 
 /** Movimentação gravada no Kontal, com o destino que o motor lhe deu. */

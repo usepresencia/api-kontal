@@ -217,6 +217,7 @@ export class BankMovementsService {
             companyId: integration.companyId,
             provider: 'ASAAS',
             cashAccountId: integration.cashAccountId,
+            feeAccountId: integration.feeAccountId,
         };
     }
 }

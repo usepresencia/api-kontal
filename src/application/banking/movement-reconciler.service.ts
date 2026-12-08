@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { BankFeeJournaler } from '@/application/banking/bank-fee-journaler.service.js';
 import { BankTitleCreator } from '@/application/banking/bank-title-creator.service.js';
 import { MovementPendingNotifier } from '@/application/banking/movement-pending-notifier.service.js';
 import { MovementSuggester } from '@/application/banking/movement-suggester.service.js';
@@ -42,6 +43,7 @@ export class MovementReconciler {
         private readonly titleCreator: BankTitleCreator,
         private readonly suggester: MovementSuggester,
         private readonly notifier: MovementPendingNotifier,
+        private readonly feeJournaler: BankFeeJournaler,
     ) {}
 
     /** Registra a movimentação e a concilia com um título; sem título certo, deixa pendente. */
@@ -51,12 +53,33 @@ export class MovementReconciler {
     ): Promise<ReconcileResult> {
         const record = await this.movements.record(connection, movement);
         if (!record) return { status: 'DUPLICATE' };
+        if (movement.kind === 'FEE' && movement.direction === 'OUT')
+            return this.journalFee(connection, record);
         if (movement.kind !== 'PAYMENT')
             return this.parkWithoutSuggestions(record, 'UNSUPPORTED_KIND');
         const linked =
             movement.direction === 'IN' ? await this.linkToCharge(connection, record) : null;
         if (linked) return linked;
         return this.conciliateByPayer(connection, record);
+    }
+
+    /** Tarifa: lança D tarifas / C caixa e marca JOURNALED; sem conta de tarifas, fica pendente. */
+    private async journalFee(
+        connection: BankConnectionRef,
+        record: BankMovementRecord,
+    ): Promise<ReconcileResult> {
+        if (!connection.feeAccountId)
+            return this.parkWithoutSuggestions(record, 'FEE_ACCOUNT_MISSING');
+        try {
+            await this.feeJournaler.journal(connection, record);
+        } catch (error) {
+            if (error instanceof DomainError)
+                return this.parkWithoutSuggestions(record, blockerReason(error));
+            await this.parkWithoutSuggestions(record, 'SETTLEMENT_BLOCKED');
+            throw error;
+        }
+        const done = await this.movements.resolve(record.id, 'RECEIVED', { status: 'JOURNALED' });
+        return done ? { status: 'JOURNALED', movementId: record.id } : { status: 'DUPLICATE' };
     }
 
     /** Cobrança do Kontal: liga ao lançamento já feito; sem baixa ainda, a baixa por cobrança liga depois. */

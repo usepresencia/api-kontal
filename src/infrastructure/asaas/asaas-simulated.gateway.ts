@@ -90,6 +90,21 @@ export class AsaasSimulatedGateway implements IAsaasGateway {
         return { transferId };
     }
 
+    /** Registra uma tarifa no extrato (valor negativo) e devolve o id da linha. */
+    simulateFee(input: { value: number; date: string }): { lineId: string } {
+        const lineId = `ftn_${randomUUID()}`;
+        this.transferLines.push({
+            id: lineId,
+            value: -Math.abs(input.value),
+            type: 'PAYMENT_FEE',
+            date: input.date,
+            description: 'Tarifa simulada',
+            paymentId: null,
+            transferId: null,
+        });
+        return { lineId };
+    }
+
     getTransferRecipient(_credentials: AsaasCredentials, transferId: string) {
         return Promise.resolve(this.transfers.get(transferId) ?? null);
     }

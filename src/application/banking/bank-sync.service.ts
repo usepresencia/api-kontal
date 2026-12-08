@@ -16,6 +16,7 @@ const toConnection = (integration: AsaasIntegrationRecord): BankConnectionRef =>
     companyId: integration.companyId,
     provider: 'ASAAS',
     cashAccountId: integration.cashAccountId,
+    feeAccountId: integration.feeAccountId,
 });
 
 /** Alimenta o motor de conciliação com o extrato do banco e com pagamentos avisados pelo webhook. */

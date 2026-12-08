@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { JournalEntryEntity, type JournalLine } from '@/domain/entities/journal-entry.entity.js';
 import type { TitleEntity } from '@/domain/entities/title.entity.js';
+import type { Cents } from '@/domain/money.js';
 import { JournalRefType } from '@/domain/ledger/journal-ref-type.js';
 import { creationLines, reversalDate, reverseLines } from '@/domain/ledger/posting.policy.js';
 
@@ -79,6 +80,30 @@ export function manualJournal(params: {
         referenceType: JournalRefType.MANUAL,
         referenceId: id,
         lines: params.lines,
+    });
+}
+
+/** Tarifa do banco: D conta de tarifas / C caixa do banco, referenciando a movimentação. */
+export function bankFeeJournal(params: {
+    companyId: string;
+    movementId: string;
+    date: Date;
+    amount: Cents;
+    description: string;
+    feeAccountId: string;
+    cashAccountId: string;
+}): JournalEntryEntity {
+    return JournalEntryEntity.create({
+        id: randomUUID(),
+        companyId: params.companyId,
+        date: params.date,
+        description: params.description,
+        referenceType: JournalRefType.BANK_MOVEMENT,
+        referenceId: params.movementId,
+        lines: [
+            { accountId: params.feeAccountId, debit: params.amount, credit: 0, memo: '' },
+            { accountId: params.cashAccountId, debit: 0, credit: params.amount, memo: '' },
+        ],
     });
 }
 

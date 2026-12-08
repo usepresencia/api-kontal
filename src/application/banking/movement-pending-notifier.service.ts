@@ -20,6 +20,7 @@ const REASON_TEXT: Record<PendingReason, string> = {
     PERIOD_CLOSED: 'o período contábil está fechado',
     SETTLEMENT_BLOCKED: 'a baixa foi recusada',
     NO_DEFAULT_PRESET: 'o pagador não tem histórico padrão',
+    FEE_ACCOUNT_MISSING: 'a conta de tarifas não está configurada',
 };
 
 /** Avisa o dono, pelos canais que ele configurou, de que uma movimentação do banco aguarda decisão. */

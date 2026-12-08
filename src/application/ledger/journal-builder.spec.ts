@@ -1,4 +1,5 @@
 import {
+    bankFeeJournal,
     closingJournal,
     closingReversalJournal,
     creationJournal,
@@ -194,6 +195,30 @@ describe('closingJournal e closingReversalJournal', () => {
             ['rev', 0, 100000],
             ['exp', 40000, 0],
             ['ret', 60000, 0],
+        ]);
+    });
+});
+
+describe('bankFeeJournal', () => {
+    it('D conta de tarifas / C caixa, balanceado, referenciando a movimentação', () => {
+        const entry = bankFeeJournal({
+            companyId: 'c1',
+            movementId: 'm1',
+            date: new Date('2026-11-17T00:00:00Z'),
+            amount: 199,
+            description: 'Taxa do Pix',
+            feeAccountId: 'fee1',
+            cashAccountId: 'cash1',
+        });
+        expect(entry).toMatchObject({
+            referenceType: 'BANK_MOVEMENT',
+            referenceId: 'm1',
+            totalDebits: 199,
+            totalCredits: 199,
+        });
+        expect(entry.lines.map(line => [line.accountId, line.debit, line.credit])).toEqual([
+            ['fee1', 199, 0],
+            ['cash1', 0, 199],
         ]);
     });
 });
