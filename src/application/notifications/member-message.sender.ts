@@ -22,6 +22,7 @@ import { notificationEmailVariables } from './notification-email-variables.js';
 
 const MEMBER_REFUSED = 'O membro recusou avisos por WhatsApp.';
 const PREFERENCES_PATH = '/meu-perfil?secao=notificacoes';
+const MOVEMENTS_PATH = '/operacoes/movimentacoes';
 
 type Member = NonNullable<MessageDelivery['user']>;
 
@@ -62,8 +63,9 @@ export class MemberMessageSender {
         );
     }
 
-    /** Caminho do título quando o aviso é de baixa pendente; senão o caminho informado. */
+    /** Caminho do título (baixa pendente) ou da tela de movimentações; senão o caminho informado. */
     private pathFor(row: MessageDelivery, fallback: string): string {
+        if (row.type === 'MOVEMENT_PENDING') return MOVEMENTS_PATH;
         return row.type === 'SETTLEMENT_PENDING' && row.titleId
             ? `/operacoes/titulos/${row.titleId}`
             : fallback;
@@ -92,10 +94,13 @@ export class MemberMessageSender {
     private async sendWhatsApp(row: MessageDelivery, user: Member): Promise<void> {
         const base = this.requireWebUrl();
         const use = MEMBER_USE_BY_TYPE[row.type];
-        if (user.phone && row.titleRecord && use) {
+        if (user.phone && use && (row.titleRecord || row.type === 'MOVEMENT_PENDING')) {
             const phone = user.phone;
             const name = user.name.split(' ')[0];
-            const actionLink = appUrl(base, `/operacoes/titulos/${row.titleId}`);
+            const actionLink = appUrl(
+                base,
+                row.titleRecord ? `/operacoes/titulos/${row.titleId}` : this.pathFor(row, '/home'),
+            );
             await this.whatsapp.sendTemplate(row.companyId, phone, use, null, fields =>
                 deliveryFieldValues(row, { name, phone, paymentLink: null, actionLink }, fields),
             );

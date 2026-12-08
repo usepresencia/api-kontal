@@ -34,8 +34,10 @@ const integration = (overrides: Partial<AsaasIntegrationRecord> = {}): AsaasInte
     methods: ['PIX', 'BOLETO'],
     chargeByDefault: true,
     cashAccountId: 'cash',
+    feeAccountId: null,
     status: 'CONNECTED',
     connectedAt: new Date('2026-11-01T00:00:00.000Z'),
+    statementSyncedAt: null,
     ...overrides,
 });
 

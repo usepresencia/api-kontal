@@ -160,6 +160,7 @@ describe('compatibleTemplate e templateUses', () => {
             'member_reminder_overdue',
             'member_title_created',
             'member_title_settled',
+            'member_movement_pending',
         ]);
         expect(templateUses({ ...created, status: 'PENDING' }, 'META')).toEqual([]);
     });

@@ -62,6 +62,8 @@ function setup(
         accounts?: Record<string, string | null>;
         entryExists?: boolean;
         claimResult?: boolean;
+        movement?: { id: string; status: string } | null;
+        linkFails?: boolean;
     } = {},
 ) {
     let charge = baseCharge(options.charge);
@@ -115,6 +117,14 @@ function setup(
     } as unknown as IEntryReadRepository;
     const createEntry = { execute: vi.fn(async () => ({})) };
     const notifier = { notify: vi.fn(async () => undefined) };
+    const movements = {
+        findByPayment: vi.fn(async () => options.movement ?? null),
+        resolve: vi.fn(async () => {
+            if (options.linkFails) throw new Error('banco fora');
+            return true;
+        }),
+        record: vi.fn(),
+    };
     const service = new AutoSettlementService(
         charges,
         integrations,
@@ -122,8 +132,9 @@ function setup(
         createEntry as never,
         new SettlementChecker(titles, presets),
         new SettlementParker(charges, pending, notifier as never),
+        movements as never,
     );
-    return { service, charges, pending, createEntry, notifier, current: () => charge };
+    return { service, charges, pending, createEntry, notifier, movements, current: () => charge };
 }
 
 describe('AutoSettlementService.settle', () => {
@@ -297,5 +308,47 @@ describe('AutoSettlementService.settle', () => {
         const { service, pending } = setup();
         await service.settle('charge-1', payment());
         expect(pending.resolveByCharge).toHaveBeenCalledWith('charge-1', null);
+    });
+});
+
+describe('AutoSettlementService.settle: movimentação do extrato', () => {
+    it('liga ao lançamento da baixa a movimentação RECEIVED do mesmo pagamento', async () => {
+        const { service, movements } = setup({ movement: { id: 'm1', status: 'RECEIVED' } });
+        const result = await service.settle('charge-1', payment());
+        expect(movements.findByPayment).toHaveBeenCalledWith('integration-1', 'pay_1');
+        expect(movements.resolve).toHaveBeenCalledWith('m1', 'RECEIVED', {
+            status: 'CONCILIATED',
+            titleId: 'title-1',
+            entryId: (result as { entryId: string }).entryId,
+        });
+    });
+
+    it('sem movimentação, ou com ela já resolvida, não liga nada nem cria outra', async () => {
+        const none = setup();
+        await none.service.settle('charge-1', payment());
+        expect(none.movements.resolve).not.toHaveBeenCalled();
+        expect(none.movements.record).not.toHaveBeenCalled();
+        const done = setup({ movement: { id: 'm1', status: 'CONCILIATED' } });
+        await done.service.settle('charge-1', payment());
+        expect(done.movements.resolve).not.toHaveBeenCalled();
+    });
+
+    it('baixa que já existia (ALREADY) não liga de novo', async () => {
+        const { service, movements } = setup({
+            charge: { settledEntryId: 'e1' },
+            entryExists: true,
+            movement: { id: 'm1', status: 'RECEIVED' },
+        });
+        expect(await service.settle('charge-1', payment())).toEqual({ result: 'ALREADY' });
+        expect(movements.resolve).not.toHaveBeenCalled();
+    });
+
+    it('falha ao ligar não desfaz a baixa', async () => {
+        const { service, current } = setup({
+            movement: { id: 'm1', status: 'RECEIVED' },
+            linkFails: true,
+        });
+        expect(await service.settle('charge-1', payment())).toMatchObject({ result: 'SETTLED' });
+        expect(current().status).toBe('RECEIVED');
     });
 });

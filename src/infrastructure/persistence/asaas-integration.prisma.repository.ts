@@ -18,8 +18,10 @@ const toRecord = (row: {
     methods: Array<'PIX' | 'BOLETO' | 'CREDIT_CARD'>;
     chargeByDefault: boolean;
     cashAccountId: string;
+    feeAccountId: string | null;
     status: string;
     connectedAt: Date;
+    statementSyncedAt: Date | null;
 }): AsaasIntegrationRecord => ({
     ...row,
     webhookStatus: row.webhookStatus as AsaasIntegrationRecord['webhookStatus'],
@@ -62,6 +64,13 @@ export class AsaasIntegrationPrismaRepository implements IAsaasIntegrationReposi
         return toRecord(
             await this.db.asaasIntegration.update({ where: { companyId }, data: patch }),
         );
+    }
+
+    async markStatementSynced(id: string, syncedAt: Date) {
+        await this.db.asaasIntegration.update({
+            where: { id },
+            data: { statementSyncedAt: syncedAt },
+        });
     }
 
     async remove(companyId: string) {

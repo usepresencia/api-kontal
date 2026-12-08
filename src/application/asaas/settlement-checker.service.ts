@@ -8,7 +8,8 @@ import {
     PRESET_REPOSITORY,
     TITLE_READ_REPOSITORY,
 } from '@/infrastructure/persistence/persistence.tokens.js';
-import { cents, type Blocker } from './settlement-blocker.js';
+import type { Blocker } from './settlement-blocker.js';
+import { fromReais } from '@/domain/money.js';
 
 /** Diferença aceita entre o total pago e principal mais juros, em centavos (arredondamento). */
 const TOLERANCE_CENTS = 1;
@@ -34,14 +35,14 @@ export class SettlementChecker {
                 role: null,
                 message: 'O título já estava baixado quando o pagamento chegou.',
             };
-        if (settlement.principal !== cents(charge.amount))
+        if (settlement.principal !== fromReais(charge.amount))
             return {
                 reason: 'OTHER',
                 role: null,
                 message: 'O valor pago é diferente do valor cobrado; confira no Asaas.',
             };
         const expected = settlement.principal + settlement.interest + settlement.fine;
-        if (Math.abs(cents(payment.value) - expected) > TOLERANCE_CENTS)
+        if (Math.abs(fromReais(payment.value) - expected) > TOLERANCE_CENTS)
             return {
                 reason: 'OTHER',
                 role: null,

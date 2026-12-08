@@ -77,6 +77,49 @@ describe('integração com o Asaas', () => {
         expect(await db().asaasIntegration.count()).toBe(0);
     });
 
+    it('configura a conta de tarifas, recusa conta inválida e a remove com null', async () => {
+        const headers = await asAdmin();
+        await api()
+            .post('/api/v1/company/integrations/asaas')
+            .set(headers)
+            .send(body())
+            .expect(200);
+        const patch = (feeAccountId: string | null) =>
+            api().patch('/api/v1/company/integrations/asaas').set(headers).send({ feeAccountId });
+        const saved = await patch(seed.accounts.expense).expect(200);
+        expect(saved.body.feeAccountId).toBe(seed.accounts.expense);
+        const read = await api().get('/api/v1/company/integrations/asaas').set(headers).expect(200);
+        expect(read.body.integration.feeAccountId).toBe(seed.accounts.expense);
+        await patch(seed.accounts.bank).expect(400);
+        await patch(seed.accounts.revenue).expect(400);
+        expect(
+            (
+                await db().asaasIntegration.findUniqueOrThrow({
+                    where: { companyId: seed.company.id },
+                })
+            ).feeAccountId,
+        ).toBe(seed.accounts.expense);
+        const cleared = await patch(null).expect(200);
+        expect(cleared.body.feeAccountId).toBeNull();
+    });
+
+    it('a conta de tarifas em uso não pode ser apagada do banco', async () => {
+        const headers = await asAdmin();
+        await api()
+            .post('/api/v1/company/integrations/asaas')
+            .set(headers)
+            .send(body())
+            .expect(200);
+        await api()
+            .patch('/api/v1/company/integrations/asaas')
+            .set(headers)
+            .send({ feeAccountId: seed.accounts.expense })
+            .expect(200);
+        await expect(
+            db().billingAccount.delete({ where: { id: seed.accounts.expense } }),
+        ).rejects.toThrow();
+    });
+
     it('atualiza, testa e desconecta', async () => {
         const headers = await asAdmin();
         await api()

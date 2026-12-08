@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { JournalEntryEntity, type JournalLine } from '@/domain/entities/journal-entry.entity.js';
 import type { TitleEntity } from '@/domain/entities/title.entity.js';
+import type { Cents } from '@/domain/money.js';
 import { JournalRefType } from '@/domain/ledger/journal-ref-type.js';
 import { creationLines, reversalDate, reverseLines } from '@/domain/ledger/posting.policy.js';
 
@@ -79,6 +80,34 @@ export function manualJournal(params: {
         referenceType: JournalRefType.MANUAL,
         referenceId: id,
         lines: params.lines,
+    });
+}
+
+/** O que o lançamento de uma movimentação do banco precisa: a referência, a data, o valor e as duas contas. */
+export interface BankMovementJournalParams {
+    companyId: string;
+    /** Id da movimentação que dispara o lançamento; a referência única do razão. */
+    referenceId: string;
+    date: Date;
+    amount: Cents;
+    description: string;
+    debitAccountId: string;
+    creditAccountId: string;
+}
+
+/** Movimentação do banco (tarifa ou transferência): D conta de débito / C conta de crédito, referenciando a movimentação. */
+export function bankMovementJournal(params: BankMovementJournalParams): JournalEntryEntity {
+    return JournalEntryEntity.create({
+        id: randomUUID(),
+        companyId: params.companyId,
+        date: params.date,
+        description: params.description,
+        referenceType: JournalRefType.BANK_MOVEMENT,
+        referenceId: params.referenceId,
+        lines: [
+            { accountId: params.debitAccountId, debit: params.amount, credit: 0, memo: '' },
+            { accountId: params.creditAccountId, debit: 0, credit: params.amount, memo: '' },
+        ],
     });
 }
 

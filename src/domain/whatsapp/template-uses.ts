@@ -61,6 +61,10 @@ const USE_FIELDS: Record<TemplateUse, { always: VariableField[]; sometimes: Vari
     member_reminder_overdue: { always: MEMBER_TITLE_FIELDS, sometimes: [] },
     member_title_created: { always: MEMBER_TITLE_FIELDS, sometimes: [] },
     member_title_settled: { always: MEMBER_TITLE_FIELDS, sometimes: [] },
+    member_movement_pending: {
+        always: ['RECIPIENT_NAME', 'COMPANY_NAME', 'REQUEST_DETAIL', 'ACTION_LINK'],
+        sometimes: [],
+    },
 };
 /** Nome de cada uso, como a tela o mostra. */
 const USE_LABELS: Record<TemplateUse, string> = {
@@ -76,6 +80,7 @@ const USE_LABELS: Record<TemplateUse, string> = {
     member_reminder_overdue: 'Aviso de atraso ao membro',
     member_title_created: 'Título criado ao membro',
     member_title_settled: 'Pagamento confirmado ao membro',
+    member_movement_pending: 'Movimentação do banco pendente ao membro',
 };
 /** Nome do uso, como a tela o mostra. */
 export function useLabel(use: TemplateUse): string {

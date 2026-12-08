@@ -32,6 +32,10 @@ export function deliveryFieldValues(
                 return recipient.phone;
             case 'COMPANY_NAME':
                 return row.company.name;
+            case 'REQUEST_TITLE':
+                return row.title;
+            case 'REQUEST_DETAIL':
+                return row.description;
             case 'TITLE_DESCRIPTION':
                 return title?.description;
             case 'TITLE_AMOUNT':

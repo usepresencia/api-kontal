@@ -28,6 +28,33 @@ export interface AsaasPayment {
     externalReference: string | null;
 }
 
+/** Linha do extrato da conta no Asaas; valor em reais, com sinal (saídas negativas), e data só com o dia. */
+export interface AsaasStatementLine {
+    id: string;
+    value: number;
+    type: string;
+    date: string;
+    description: string;
+    paymentId: string | null;
+    transferId: string | null;
+}
+
+/** Favorecido de uma transferência de saída; o documento só vem completo quando o Asaas não o mascara. */
+export interface AsaasTransferRecipient {
+    name: string | null;
+    /** Só dígitos; `null` quando ausente ou mascarado. */
+    document: string | null;
+    /** `PIX`, `TED` ou o que o Asaas informar. */
+    operationType: string | null;
+}
+
+/** Cliente do Asaas, o pagador de uma cobrança. */
+export interface AsaasCustomer {
+    id: string;
+    name: string;
+    document: string | null;
+}
+
 export interface AsaasCustomerInput {
     name: string;
     document: string;
@@ -72,4 +99,15 @@ export interface IAsaasGateway {
     cancelPayment(credentials: AsaasCredentials, id: string): Promise<void>;
     getPayment(credentials: AsaasCredentials, id: string): Promise<AsaasPayment>;
     listOpenPayments(credentials: AsaasCredentials, since: Date): Promise<AsaasPayment[]>;
+    listStatement(
+        credentials: AsaasCredentials,
+        since: Date,
+        until: Date,
+    ): Promise<AsaasStatementLine[]>;
+    getCustomer(credentials: AsaasCredentials, id: string): Promise<AsaasCustomer>;
+    /** Favorecido da transferência de saída; `null` quando o Asaas não a conhece. */
+    getTransferRecipient(
+        credentials: AsaasCredentials,
+        transferId: string,
+    ): Promise<AsaasTransferRecipient | null>;
 }

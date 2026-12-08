@@ -43,8 +43,12 @@ interface RefreshResult {
     created: number;
 }
 
-/** Atualização que roda uma única vez: o formato com título e lista, e os avisos aos membros. */
-const REFRESH = 'refresh-default-templates:v1';
+/**
+ * Atualização que roda uma única vez: o formato com título e lista, e os avisos aos membros. A v2
+ * cria também o aviso de movimentação pendente nos bancos onde a v1 já rodou; o que a empresa
+ * editou não é tocado.
+ */
+const REFRESH = 'refresh-default-templates:v2';
 
 /** Corpo dos templates padrão antes desta versão; só o corpo intacto é trocado pelo novo. */
 const PREVIOUS_BODIES: Record<string, string> = {

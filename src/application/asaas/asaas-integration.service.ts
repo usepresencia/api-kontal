@@ -14,6 +14,7 @@ import {
     type AsaasIntegrationRecord,
     type IAsaasIntegrationRepository,
 } from '@/domain/asaas/asaas-integration.repository.interface.js';
+import { BankConnectionHooks } from '@/application/banking/bank-connection-hooks.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import type { IBillingAccountRepository } from '@/domain/repositories/billing-account.repository.interface.js';
@@ -38,6 +39,7 @@ export interface AsaasIntegrationView {
     methods: AsaasMethod[];
     chargeByDefault: boolean;
     cashAccountId: string;
+    feeAccountId: string | null;
     status: AsaasIntegrationRecord['status'];
     webhookStatus: AsaasIntegrationRecord['webhookStatus'];
     /** Indica que o Asaas é simulado (somente desenvolvimento). */
@@ -59,6 +61,7 @@ export class AsaasIntegrationService {
         @Inject(CREDENTIAL_CIPHER) private readonly cipher: ICredentialCipher,
         @Inject(BILLING_ACCOUNT_REPOSITORY) private readonly accounts: IBillingAccountRepository,
         private readonly config: ConfigService<Env, true>,
+        private readonly hooks: BankConnectionHooks,
     ) {}
 
     /**
@@ -72,7 +75,7 @@ export class AsaasIntegrationService {
     ): Promise<AsaasIntegrationView> {
         if (!this.cipher.configured())
             throw new DomainError(ErrorCode.ASAAS_NOT_CONFIGURED, 'Integração indisponível.');
-        await this.assertCashAccount(companyId, input.cashAccountId);
+        await this.assertAccount(companyId, input.cashAccountId, 'ASSET');
         const credentials: AsaasCredentials = {
             apiKey: input.apiKey.trim(),
             environment: input.environment,
@@ -98,8 +101,10 @@ export class AsaasIntegrationService {
             methods: input.methods,
             chargeByDefault: input.chargeByDefault,
             cashAccountId: input.cashAccountId,
+            feeAccountId: null,
             status: 'CONNECTED',
             connectedAt: new Date(),
+            statementSyncedAt: null,
         });
         return this.view(saved, webhook.webhookId ? undefined : webhook);
     }
@@ -120,14 +125,23 @@ export class AsaasIntegrationService {
         return row && row.status !== 'DISCONNECTED' ? row : null;
     }
 
-    /** @throws DomainError ASAAS_NOT_CONNECTED, ASAAS_ACCOUNT_INVALID */
+    /**
+     * Altera a conexão; ao configurar uma nova conta de tarifas, avisa quem reprocessa as tarifas.
+     * @throws DomainError ASAAS_NOT_CONNECTED, ASAAS_ACCOUNT_INVALID
+     */
     async update(
         companyId: string,
-        patch: Partial<Pick<ConnectAsaasInput, 'methods' | 'chargeByDefault' | 'cashAccountId'>>,
+        patch: Partial<Pick<ConnectAsaasInput, 'methods' | 'chargeByDefault' | 'cashAccountId'>> & {
+            feeAccountId?: string | null;
+        },
     ): Promise<AsaasIntegrationView> {
-        await this.require(companyId);
-        if (patch.cashAccountId) await this.assertCashAccount(companyId, patch.cashAccountId);
-        return this.view(await this.repository.update(companyId, patch));
+        const before = await this.require(companyId);
+        if (patch.cashAccountId) await this.assertAccount(companyId, patch.cashAccountId, 'ASSET');
+        if (patch.feeAccountId) await this.assertAccount(companyId, patch.feeAccountId, 'EXPENSE');
+        const updated = await this.repository.update(companyId, patch);
+        if (patch.feeAccountId && patch.feeAccountId !== before.feeAccountId)
+            await this.hooks.feeAccountSet(companyId);
+        return this.view(updated);
     }
 
     /** Confere a chave no Asaas e grava o resultado no status da integração. */
@@ -179,17 +193,24 @@ export class AsaasIntegrationService {
         };
     }
 
-    private async assertCashAccount(companyId: string, accountId: string): Promise<void> {
+    /** Confere que a conta é analítica, ativa, da natureza pedida e do plano da empresa. */
+    private async assertAccount(
+        companyId: string,
+        accountId: string,
+        nature: 'ASSET' | 'EXPENSE',
+    ): Promise<void> {
         const [account] = await this.accounts.findRefsByIds(companyId, [accountId]);
         if (
             !account ||
             !account.isActive ||
             account.accountType !== 'ANALYTIC' ||
-            account.nature !== 'ASSET'
+            account.nature !== nature
         )
             throw new DomainError(
                 ErrorCode.ASAAS_ACCOUNT_INVALID,
-                'Escolha uma conta analítica de ativo, ativa, do plano da empresa.',
+                nature === 'ASSET'
+                    ? 'Escolha uma conta analítica de ativo, ativa, do plano da empresa.'
+                    : 'Escolha uma conta analítica de despesa, ativa, do plano da empresa.',
             );
     }
 
@@ -231,6 +252,7 @@ export class AsaasIntegrationService {
             methods: row.methods,
             chargeByDefault: row.chargeByDefault,
             cashAccountId: row.cashAccountId,
+            feeAccountId: row.feeAccountId,
             status: row.status,
             webhookStatus: row.webhookStatus,
             simulated: this.config.get('ASAAS_SIMULATED', { infer: true }),

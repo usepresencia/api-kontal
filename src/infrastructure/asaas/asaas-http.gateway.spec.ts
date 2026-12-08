@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { AsaasHttpGateway } from './asaas-http.gateway.js';
 
 const sandbox = { apiKey: '$aact_hmlg_segredo', environment: 'SANDBOX' } as const;
@@ -157,5 +158,78 @@ describe('AsaasHttpGateway', () => {
         expect(list.map(item => item.id)).toEqual(['pay_1', 'pay_2']);
         expect(calls[0].url).toContain('status=PENDING');
         expect(calls[0].url).toContain('dateCreated%5Bge%5D=2026-11-01');
+    });
+});
+
+describe('AsaasHttpGateway: extrato e clientes', () => {
+    const line = (id: string) => ({
+        id,
+        value: 5,
+        type: 'PAYMENT_RECEIVED',
+        date: '2026-11-17',
+        description: null,
+        paymentId: 'pay_1',
+    });
+
+    it('listStatement pagina o extrato com a janela de datas', async () => {
+        const { gateway, calls } = setup(
+            reply({ hasMore: true, data: [line('ftn_1')] }),
+            reply({ hasMore: false, data: [line('ftn_2')] }),
+        );
+        const lines = await gateway.listStatement(
+            sandbox,
+            new Date('2026-11-01T00:00:00Z'),
+            new Date('2026-11-30T00:00:00Z'),
+        );
+        expect(lines.map(item => item.id)).toEqual(['ftn_1', 'ftn_2']);
+        expect(lines[0]).toMatchObject({ description: '', transferId: null, paymentId: 'pay_1' });
+        expect(calls[0].url).toContain('/financialTransactions?');
+        expect(calls[0].url).toContain('startDate=2026-11-01');
+        expect(calls[0].url).toContain('endDate=2026-11-30');
+        expect(calls[1].url).toContain('offset=100');
+    });
+
+    it('getCustomer devolve nome e documento só com dígitos', async () => {
+        const { gateway, calls } = setup(
+            reply({ id: 'cus_1', name: 'Maria Exemplo', cpfCnpj: '529.982.247-25' }),
+        );
+        expect(await gateway.getCustomer(sandbox, 'cus_1')).toEqual({
+            id: 'cus_1',
+            name: 'Maria Exemplo',
+            document: '52998224725',
+        });
+        expect(calls[0].url).toMatch(/\/customers\/cus_1$/);
+    });
+
+    it('getCustomer sem documento devolve null', async () => {
+        const { gateway } = setup(reply({ id: 'cus_1', name: 'Maria', cpfCnpj: null }));
+        expect((await gateway.getCustomer(sandbox, 'cus_1')).document).toBeNull();
+    });
+
+    describe('getTransferRecipient', () => {
+        const fixture = (name: string) =>
+            JSON.parse(readFileSync(`test/fixtures/asaas/${name}`, 'utf8')) as unknown;
+
+        it('CNPJ completo vira só dígitos, com nome e meio', async () => {
+            const { gateway, calls } = setup(reply(fixture('transfer-out-cnpj.json')));
+            expect(await gateway.getTransferRecipient(sandbox, 'tr_1')).toEqual({
+                name: 'Empresa Exemplo Ltda',
+                document: '11222333000181',
+                operationType: 'PIX',
+            });
+            expect(calls[0].url).toMatch(/\/transfers\/tr_1$/);
+        });
+
+        it('CPF mascarado devolve documento nulo', async () => {
+            const { gateway } = setup(reply(fixture('transfer-out-masked-cpf.json')));
+            expect((await gateway.getTransferRecipient(sandbox, 'tr_1'))?.document).toBeNull();
+        });
+
+        it('transferência inexistente devolve null e outro erro propaga', async () => {
+            const missing = setup(reply({ errors: [{ description: 'Não encontrada' }] }, 404));
+            expect(await missing.gateway.getTransferRecipient(sandbox, 'x')).toBeNull();
+            const broken = setup(reply({ errors: [{ description: 'Falha' }] }, 500));
+            await expect(broken.gateway.getTransferRecipient(sandbox, 'x')).rejects.toThrow();
+        });
     });
 });

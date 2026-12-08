@@ -37,6 +37,7 @@ enum NotificationType {
   RECEIVABLE_CREATED
   RECEIVABLE_RECEIVED
   SETTLEMENT_PENDING
+  MOVEMENT_PENDING
   CONSENT_REQUEST
 }
 
@@ -182,6 +183,7 @@ enum JournalRefType {
   MANUAL_REVERSAL
   CLOSING
   CLOSING_REVERSAL
+  BANK_MOVEMENT
 }
 
 model User {
@@ -319,30 +321,31 @@ model BillingPlan {
 }
 
 model BillingAccount {
-  asaasIntegrations AsaasIntegration[]
-  id                String             @id @default(uuid())
-  billingPlanId     String
-  parentId          String?
-  name              String
-  accountType       AccountType
-  nature            AccountNature
-  dreCategory       DreCategory?
-  balanceCategory   BalanceCategory?
-  costBehavior      CostBehavior?
-  isActive          Boolean            @default(true)
-  code              String
-  sortKey           String
-  level             Int
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
-  billingPlan       BillingPlan        @relation(fields: [billingPlanId], references: [id], onDelete: Restrict)
-  parent            BillingAccount?    @relation("AccountTree", fields: [parentId], references: [id], onDelete: Restrict)
-  children          BillingAccount[]   @relation("AccountTree")
-  presetAccounts    PresetAccount[]
-  titlesAsControl   Title[]            @relation("TitleControlAccount")
-  titlesAsResult    Title[]            @relation("TitleResultAccount")
-  entries           Entry[]
-  journalLines      JournalLine[]
+  asaasIntegrations    AsaasIntegration[] @relation("AsaasCashAccount")
+  asaasFeeIntegrations AsaasIntegration[] @relation("AsaasFeeAccount")
+  id                   String             @id @default(uuid())
+  billingPlanId        String
+  parentId             String?
+  name                 String
+  accountType          AccountType
+  nature               AccountNature
+  dreCategory          DreCategory?
+  balanceCategory      BalanceCategory?
+  costBehavior         CostBehavior?
+  isActive             Boolean            @default(true)
+  code                 String
+  sortKey              String
+  level                Int
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  billingPlan          BillingPlan        @relation(fields: [billingPlanId], references: [id], onDelete: Restrict)
+  parent               BillingAccount?    @relation("AccountTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children             BillingAccount[]   @relation("AccountTree")
+  presetAccounts       PresetAccount[]
+  titlesAsControl      Title[]            @relation("TitleControlAccount")
+  titlesAsResult       Title[]            @relation("TitleResultAccount")
+  entries              Entry[]
+  journalLines         JournalLine[]
 
   @@unique([billingPlanId, code])
   @@index([billingPlanId, parentId])
@@ -629,18 +632,21 @@ model AsaasIntegration {
   methods           AsaasMethod[]
   chargeByDefault   Boolean             @default(false)
   cashAccountId     String
+  feeAccountId      String?
   status            String              @default("CONNECTED")
   connectedAt       DateTime            @default(now())
   statementSyncedAt DateTime?
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
   company           Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  cashAccount       BillingAccount      @relation(fields: [cashAccountId], references: [id], onDelete: Restrict)
+  cashAccount       BillingAccount      @relation("AsaasCashAccount", fields: [cashAccountId], references: [id], onDelete: Restrict)
+  feeAccount        BillingAccount?     @relation("AsaasFeeAccount", fields: [feeAccountId], references: [id], onDelete: Restrict)
   charges           TitleCharge[]
   webhookEvents     AsaasWebhookEvent[]
   movements         BankMovement[]
 
   @@index([cashAccountId])
+  @@index([feeAccountId])
 }
 
 model TitleCharge {
@@ -709,6 +715,10 @@ enum BankMovementPendingReason {
   AMBIGUOUS
   PERIOD_CLOSED
   SETTLEMENT_BLOCKED
+  NO_DEFAULT_PRESET
+  FEE_ACCOUNT_MISSING
+  TRANSFER_ACCOUNT_NEEDED
+  REFUND
 }
 
 model BankMovement {
@@ -730,6 +740,12 @@ model BankMovement {
   pendingReason     BankMovementPendingReason?
   titleId           String?
   entryId           String?
+  journalId         String?
+  transferAccountId String?
+  suggestions       Json?
+  notifiedAt        DateTime?
+  resolvedById      String?
+  resolvedAt        DateTime?
   createdAt         DateTime                   @default(now())
   updatedAt         DateTime                   @updatedAt
   connection        AsaasIntegration           @relation(fields: [connectionId], references: [id], onDelete: Cascade)
@@ -978,6 +994,7 @@ enum WhatsAppTemplatePurpose {
   member_reminder_overdue
   member_title_created
   member_title_settled
+  member_movement_pending
 }
 
 enum WhatsAppAutoReplyKind {
