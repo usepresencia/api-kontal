@@ -51,6 +51,22 @@ export interface IBankMovementRepository {
         excludeConnectionId: string,
         query: { direction: MovementDirection; amount: Cents; from: Date; to: Date },
     ): Promise<BankMovementRecord[]>;
+    /**
+     * Pontas de transferência já resolvidas (`JOURNALED`) de outras conexões da empresa, no sentido,
+     * valor exato e janela pedidos, cuja conta escolhida é `transferAccountId` e cujo lançamento
+     * ainda não pertence a outra movimentação.
+     */
+    listResolvedTransferCandidates(
+        companyId: string,
+        excludeConnectionId: string,
+        query: {
+            direction: MovementDirection;
+            amount: Cents;
+            from: Date;
+            to: Date;
+            transferAccountId: string;
+        },
+    ): Promise<BankMovementRecord[]>;
     /** Pendências de empresas ativas nunca avisadas ou avisadas antes do limite. */
     listDueForReminder(before: Date): Promise<BankMovementRecord[]>;
     markNotified(id: string, at: Date): Promise<void>;

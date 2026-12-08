@@ -57,6 +57,7 @@ function makeRepo() {
         findMany: vi.fn(),
         update: vi.fn(),
         updateMany: vi.fn(),
+        groupBy: vi.fn(),
     };
     return {
         model,
@@ -249,6 +250,47 @@ describe('BankMovementPrismaRepository', () => {
             direction: 'OUT',
             amount: 500,
             occurredAt: { gte: from, lte: to },
+        });
+    });
+
+    describe('listResolvedTransferCandidates', () => {
+        const query = {
+            direction: 'OUT' as const,
+            amount: 50000,
+            from: new Date('2026-12-03T00:00:00Z'),
+            to: new Date('2026-12-07T00:00:00Z'),
+            transferAccountId: 'cashA',
+        };
+
+        it('filtra empresa, outras conexões, resolvidas com lançamento, conta escolhida, sentido, valor e janela', async () => {
+            const { repo, model } = makeRepo();
+            model.findMany.mockResolvedValue([]);
+            await repo.listResolvedTransferCandidates('c1', 'i1', query);
+            expect(model.findMany.mock.calls[0][0].where).toEqual({
+                companyId: 'c1',
+                connectionId: { not: 'i1' },
+                status: 'JOURNALED',
+                journalId: { not: null },
+                transferAccountId: 'cashA',
+                direction: 'OUT',
+                amount: 500,
+                occurredAt: { gte: query.from, lte: query.to },
+            });
+            expect(model.groupBy).not.toHaveBeenCalled();
+        });
+
+        it('descarta quem tem lançamento partilhado com outra movimentação', async () => {
+            const { repo, model } = makeRepo();
+            model.findMany.mockResolvedValue([
+                { ...row, id: 'free', journalId: 'j1' },
+                { ...row, id: 'paired', journalId: 'j2' },
+            ]);
+            model.groupBy.mockResolvedValue([
+                { journalId: 'j1', _count: { _all: 1 } },
+                { journalId: 'j2', _count: { _all: 2 } },
+            ]);
+            const found = await repo.listResolvedTransferCandidates('c1', 'i1', query);
+            expect(found.map(item => item.id)).toEqual(['free']);
         });
     });
 });

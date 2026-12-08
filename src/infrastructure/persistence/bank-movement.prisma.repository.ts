@@ -120,6 +120,36 @@ export class BankMovementPrismaRepository implements IBankMovementRepository {
         return rows.map(toRecord);
     }
 
+    async listResolvedTransferCandidates(
+        companyId: string,
+        excludeConnectionId: string,
+        query: Parameters<IBankMovementRepository['listResolvedTransferCandidates']>[2],
+    ) {
+        const rows = await this.db.bankMovement.findMany({
+            where: {
+                companyId,
+                connectionId: { not: excludeConnectionId },
+                status: 'JOURNALED',
+                journalId: { not: null },
+                transferAccountId: query.transferAccountId,
+                direction: query.direction,
+                amount: query.amount / 100,
+                occurredAt: { gte: query.from, lte: query.to },
+            },
+            orderBy: [{ occurredAt: 'asc' }, { createdAt: 'asc' }],
+        });
+        if (rows.length === 0) return [];
+        const sharing = await this.db.bankMovement.groupBy({
+            by: ['journalId'],
+            where: { journalId: { in: rows.map(row => row.journalId!) } },
+            _count: { _all: true },
+        });
+        const taken = new Set(
+            sharing.filter(group => group._count._all > 1).map(group => group.journalId),
+        );
+        return rows.filter(row => !taken.has(row.journalId)).map(toRecord);
+    }
+
     async listDueForReminder(before: Date) {
         const rows = await this.db.bankMovement.findMany({
             where: {
