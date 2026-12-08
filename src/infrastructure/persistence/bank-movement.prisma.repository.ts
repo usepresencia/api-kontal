@@ -6,11 +6,10 @@ import type {
     IBankMovementRepository,
     MovementResolution,
 } from '@/domain/banking/bank-movement.repository.interface.js';
+import { toCents, toDecimal } from './money.mapper.js';
 import { PrismaService } from './prisma.service.js';
 
 type Row = Prisma.BankMovementGetPayload<object>;
-
-const toCents = (value: Prisma.Decimal) => Math.round(Number(value) * 100);
 
 const toRecord = (row: Row): BankMovementRecord => ({
     id: row.id,
@@ -55,7 +54,7 @@ export class BankMovementPrismaRepository implements IBankMovementRepository {
                     externalId: movement.externalId,
                     direction: movement.direction,
                     kind: movement.kind,
-                    amount: movement.amount / 100,
+                    amount: toDecimal(movement.amount),
                     occurredAt: movement.occurredAt,
                     method: movement.method,
                     counterpartyName: movement.counterparty.name,
@@ -112,7 +111,7 @@ export class BankMovementPrismaRepository implements IBankMovementRepository {
                 status: 'PENDING',
                 pendingReason: 'TRANSFER_ACCOUNT_NEEDED',
                 direction: query.direction,
-                amount: query.amount / 100,
+                amount: toDecimal(query.amount),
                 occurredAt: { gte: query.from, lte: query.to },
             },
             orderBy: [{ occurredAt: 'asc' }, { createdAt: 'asc' }],
@@ -133,7 +132,7 @@ export class BankMovementPrismaRepository implements IBankMovementRepository {
                 journalId: { not: null },
                 transferAccountId: query.transferAccountId,
                 direction: query.direction,
-                amount: query.amount / 100,
+                amount: toDecimal(query.amount),
                 occurredAt: { gte: query.from, lte: query.to },
             },
             orderBy: [{ occurredAt: 'asc' }, { createdAt: 'asc' }],

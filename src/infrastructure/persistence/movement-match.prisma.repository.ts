@@ -3,9 +3,8 @@ import type {
     IMovementMatchRepository,
     OpenTitleCandidate,
 } from '@/domain/banking/movement-match.repository.interface.js';
+import { toCents } from './money.mapper.js';
 import { PrismaService } from './prisma.service.js';
-
-const toCents = (value: unknown) => Math.round(Number(value) * 100);
 
 @Injectable()
 export class MovementMatchPrismaRepository implements IMovementMatchRepository {
