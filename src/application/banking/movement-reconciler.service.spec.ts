@@ -86,6 +86,10 @@ function memoryMovements() {
                     pendingReason: patch.pendingReason ?? null,
                     ...(patch.titleId === undefined ? {} : { titleId: patch.titleId }),
                     ...(patch.entryId === undefined ? {} : { entryId: patch.entryId }),
+                    ...(patch.journalId === undefined ? {} : { journalId: patch.journalId }),
+                    ...(patch.transferAccountId === undefined
+                        ? {}
+                        : { transferAccountId: patch.transferAccountId }),
                     ...(patch.suggestions === undefined ? {} : { suggestions: patch.suggestions }),
                 });
                 return Promise.resolve(true);
@@ -103,6 +107,7 @@ function setup(
         createEntry?: () => Promise<unknown>;
         createAndSettle?: () => Promise<{ titleId: string }>;
         journalFee?: () => Promise<{ journalId: string }>;
+        transferMatch?: () => Promise<unknown>;
     } = {},
 ) {
     const movements = memoryMovements();
@@ -131,6 +136,9 @@ function setup(
     const feeJournaler = {
         journal: vi.fn(options.journalFee ?? (() => Promise.resolve({ journalId: 'j1' }))),
     };
+    const transferMatcher = {
+        match: vi.fn(options.transferMatch ?? (() => Promise.resolve({ status: 'NONE' }))),
+    };
     const reconciler = new MovementReconciler(
         movements as never,
         charges as never,
@@ -140,6 +148,7 @@ function setup(
         suggester as never,
         notifier as never,
         feeJournaler as never,
+        transferMatcher as never,
     );
     return {
         reconciler,
@@ -151,6 +160,7 @@ function setup(
         suggester,
         notifier,
         feeJournaler,
+        transferMatcher,
     };
 }
 
@@ -206,6 +216,71 @@ describe('MovementReconciler', () => {
             expect(notifier.notify).toHaveBeenCalledTimes(1);
             expect(createEntry.execute).not.toHaveBeenCalled();
             expect(titleCreator.createAndSettle).not.toHaveBeenCalled();
+        });
+
+        it('com a ponta oposta casada fica JOURNALED sem pendência nem aviso', async () => {
+            const { reconciler, movements, transferMatcher, notifier } = setup({
+                transferMatch: () =>
+                    Promise.resolve({ status: 'MATCHED', journalId: 'j1', counterpartId: 'm9' }),
+            });
+            const result = await reconciler.reconcile(
+                connection,
+                movement({ kind: 'TRANSFER', direction: 'IN' }),
+            );
+            expect(result).toEqual({ status: 'JOURNALED', movementId: 'm1' });
+            expect(transferMatcher.match).toHaveBeenCalledWith(
+                connection,
+                expect.objectContaining({ id: 'm1' }),
+            );
+            expect(notifier.notify).not.toHaveBeenCalled();
+            expect(only(movements).status).toBe('RECEIVED');
+        });
+
+        it('duas pontas possíveis ficam PENDING/AMBIGUOUS com contas sugeridas', async () => {
+            const { reconciler, movements, suggester } = setup({
+                transferMatch: () => Promise.resolve({ status: 'AMBIGUOUS' }),
+            });
+            await reconciler.reconcile(connection, movement({ kind: 'TRANSFER' }));
+            expect(only(movements)).toMatchObject({
+                status: 'PENDING',
+                pendingReason: 'AMBIGUOUS',
+            });
+            expect(suggester.suggest.mock.calls[0][4]).toEqual({ transferFor: connection });
+        });
+
+        it('outra execução ter pego a ponta devolve DUPLICATE sem pendência', async () => {
+            const { reconciler, notifier } = setup({
+                transferMatch: () => Promise.resolve({ status: 'DUPLICATE' }),
+            });
+            const result = await reconciler.reconcile(connection, movement({ kind: 'TRANSFER' }));
+            expect(result).toEqual({ status: 'DUPLICATE' });
+            expect(notifier.notify).not.toHaveBeenCalled();
+        });
+
+        it('bloqueio do razão no casamento deixa a ponta PENDING com o motivo', async () => {
+            const { reconciler, movements } = setup({
+                transferMatch: () =>
+                    Promise.reject(new DomainError(ErrorCode.PERIOD_CLOSED, 'Período fechado')),
+            });
+            const result = await reconciler.reconcile(connection, movement({ kind: 'TRANSFER' }));
+            expect(result).toMatchObject({ status: 'PENDING' });
+            expect(only(movements)).toMatchObject({
+                status: 'PENDING',
+                pendingReason: 'PERIOD_CLOSED',
+            });
+        });
+
+        it('erro inesperado no casamento deixa SETTLEMENT_BLOCKED e relança', async () => {
+            const { reconciler, movements } = setup({
+                transferMatch: () => Promise.reject(new Error('banco fora')),
+            });
+            await expect(
+                reconciler.reconcile(connection, movement({ kind: 'TRANSFER' })),
+            ).rejects.toThrow('banco fora');
+            expect(only(movements)).toMatchObject({
+                status: 'PENDING',
+                pendingReason: 'SETTLEMENT_BLOCKED',
+            });
         });
 
         it('saída para o CNPJ de outra empresa segue o fluxo de pagamento', async () => {

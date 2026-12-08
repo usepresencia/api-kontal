@@ -228,4 +228,27 @@ describe('BankMovementPrismaRepository', () => {
             transferAccountId: 'a1',
         });
     });
+
+    it('listOpenTransferCandidates filtra empresa, outras conexões, pendentes de conta, sentido, valor e janela', async () => {
+        const { repo, model } = makeRepo();
+        model.findMany.mockResolvedValue([row]);
+        const from = new Date('2026-12-03T00:00:00Z');
+        const to = new Date('2026-12-07T00:00:00Z');
+        const found = await repo.listOpenTransferCandidates('c1', 'i1', {
+            direction: 'OUT',
+            amount: 50000,
+            from,
+            to,
+        });
+        expect(found).toHaveLength(1);
+        expect(model.findMany.mock.calls[0][0].where).toEqual({
+            companyId: 'c1',
+            connectionId: { not: 'i1' },
+            status: 'PENDING',
+            pendingReason: 'TRANSFER_ACCOUNT_NEEDED',
+            direction: 'OUT',
+            amount: 500,
+            occurredAt: { gte: from, lte: to },
+        });
+    });
 });

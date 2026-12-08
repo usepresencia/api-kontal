@@ -1,7 +1,9 @@
 import type { MovementSuggestions } from './movement-suggestions.js';
+import type { Cents } from '@/domain/money.js';
 import type {
     BankConnectionRef,
     BankMovementRecord,
+    MovementDirection,
     MovementKind,
     MovementStatus,
     NormalizedMovement,
@@ -40,6 +42,15 @@ export interface IBankMovementRepository {
     listByStatus(companyId: string, status: MovementStatus): Promise<BankMovementRecord[]>;
     /** Movimentações `PENDING` da conexão do tipo, as mais antigas primeiro. */
     listPendingByKind(connectionId: string, kind: MovementKind): Promise<BankMovementRecord[]>;
+    /**
+     * Pontas de transferência pendentes de escolha de conta (`TRANSFER_ACCOUNT_NEEDED`) de outras
+     * conexões da empresa, no sentido, valor exato e janela de datas pedidos.
+     */
+    listOpenTransferCandidates(
+        companyId: string,
+        excludeConnectionId: string,
+        query: { direction: MovementDirection; amount: Cents; from: Date; to: Date },
+    ): Promise<BankMovementRecord[]>;
     /** Pendências de empresas ativas nunca avisadas ou avisadas antes do limite. */
     listDueForReminder(before: Date): Promise<BankMovementRecord[]>;
     markNotified(id: string, at: Date): Promise<void>;

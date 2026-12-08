@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { BankFeeJournaler } from '@/application/banking/bank-fee-journaler.service.js';
 import { BankTitleCreator } from '@/application/banking/bank-title-creator.service.js';
 import { MovementPendingNotifier } from '@/application/banking/movement-pending-notifier.service.js';
+import { TransferMatcher } from '@/application/banking/transfer-matcher.service.js';
 import { MovementSuggester } from '@/application/banking/movement-suggester.service.js';
 import { CreateEntryService } from '@/application/ledger/entries/create-entry.service.js';
 import {
@@ -44,6 +45,7 @@ export class MovementReconciler {
         private readonly suggester: MovementSuggester,
         private readonly notifier: MovementPendingNotifier,
         private readonly feeJournaler: BankFeeJournaler,
+        private readonly transferMatcher: TransferMatcher,
     ) {}
 
     /** Registra a movimentação e a concilia com um título; sem título certo, deixa pendente. */
@@ -79,7 +81,7 @@ export class MovementReconciler {
         if (record.kind === 'FEE' && record.direction === 'OUT')
             return this.journalFee(connection, record);
         if (record.kind === 'REFUND') return this.parkWithoutSuggestions(record, 'REFUND');
-        if (await this.isTransfer(record)) return this.parkTransfer(connection, record);
+        if (await this.isTransfer(record)) return this.routeTransfer(connection, record);
         if (record.kind !== 'PAYMENT')
             return this.parkWithoutSuggestions(record, 'UNSUPPORTED_KIND');
         const linked =
@@ -97,10 +99,38 @@ export class MovementReconciler {
         return document === (await this.match.companyDocument(record.companyId));
     }
 
-    /** Transferência sem par: fica pendente com contas de ativo como sugestão. */
+    /**
+     * Transferência: casa com a ponta oposta de outro banco da empresa; sem par fica pendente com
+     * contas de ativo como sugestão, e com mais de um par possível, como ambígua.
+     */
+    private async routeTransfer(
+        connection: BankConnectionRef,
+        record: BankMovementRecord,
+    ): Promise<ReconcileResult> {
+        let match;
+        try {
+            match = await this.transferMatcher.match(connection, record);
+        } catch (error) {
+            const reason =
+                error instanceof DomainError ? blockerReason(error) : 'SETTLEMENT_BLOCKED';
+            await this.parkTransfer(connection, record, reason);
+            if (error instanceof DomainError) return { status: 'PENDING', movementId: record.id };
+            throw error;
+        }
+        if (match.status === 'MATCHED') return { status: 'JOURNALED', movementId: record.id };
+        if (match.status === 'DUPLICATE') return { status: 'DUPLICATE' };
+        return this.parkTransfer(
+            connection,
+            record,
+            match.status === 'AMBIGUOUS' ? 'AMBIGUOUS' : 'TRANSFER_ACCOUNT_NEEDED',
+        );
+    }
+
+    /** Deixa a transferência pendente, com contas de ativo como sugestão. */
     private async parkTransfer(
         connection: BankConnectionRef,
         record: BankMovementRecord,
+        pendingReason: PendingReason,
     ): Promise<ReconcileResult> {
         const suggestions = await this.suggester.suggest(
             record.companyId,
@@ -111,10 +141,12 @@ export class MovementReconciler {
         );
         await this.movements.resolve(record.id, 'RECEIVED', {
             status: 'PENDING',
-            pendingReason: 'TRANSFER_ACCOUNT_NEEDED',
+            pendingReason,
+            transferAccountId: null,
+            journalId: null,
             suggestions,
         });
-        return this.alert(record, 'TRANSFER_ACCOUNT_NEEDED');
+        return this.alert(record, pendingReason);
     }
 
     /** Tarifa: lança D tarifas / C caixa e marca JOURNALED; sem conta de tarifas, fica pendente. */
