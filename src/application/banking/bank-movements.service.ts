@@ -12,13 +12,12 @@ import {
     BANK_MOVEMENT_REPOSITORY,
     type IBankMovementRepository,
 } from '@/domain/banking/bank-movement.repository.interface.js';
+import { formatMoney } from '@/domain/money.js';
 import type { PaymentMethod } from '@/domain/entities/entry.entity.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import type { ITitleReadRepository } from '@/domain/repositories/title-read.repository.interface.js';
 import { TITLE_READ_REPOSITORY } from '@/infrastructure/persistence/persistence.tokens.js';
-
-const reais = (cents: number) => (cents / 100).toFixed(2);
 
 /** Meio de pagamento da baixa: o informado pelo dono ou, na falta, o que o banco trouxe. */
 function methodOf(record: BankMovementRecord, options: MovementDecisionOptions): PaymentMethod {
@@ -54,7 +53,7 @@ export class BankMovementsService {
         return rows.map(row => ({
             id: row.id,
             occurredAt: row.occurredAt.toISOString(),
-            amount: reais(row.amount),
+            amount: formatMoney(row.amount),
             direction: row.direction,
             kind: row.kind,
             method: row.method,
@@ -66,7 +65,7 @@ export class BankMovementsService {
                 accounts: row.suggestions.accounts ?? [],
                 titles: row.suggestions.titles.map(title => ({
                     ...title,
-                    remaining: reais(title.remaining),
+                    remaining: formatMoney(title.remaining),
                 })),
             },
         }));
