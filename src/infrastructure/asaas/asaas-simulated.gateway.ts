@@ -6,10 +6,12 @@ import { CLOCK } from '@/infrastructure/time/time.tokens.js';
 import type {
     AsaasBillingType,
     AsaasCredentials,
+    AsaasCustomer,
     AsaasCustomerInput,
     AsaasPayment,
     AsaasPaymentInput,
     AsaasPaymentPatch,
+    AsaasStatementLine,
     IAsaasGateway,
 } from '@/domain/asaas/asaas-gateway.port.js';
 
@@ -26,6 +28,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
 @Injectable()
 export class AsaasSimulatedGateway implements IAsaasGateway {
     private readonly payments = new Map<string, AsaasPayment>();
+    private readonly customers = new Map<string, AsaasCustomer>();
     private readonly clock: IClock;
 
     constructor(@Optional() @Inject(CLOCK) clock?: IClock) {
@@ -48,8 +51,40 @@ export class AsaasSimulatedGateway implements IAsaasGateway {
         return Promise.resolve();
     }
 
-    createCustomer(_credentials: AsaasCredentials, _input: AsaasCustomerInput) {
-        return Promise.resolve({ id: `cus_${randomUUID()}` });
+    createCustomer(_credentials: AsaasCredentials, input: AsaasCustomerInput) {
+        const id = `cus_${randomUUID()}`;
+        this.customers.set(id, { id, name: input.name, document: input.document });
+        return Promise.resolve({ id });
+    }
+
+    getCustomer(_credentials: AsaasCredentials, id: string) {
+        const customer = this.customers.get(id);
+        if (!customer) return Promise.reject(new Error('Cliente não encontrado.'));
+        return Promise.resolve(customer);
+    }
+
+    /** Extrato com um recebimento por cobrança paga dentro da janela. */
+    listStatement(_credentials: AsaasCredentials, since: Date, until: Date) {
+        const from = since.toISOString().slice(0, 10);
+        const to = until.toISOString().slice(0, 10);
+        const lines: AsaasStatementLine[] = [...this.payments.values()]
+            .filter(
+                payment =>
+                    payment.status === 'RECEIVED' &&
+                    payment.paymentDate !== null &&
+                    payment.paymentDate >= from &&
+                    payment.paymentDate <= to,
+            )
+            .map(payment => ({
+                id: `ftn_${payment.id}`,
+                value: payment.value,
+                type: 'PAYMENT_RECEIVED',
+                date: payment.paymentDate ?? from,
+                description: 'Cobrança recebida',
+                paymentId: payment.id,
+                transferId: null,
+            }));
+        return Promise.resolve(lines);
     }
 
     createPayment(_credentials: AsaasCredentials, input: AsaasPaymentInput) {
