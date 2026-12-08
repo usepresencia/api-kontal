@@ -41,6 +41,7 @@ const suggestions = {
         { id: 't9', description: 'Mensalidade', remaining: 5000, expirationDate: '2026-11-20' },
     ],
     presets: [{ id: 'p1', name: 'Mensalidade', usedByPayer: true }],
+    accounts: [],
 };
 
 /** Repositório de movimentações em memória, com a mesma troca condicional do real. */
@@ -61,6 +62,8 @@ function memoryMovements() {
                 pendingReason: null,
                 titleId: null,
                 entryId: null,
+                journalId: null,
+                transferAccountId: null,
                 suggestions: null,
                 notifiedAt: null,
                 resolvedById: null,
@@ -115,6 +118,7 @@ function setup(
                     : { id: 'party1', defaultPresetId: options.defaultPresetId ?? null },
             ),
         openTitlesByDocument: vi.fn().mockResolvedValue(options.titles ?? []),
+        companyDocument: vi.fn().mockResolvedValue('45723174000110'),
     };
     const createEntry = { execute: vi.fn(options.createEntry ?? (() => Promise.resolve({}))) };
     const titleCreator = {
@@ -161,18 +165,66 @@ describe('MovementReconciler', () => {
         expect(createEntry.execute).not.toHaveBeenCalled();
     });
 
-    it.each([
-        ['estorno', { kind: 'REFUND' as const, direction: 'OUT' as const }],
-        ['transferência', { kind: 'TRANSFER' as const, direction: 'OUT' as const }],
-    ])('%s fica PENDING/UNSUPPORTED_KIND', async (_name, patch) => {
+    it('tipo sem tratamento fica PENDING/UNSUPPORTED_KIND', async () => {
         const { reconciler, movements, createEntry } = setup();
-        const result = await reconciler.reconcile(connection, movement(patch));
-        expect(result).toMatchObject({ status: 'PENDING' });
+        await reconciler.reconcile(connection, movement({ kind: 'OTHER' }));
         expect(only(movements)).toMatchObject({
             status: 'PENDING',
             pendingReason: 'UNSUPPORTED_KIND',
         });
         expect(createEntry.execute).not.toHaveBeenCalled();
+    });
+
+    it('estorno fica PENDING/REFUND e nunca lança', async () => {
+        const { reconciler, movements, createEntry, titleCreator, feeJournaler } = setup();
+        await reconciler.reconcile(connection, movement({ kind: 'REFUND', direction: 'OUT' }));
+        expect(only(movements)).toMatchObject({ status: 'PENDING', pendingReason: 'REFUND' });
+        expect(createEntry.execute).not.toHaveBeenCalled();
+        expect(titleCreator.createAndSettle).not.toHaveBeenCalled();
+        expect(feeJournaler.journal).not.toHaveBeenCalled();
+    });
+
+    describe('transferências', () => {
+        const ownCompany = { name: 'Empresa', document: '45723174000110' };
+
+        it.each([
+            ['entrada TRANSFER', { kind: 'TRANSFER' as const, direction: 'IN' as const }],
+            ['saída TRANSFER', { kind: 'TRANSFER' as const, direction: 'OUT' as const }],
+            [
+                'saída para o CNPJ da própria empresa',
+                { kind: 'PAYMENT' as const, direction: 'OUT' as const, counterparty: ownCompany },
+            ],
+        ])('%s fica PENDING/TRANSFER_ACCOUNT_NEEDED com contas sugeridas', async (_n, patch) => {
+            const { reconciler, movements, suggester, notifier, createEntry, titleCreator } =
+                setup();
+            await reconciler.reconcile(connection, movement(patch));
+            expect(only(movements)).toMatchObject({
+                status: 'PENDING',
+                pendingReason: 'TRANSFER_ACCOUNT_NEEDED',
+            });
+            expect(suggester.suggest.mock.calls[0][4]).toEqual({ transferFor: connection });
+            expect(notifier.notify).toHaveBeenCalledTimes(1);
+            expect(createEntry.execute).not.toHaveBeenCalled();
+            expect(titleCreator.createAndSettle).not.toHaveBeenCalled();
+        });
+
+        it('saída para o CNPJ de outra empresa segue o fluxo de pagamento', async () => {
+            const { reconciler, movements } = setup({ hasParty: false });
+            await reconciler.reconcile(
+                connection,
+                movement({
+                    direction: 'OUT',
+                    counterparty: { name: 'Outra', document: '99888777000166' },
+                }),
+            );
+            expect(only(movements)).toMatchObject({ pendingReason: 'PAYER_UNKNOWN' });
+        });
+
+        it('entrada de pagamento com o CNPJ da própria empresa não é transferência', async () => {
+            const { reconciler, movements } = setup({ hasParty: false });
+            await reconciler.reconcile(connection, movement({ counterparty: ownCompany }));
+            expect(only(movements)).toMatchObject({ pendingReason: 'PAYER_UNKNOWN' });
+        });
     });
 
     it('cobrança do Kontal já baixada liga-se ao lançamento existente, sem novo lançamento', async () => {

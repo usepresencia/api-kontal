@@ -15,6 +15,8 @@ export interface MovementResolution {
     /** Omitido mantém o valor; null o apaga. */
     titleId?: string | null;
     entryId?: string | null;
+    journalId?: string | null;
+    transferAccountId?: string | null;
     pendingReason?: PendingReason | null;
     suggestions?: MovementSuggestions | null;
     /** Quem decidiu; grava também o momento da decisão. */

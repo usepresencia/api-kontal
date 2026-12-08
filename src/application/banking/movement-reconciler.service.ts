@@ -78,12 +78,43 @@ export class MovementReconciler {
     ): Promise<ReconcileResult> {
         if (record.kind === 'FEE' && record.direction === 'OUT')
             return this.journalFee(connection, record);
+        if (record.kind === 'REFUND') return this.parkWithoutSuggestions(record, 'REFUND');
+        if (await this.isTransfer(record)) return this.parkTransfer(connection, record);
         if (record.kind !== 'PAYMENT')
             return this.parkWithoutSuggestions(record, 'UNSUPPORTED_KIND');
         const linked =
             record.direction === 'IN' ? await this.linkToCharge(connection, record) : null;
         if (linked) return linked;
         return this.conciliateByPayer(connection, record);
+    }
+
+    /** Transferência do banco, ou saída cujo favorecido é a própria empresa. */
+    private async isTransfer(record: BankMovementRecord): Promise<boolean> {
+        if (record.kind === 'TRANSFER') return true;
+        if (record.kind !== 'PAYMENT' || record.direction !== 'OUT') return false;
+        const document = record.counterparty.document;
+        if (!document) return false;
+        return document === (await this.match.companyDocument(record.companyId));
+    }
+
+    /** Transferência sem par: fica pendente com contas de ativo como sugestão. */
+    private async parkTransfer(
+        connection: BankConnectionRef,
+        record: BankMovementRecord,
+    ): Promise<ReconcileResult> {
+        const suggestions = await this.suggester.suggest(
+            record.companyId,
+            record.counterparty.document,
+            record.amount,
+            titleTypeOf(record.direction),
+            { transferFor: connection },
+        );
+        await this.movements.resolve(record.id, 'RECEIVED', {
+            status: 'PENDING',
+            pendingReason: 'TRANSFER_ACCOUNT_NEEDED',
+            suggestions,
+        });
+        return this.alert(record, 'TRANSFER_ACCOUNT_NEEDED');
     }
 
     /** Tarifa: lança D tarifas / C caixa e marca JOURNALED; sem conta de tarifas, fica pendente. */

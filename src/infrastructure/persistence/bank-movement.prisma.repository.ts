@@ -30,6 +30,8 @@ const toRecord = (row: Row): BankMovementRecord => ({
     pendingReason: row.pendingReason,
     titleId: row.titleId,
     entryId: row.entryId,
+    journalId: row.journalId,
+    transferAccountId: row.transferAccountId,
     suggestions: row.suggestions as unknown as MovementSuggestions | null,
     notifiedAt: row.notifiedAt,
     resolvedById: row.resolvedById,
@@ -121,6 +123,8 @@ export class BankMovementPrismaRepository implements IBankMovementRepository {
                 status: patch.status,
                 titleId: patch.titleId,
                 entryId: patch.entryId,
+                journalId: patch.journalId,
+                transferAccountId: patch.transferAccountId,
                 pendingReason: patch.pendingReason ?? null,
                 ...(patch.suggestions === undefined
                     ? {}

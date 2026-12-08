@@ -22,7 +22,9 @@ export type PendingReason =
     | 'PERIOD_CLOSED'
     | 'SETTLEMENT_BLOCKED'
     | 'NO_DEFAULT_PRESET'
-    | 'FEE_ACCOUNT_MISSING';
+    | 'FEE_ACCOUNT_MISSING'
+    | 'TRANSFER_ACCOUNT_NEEDED'
+    | 'REFUND';
 
 /** Movimentação do banco já traduzida para o vocabulário do Kontal, igual para qualquer banco. */
 export interface NormalizedMovement {
@@ -57,6 +59,10 @@ export interface BankMovementRecord extends NormalizedMovement {
     pendingReason: PendingReason | null;
     titleId: string | null;
     entryId: string | null;
+    /** Lançamento de transferência a que a movimentação pertence; as duas pontas partilham o mesmo. */
+    journalId: string | null;
+    /** Conta do outro lado da transferência, escolhida pelo dono. */
+    transferAccountId: string | null;
     suggestions: MovementSuggestions | null;
     /** Quando o dono foi avisado da pendência pela última vez. */
     notifiedAt: Date | null;

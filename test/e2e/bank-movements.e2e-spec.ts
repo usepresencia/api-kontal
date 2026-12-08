@@ -400,3 +400,62 @@ describe('conciliação bancária: tarifas', () => {
         expect(await journals(movement.id)).toHaveLength(0);
     });
 });
+
+describe('conciliação bancária: transferências e estornos', () => {
+    const today = () => new Date().toISOString().slice(0, 10);
+
+    it('saída para o CNPJ da própria empresa fica pendente com contas de ativo sugeridas', async () => {
+        const savings = await db().billingAccount.create({
+            data: {
+                billingPlanId: seed.plan.id,
+                code: '1.3',
+                sortKey: '1.3',
+                level: 2,
+                name: 'Aplicação financeira',
+                accountType: 'ANALYTIC',
+                nature: 'ASSET',
+            },
+        });
+        const titleId = await openTitle();
+        const { transferId } = resolve(AsaasSimulatedGateway).simulateTransfer({
+            value: 150,
+            date: today(),
+            recipient: { name: 'Empresa', document: seed.company.cnpj },
+        });
+        await resolve(BankSyncService).run(new Date());
+        const movement = await db().bankMovement.findFirstOrThrow({
+            where: { companyId: seed.company.id, externalId: `ftn_${transferId}` },
+        });
+        expect(movement).toMatchObject({
+            direction: 'OUT',
+            status: 'PENDING',
+            pendingReason: 'TRANSFER_ACCOUNT_NEEDED',
+            titleId: null,
+            entryId: null,
+        });
+        const accounts = (movement.suggestions as { accounts: Array<{ id: string }> }).accounts;
+        expect(accounts.map(account => account.id)).toEqual([savings.id]);
+        expect(await entries(titleId)).toBe(0);
+        expect(await db().title.count({ where: { companyId: seed.company.id } })).toBe(1);
+    });
+
+    it('estorno fica pendente como REFUND, nada é lançado e ignorar funciona', async () => {
+        const { lineId } = resolve(AsaasSimulatedGateway).simulateRefund({
+            value: 80,
+            date: today(),
+        });
+        await resolve(BankSyncService).run(new Date());
+        const movement = await db().bankMovement.findFirstOrThrow({
+            where: { companyId: seed.company.id, externalId: lineId },
+        });
+        expect(movement).toMatchObject({ status: 'PENDING', pendingReason: 'REFUND' });
+        expect(await db().journalEntry.count({ where: { companyId: seed.company.id } })).toBe(0);
+        await api()
+            .post(`/api/v1/company/bank-movements/${movement.id}/ignore`)
+            .set(await asAdmin())
+            .expect(204);
+        expect(
+            (await db().bankMovement.findUniqueOrThrow({ where: { id: movement.id } })).status,
+        ).toBe('IGNORED');
+    });
+});

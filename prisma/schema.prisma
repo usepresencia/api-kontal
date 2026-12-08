@@ -717,6 +717,8 @@ enum BankMovementPendingReason {
   SETTLEMENT_BLOCKED
   NO_DEFAULT_PRESET
   FEE_ACCOUNT_MISSING
+  TRANSFER_ACCOUNT_NEEDED
+  REFUND
 }
 
 model BankMovement {
@@ -738,6 +740,8 @@ model BankMovement {
   pendingReason     BankMovementPendingReason?
   titleId           String?
   entryId           String?
+  journalId         String?
+  transferAccountId String?
   suggestions       Json?
   notifiedAt        DateTime?
   resolvedById      String?

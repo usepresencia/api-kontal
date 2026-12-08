@@ -97,4 +97,15 @@ describe('MovementPendingNotifier', () => {
             }),
         );
     });
+
+    it.each([
+        ['TRANSFER_ACCOUNT_NEEDED' as const, 'transferência: escolha a conta do outro lado'],
+        ['REFUND' as const, 'estorno ou devolução: decida o que fazer'],
+    ])('o motivo %s sai em português no aviso', async (pendingReason, text) => {
+        const { notifier, schedule } = setup();
+        await notifier.notify(movement({ pendingReason }), now);
+        expect(schedule.enqueue).toHaveBeenCalledWith(
+            expect.objectContaining({ description: expect.stringContaining(text) }),
+        );
+    });
 });

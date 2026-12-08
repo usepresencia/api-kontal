@@ -11,7 +11,24 @@ export interface OpenTitleCandidate {
     description: string;
 }
 
+/** Conta de ativo candidata ao outro lado de uma transferência. */
+export interface TransferAccountCandidate {
+    id: string;
+    name: string;
+    code: string;
+}
+
 export interface IMovementMatchRepository {
+    /** CNPJ da empresa, só dígitos; null se a empresa não existe. */
+    companyDocument(companyId: string): Promise<string | null>;
+    /**
+     * Contas analíticas, ativas e de ativo do plano da conta indicada, sem ela e sem as contas de
+     * controle de títulos.
+     */
+    transferAccounts(
+        companyId: string,
+        excludeAccountId: string,
+    ): Promise<TransferAccountCandidate[]>;
     /**
      * Contraparte da empresa com esse CPF/CNPJ (só dígitos), com o histórico padrão dela. Para
      * `INCOME` só vale cliente ou ambos; para `EXPENSE`, fornecedor ou ambos.

@@ -105,6 +105,21 @@ export class AsaasSimulatedGateway implements IAsaasGateway {
         return { lineId };
     }
 
+    /** Registra um estorno no extrato (valor negativo) e devolve o id da linha. */
+    simulateRefund(input: { value: number; date: string }): { lineId: string } {
+        const lineId = `ftn_${randomUUID()}`;
+        this.transferLines.push({
+            id: lineId,
+            value: -Math.abs(input.value),
+            type: 'PAYMENT_REFUND',
+            date: input.date,
+            description: 'Estorno simulado',
+            paymentId: null,
+            transferId: null,
+        });
+        return { lineId };
+    }
+
     getTransferRecipient(_credentials: AsaasCredentials, transferId: string) {
         return Promise.resolve(this.transfers.get(transferId) ?? null);
     }

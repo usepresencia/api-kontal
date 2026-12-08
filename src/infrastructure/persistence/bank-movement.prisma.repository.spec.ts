@@ -42,6 +42,8 @@ const row = {
     pendingReason: null,
     titleId: null,
     entryId: null,
+    journalId: null,
+    transferAccountId: null,
     suggestions: null,
     notifiedAt: null,
     resolvedById: null,
@@ -197,7 +199,7 @@ describe('BankMovementPrismaRepository', () => {
     it('resolve grava as sugestões e, com quem decidiu, também o momento', async () => {
         const { repo, model } = makeRepo();
         model.updateMany.mockResolvedValue({ count: 1 });
-        const suggestions = { titles: [], presets: [] };
+        const suggestions = { titles: [], presets: [], accounts: [] };
         await repo.resolve('m1', 'RECEIVED', { status: 'PENDING', suggestions });
         expect(model.updateMany.mock.calls[0][0].data).toMatchObject({ suggestions });
         expect(model.updateMany.mock.calls[0][0].data).not.toHaveProperty('resolvedAt');
@@ -205,6 +207,25 @@ describe('BankMovementPrismaRepository', () => {
         expect(model.updateMany.mock.calls[1][0].data).toMatchObject({
             resolvedById: 'u1',
             resolvedAt: expect.any(Date),
+        });
+    });
+
+    it('lê journalId e transferAccountId e os grava no resolve', async () => {
+        const { repo, model } = makeRepo();
+        model.findFirst.mockResolvedValue({ ...row, journalId: 'j1', transferAccountId: 'a1' });
+        expect(await repo.findById('c1', 'm1')).toMatchObject({
+            journalId: 'j1',
+            transferAccountId: 'a1',
+        });
+        model.updateMany.mockResolvedValue({ count: 1 });
+        await repo.resolve('m1', 'PENDING', {
+            status: 'JOURNALED',
+            journalId: 'j1',
+            transferAccountId: 'a1',
+        });
+        expect(model.updateMany.mock.calls[0][0].data).toMatchObject({
+            journalId: 'j1',
+            transferAccountId: 'a1',
         });
     });
 });
