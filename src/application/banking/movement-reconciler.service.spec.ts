@@ -1,0 +1,266 @@
+import type { TitleChargeRecord } from '@/domain/asaas/title-charge.repository.interface.js';
+import type {
+    BankConnectionRef,
+    BankMovementRecord,
+    NormalizedMovement,
+} from '@/domain/banking/bank-movement.js';
+import { DomainError } from '@/domain/errors/domain-error.js';
+import { ErrorCode } from '@/domain/errors/error-codes.js';
+import { MovementReconciler } from './movement-reconciler.service.js';
+
+const connection: BankConnectionRef = {
+    id: 'i1',
+    companyId: 'c1',
+    provider: 'ASAAS',
+    cashAccountId: 'cash1',
+};
+
+const movement = (patch: Partial<NormalizedMovement> = {}): NormalizedMovement => ({
+    externalId: 'pay_1:received',
+    direction: 'IN',
+    kind: 'PAYMENT',
+    amount: 10000,
+    occurredAt: new Date('2026-11-17T00:00:00Z'),
+    method: 'PIX',
+    counterparty: { name: 'Maria', document: '52998224725' },
+    description: 'Cobrança recebida',
+    externalPaymentId: 'pay_1',
+    ...patch,
+});
+
+const title = (id: string, remaining = 10000) => ({
+    id,
+    remaining,
+    expirationDate: new Date('2026-11-20'),
+    description: 'Mensalidade',
+});
+
+/** Repositório de movimentações em memória, com a mesma troca condicional do real. */
+function memoryMovements() {
+    const rows = new Map<string, BankMovementRecord>();
+    return {
+        rows,
+        record: vi.fn((conn: BankConnectionRef, input: NormalizedMovement) => {
+            const key = `${conn.id}|${input.externalId}`;
+            if (rows.has(key)) return Promise.resolve(null);
+            const row: BankMovementRecord = {
+                ...input,
+                id: `m${rows.size + 1}`,
+                companyId: conn.companyId,
+                connectionId: conn.id,
+                provider: conn.provider,
+                status: 'RECEIVED',
+                pendingReason: null,
+                titleId: null,
+                entryId: null,
+            };
+            rows.set(key, row);
+            return Promise.resolve(row);
+        }),
+        findByPayment: vi.fn(),
+        resolve: vi.fn(
+            (
+                id: string,
+                from: BankMovementRecord['status'],
+                patch: Partial<BankMovementRecord> & { status: BankMovementRecord['status'] },
+            ) => {
+                const row = [...rows.values()].find(item => item.id === id)!;
+                if (row.status !== from) return Promise.resolve(false);
+                Object.assign(row, {
+                    status: patch.status,
+                    pendingReason: patch.pendingReason ?? null,
+                    ...(patch.titleId === undefined ? {} : { titleId: patch.titleId }),
+                    ...(patch.entryId === undefined ? {} : { entryId: patch.entryId }),
+                });
+                return Promise.resolve(true);
+            },
+        ),
+    };
+}
+
+function setup(
+    options: {
+        charge?: Partial<TitleChargeRecord> | null;
+        hasParty?: boolean;
+        titles?: ReturnType<typeof title>[];
+        createEntry?: () => Promise<unknown>;
+    } = {},
+) {
+    const movements = memoryMovements();
+    const charges = {
+        findByPayment: vi.fn().mockResolvedValue(options.charge ?? null),
+    };
+    const match = {
+        hasParty: vi.fn().mockResolvedValue(options.hasParty ?? true),
+        openTitlesByDocument: vi.fn().mockResolvedValue(options.titles ?? []),
+    };
+    const createEntry = { execute: vi.fn(options.createEntry ?? (() => Promise.resolve({}))) };
+    const reconciler = new MovementReconciler(
+        movements as never,
+        charges as never,
+        match as never,
+        createEntry as never,
+    );
+    return { reconciler, movements, charges, match, createEntry };
+}
+
+const only = (movements: ReturnType<typeof memoryMovements>) => [...movements.rows.values()][0];
+
+describe('MovementReconciler', () => {
+    it('chegada repetida devolve DUPLICATE e não lança', async () => {
+        const { reconciler, createEntry } = setup({ titles: [title('t1')] });
+        await reconciler.reconcile(connection, movement());
+        createEntry.execute.mockClear();
+        expect(await reconciler.reconcile(connection, movement())).toEqual({ status: 'DUPLICATE' });
+        expect(createEntry.execute).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['tarifa', { kind: 'FEE' as const, direction: 'OUT' as const }],
+        ['saída de cobrança', { direction: 'OUT' as const }],
+    ])('%s fica PENDING/UNSUPPORTED_KIND', async (_name, patch) => {
+        const { reconciler, movements, createEntry } = setup();
+        const result = await reconciler.reconcile(connection, movement(patch));
+        expect(result).toMatchObject({ status: 'PENDING' });
+        expect(only(movements)).toMatchObject({
+            status: 'PENDING',
+            pendingReason: 'UNSUPPORTED_KIND',
+        });
+        expect(createEntry.execute).not.toHaveBeenCalled();
+    });
+
+    it('cobrança do Kontal já baixada liga-se ao lançamento existente, sem novo lançamento', async () => {
+        const { reconciler, movements, createEntry, charges } = setup({
+            charge: { titleId: 'tc', settledEntryId: 'e9' },
+        });
+        const result = await reconciler.reconcile(connection, movement());
+        expect(charges.findByPayment).toHaveBeenCalledWith('i1', 'pay_1');
+        expect(result).toMatchObject({ status: 'CONCILIATED' });
+        expect(only(movements)).toMatchObject({
+            status: 'CONCILIATED',
+            titleId: 'tc',
+            entryId: 'e9',
+        });
+        expect(createEntry.execute).not.toHaveBeenCalled();
+    });
+
+    it('cobrança do Kontal ainda sem baixa fica RECEIVED, a baixa por cobrança a liga depois', async () => {
+        const { reconciler, movements, createEntry } = setup({
+            charge: { titleId: 'tc', settledEntryId: null },
+        });
+        expect(await reconciler.reconcile(connection, movement())).toMatchObject({
+            status: 'RECEIVED',
+        });
+        expect(only(movements).status).toBe('RECEIVED');
+        expect(createEntry.execute).not.toHaveBeenCalled();
+    });
+
+    it('pagador sem documento fica PENDING/PAYER_UNKNOWN', async () => {
+        const { reconciler, movements } = setup();
+        await reconciler.reconcile(
+            connection,
+            movement({ counterparty: { name: 'Maria', document: null } }),
+        );
+        expect(only(movements)).toMatchObject({
+            status: 'PENDING',
+            pendingReason: 'PAYER_UNKNOWN',
+        });
+    });
+
+    it('documento que não existe no Kontal fica PENDING/PAYER_UNKNOWN', async () => {
+        const { reconciler, movements } = setup({ hasParty: false });
+        await reconciler.reconcile(connection, movement());
+        expect(only(movements)).toMatchObject({
+            status: 'PENDING',
+            pendingReason: 'PAYER_UNKNOWN',
+        });
+    });
+
+    it('um único título aberto com o mesmo saldo é baixado e a movimentação fica CONCILIATED', async () => {
+        const { reconciler, movements, createEntry, match } = setup({
+            titles: [title('t1'), title('t2', 5000)],
+        });
+        const result = await reconciler.reconcile(connection, movement());
+        expect(match.openTitlesByDocument).toHaveBeenCalledWith('c1', '52998224725', 'INCOME');
+        expect(createEntry.execute).toHaveBeenCalledTimes(1);
+        const [companyId, titleId, input] = createEntry.execute.mock.calls[0] as unknown as [
+            string,
+            string,
+            Record<string, unknown>,
+        ];
+        expect([companyId, titleId]).toEqual(['c1', 't1']);
+        expect(input).toMatchObject({
+            billingAccountId: 'cash1',
+            principal: 10000,
+            paidAt: new Date('2026-11-17T00:00:00Z'),
+            paymentMethod: 'PIX',
+            source: 'ASAAS',
+        });
+        const row = only(movements);
+        expect(row).toMatchObject({ status: 'CONCILIATED', titleId: 't1' });
+        expect(row.entryId).toBe(input.entryId);
+        expect(result).toEqual({ status: 'CONCILIATED', movementId: row.id });
+    });
+
+    it('dois títulos com o mesmo saldo ficam PENDING/AMBIGUOUS e nada é baixado', async () => {
+        const { reconciler, movements, createEntry } = setup({
+            titles: [title('t1'), title('t2')],
+        });
+        await reconciler.reconcile(connection, movement());
+        expect(only(movements)).toMatchObject({ status: 'PENDING', pendingReason: 'AMBIGUOUS' });
+        expect(createEntry.execute).not.toHaveBeenCalled();
+    });
+
+    it('nenhum título com esse saldo fica PENDING/NO_MATCH', async () => {
+        const { reconciler, movements } = setup({ titles: [title('t1', 5000)] });
+        await reconciler.reconcile(connection, movement());
+        expect(only(movements)).toMatchObject({ status: 'PENDING', pendingReason: 'NO_MATCH' });
+    });
+
+    it('meio de pagamento desconhecido não baixa: PENDING/SETTLEMENT_BLOCKED', async () => {
+        const { reconciler, movements, createEntry } = setup({ titles: [title('t1')] });
+        await reconciler.reconcile(connection, movement({ method: null }));
+        expect(only(movements)).toMatchObject({
+            status: 'PENDING',
+            pendingReason: 'SETTLEMENT_BLOCKED',
+        });
+        expect(createEntry.execute).not.toHaveBeenCalled();
+    });
+
+    it('período fechado fica PENDING/PERIOD_CLOSED e a reserva do título é desfeita', async () => {
+        const { reconciler, movements } = setup({
+            titles: [title('t1')],
+            createEntry: () =>
+                Promise.reject(new DomainError(ErrorCode.PERIOD_CLOSED, 'Período fechado')),
+        });
+        await reconciler.reconcile(connection, movement());
+        expect(only(movements)).toMatchObject({
+            status: 'PENDING',
+            pendingReason: 'PERIOD_CLOSED',
+            titleId: null,
+            entryId: null,
+        });
+    });
+
+    it('outro bloqueio do razão fica PENDING/SETTLEMENT_BLOCKED', async () => {
+        const { reconciler, movements } = setup({
+            titles: [title('t1')],
+            createEntry: () =>
+                Promise.reject(new DomainError(ErrorCode.TITLE_NOT_OPEN, 'Já baixado')),
+        });
+        await reconciler.reconcile(connection, movement());
+        expect(only(movements)).toMatchObject({
+            status: 'PENDING',
+            pendingReason: 'SETTLEMENT_BLOCKED',
+        });
+    });
+
+    it('erro inesperado devolve a movimentação para RECEIVED e propaga', async () => {
+        const { reconciler, movements } = setup({
+            titles: [title('t1')],
+            createEntry: () => Promise.reject(new Error('banco fora')),
+        });
+        await expect(reconciler.reconcile(connection, movement())).rejects.toThrow('banco fora');
+        expect(only(movements)).toMatchObject({ status: 'RECEIVED', titleId: null, entryId: null });
+    });
+});

@@ -106,6 +106,21 @@ describe('BankMovementPrismaRepository', () => {
         });
     });
 
+    it('resolve apaga o título e o lançamento quando recebe null', async () => {
+        const { repo, model } = makeRepo();
+        model.updateMany.mockResolvedValue({ count: 1 });
+        await repo.resolve('m1', 'CONCILIATED', {
+            status: 'PENDING',
+            titleId: null,
+            entryId: null,
+            pendingReason: 'PERIOD_CLOSED',
+        });
+        expect(model.updateMany.mock.calls[0][0].data).toMatchObject({
+            titleId: null,
+            entryId: null,
+        });
+    });
+
     it('findByPayment acha pelo pagamento do banco dentro da conexão', async () => {
         const { repo, model } = makeRepo();
         model.findFirst.mockResolvedValue(row);

@@ -10,8 +10,9 @@ export const BANK_MOVEMENT_REPOSITORY = Symbol('IBankMovementRepository');
 
 export interface MovementResolution {
     status: MovementStatus;
-    titleId?: string;
-    entryId?: string;
+    /** Omitido mantém o valor; null o apaga. */
+    titleId?: string | null;
+    entryId?: string | null;
     pendingReason?: PendingReason | null;
 }
 
