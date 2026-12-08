@@ -1,0 +1,121 @@
+import { Prisma } from '@prisma/client';
+import type { BankConnectionRef, NormalizedMovement } from '@/domain/banking/bank-movement.js';
+import { BankMovementPrismaRepository } from '@/infrastructure/persistence/bank-movement.prisma.repository.js';
+import type { PrismaService } from '@/infrastructure/persistence/prisma.service.js';
+
+const connection: BankConnectionRef = {
+    id: 'i1',
+    companyId: 'c1',
+    provider: 'ASAAS',
+    cashAccountId: 'a1',
+};
+
+const movement: NormalizedMovement = {
+    externalId: 'ftn_1',
+    direction: 'IN',
+    kind: 'PAYMENT',
+    amount: 9999,
+    occurredAt: new Date('2026-11-17T00:00:00Z'),
+    method: 'PIX',
+    counterparty: { name: 'Maria Exemplo', document: '52998224725' },
+    description: 'Cobrança recebida',
+    externalPaymentId: 'pay_1',
+};
+
+const row = {
+    id: 'm1',
+    companyId: 'c1',
+    connectionId: 'i1',
+    provider: 'ASAAS',
+    externalId: 'ftn_1',
+    direction: 'IN',
+    kind: 'PAYMENT',
+    amount: new Prisma.Decimal('99.99'),
+    occurredAt: new Date('2026-11-17T00:00:00Z'),
+    method: 'PIX',
+    counterpartyName: 'Maria Exemplo',
+    counterpartyDoc: '52998224725',
+    description: 'Cobrança recebida',
+    externalPaymentId: 'pay_1',
+    status: 'RECEIVED',
+    pendingReason: null,
+    titleId: null,
+    entryId: null,
+};
+
+function makeRepo() {
+    const model = { create: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() };
+    return {
+        model,
+        repo: new BankMovementPrismaRepository({ bankMovement: model } as unknown as PrismaService),
+    };
+}
+
+describe('BankMovementPrismaRepository', () => {
+    it('record grava em centavos e devolve o registro com o valor em centavos', async () => {
+        const { repo, model } = makeRepo();
+        model.create.mockResolvedValue(row);
+        const record = await repo.record(connection, movement);
+        expect(model.create.mock.calls[0][0].data).toMatchObject({
+            companyId: 'c1',
+            connectionId: 'i1',
+            externalId: 'ftn_1',
+            amount: 99.99,
+            counterpartyDoc: '52998224725',
+        });
+        expect(record).toMatchObject({ id: 'm1', amount: 9999, status: 'RECEIVED' });
+        expect(record?.counterparty).toEqual({ name: 'Maria Exemplo', document: '52998224725' });
+    });
+
+    it('record devolve null quando a movimentação já existe na conexão', async () => {
+        const { repo, model } = makeRepo();
+        model.create.mockRejectedValue(
+            new Prisma.PrismaClientKnownRequestError('duplicada', {
+                code: 'P2002',
+                clientVersion: 'test',
+            }),
+        );
+        expect(await repo.record(connection, movement)).toBeNull();
+    });
+
+    it('record repassa os outros erros', async () => {
+        const { repo, model } = makeRepo();
+        model.create.mockRejectedValue(new Error('falha'));
+        await expect(repo.record(connection, movement)).rejects.toThrow('falha');
+    });
+
+    it('resolve só troca quando o status atual é o esperado', async () => {
+        const { repo, model } = makeRepo();
+        model.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+        const patch = { status: 'CONCILIATED' as const, titleId: 't1', entryId: 'e1' };
+        expect(await repo.resolve('m1', 'RECEIVED', patch)).toBe(true);
+        expect(await repo.resolve('m1', 'RECEIVED', patch)).toBe(false);
+        expect(model.updateMany.mock.calls[0][0]).toEqual({
+            where: { id: 'm1', status: 'RECEIVED' },
+            data: { status: 'CONCILIATED', titleId: 't1', entryId: 'e1', pendingReason: null },
+        });
+    });
+
+    it('resolve guarda o motivo da pendência', async () => {
+        const { repo, model } = makeRepo();
+        model.updateMany.mockResolvedValue({ count: 1 });
+        await repo.resolve('m1', 'RECEIVED', { status: 'PENDING', pendingReason: 'AMBIGUOUS' });
+        expect(model.updateMany.mock.calls[0][0].data).toMatchObject({
+            status: 'PENDING',
+            pendingReason: 'AMBIGUOUS',
+        });
+    });
+
+    it('findByPayment acha pelo pagamento do banco dentro da conexão', async () => {
+        const { repo, model } = makeRepo();
+        model.findFirst.mockResolvedValue(row);
+        const found = await repo.findByPayment('i1', 'pay_1');
+        expect(model.findFirst.mock.calls[0][0].where).toEqual({
+            connectionId: 'i1',
+            externalPaymentId: 'pay_1',
+        });
+        expect(found?.externalPaymentId).toBe('pay_1');
+        model.findFirst.mockResolvedValue(null);
+        expect(await repo.findByPayment('i1', 'pay_x')).toBeNull();
+    });
+});
