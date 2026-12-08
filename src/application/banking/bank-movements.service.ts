@@ -52,6 +52,7 @@ export class BankMovementsService {
         const rows = await this.movements.listByStatus(companyId, 'PENDING');
         return rows.map(row => ({
             id: row.id,
+            provider: row.provider,
             occurredAt: row.occurredAt.toISOString(),
             amount: formatMoney(row.amount),
             direction: row.direction,
