@@ -18,6 +18,7 @@ const toRecord = (row: {
     methods: Array<'PIX' | 'BOLETO' | 'CREDIT_CARD'>;
     chargeByDefault: boolean;
     cashAccountId: string;
+    feeAccountId: string | null;
     status: string;
     connectedAt: Date;
     statementSyncedAt: Date | null;

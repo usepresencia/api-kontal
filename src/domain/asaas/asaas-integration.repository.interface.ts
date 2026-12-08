@@ -17,6 +17,8 @@ export interface AsaasIntegrationRecord {
     methods: AsaasMethod[];
     chargeByDefault: boolean;
     cashAccountId: string;
+    /** Conta de despesa onde as tarifas do banco são lançadas; null enquanto não configurada. */
+    feeAccountId: string | null;
     status: IntegrationStatus;
     /** Momento da última conexão; clientes do Asaas criados antes dele são de outra chave. */
     connectedAt: Date;
@@ -30,6 +32,7 @@ export type AsaasIntegrationPatch = Partial<
         | 'methods'
         | 'chargeByDefault'
         | 'cashAccountId'
+        | 'feeAccountId'
         | 'webhookTokenHash'
         | 'webhookId'
         | 'webhookStatus'
