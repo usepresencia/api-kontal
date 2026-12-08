@@ -17,6 +17,7 @@ const integration = (patch: Partial<AsaasIntegrationRecord> = {}): AsaasIntegrat
     methods: ['PIX'],
     chargeByDefault: false,
     cashAccountId: 'cash1',
+    feeAccountId: null,
     status: 'CONNECTED',
     connectedAt: new Date('2026-11-01T00:00:00Z'),
     statementSyncedAt: null,

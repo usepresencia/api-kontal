@@ -14,6 +14,7 @@ import { AsaasIntegrationService } from './asaas-integration.service.js';
 const COMPANY = 'company-1';
 const OTHER = 'company-2';
 const CASH = '11111111-1111-4111-8111-111111111111';
+const FEE = '22222222-2222-4222-8222-222222222222';
 const input = {
     apiKey: '$aact_hmlg_segredo-da-empresa',
     environment: 'SANDBOX' as const,
@@ -23,7 +24,13 @@ const input = {
 };
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
 
-function setup(options: { ref?: Partial<AccountRef> | null; webhookFails?: boolean } = {}) {
+function setup(
+    options: {
+        ref?: Partial<AccountRef> | null;
+        fee?: Partial<AccountRef>;
+        webhookFails?: boolean;
+    } = {},
+) {
     const rows = new Map<string, AsaasIntegrationRecord>();
     const repository: IAsaasIntegrationRepository = {
         find: vi.fn(async (companyId: string) => rows.get(companyId) ?? null),
@@ -67,9 +74,21 @@ function setup(options: { ref?: Partial<AccountRef> | null; webhookFails?: boole
                   isActive: true,
                   ...options.ref,
               };
+    const feeRef: AccountRef = {
+        id: FEE,
+        billingPlanId: 'plan',
+        accountType: 'ANALYTIC',
+        nature: 'EXPENSE',
+        isActive: true,
+        ...options.fee,
+    };
     const accounts = {
-        findRefsByIds: vi.fn(async (companyId: string) =>
-            ref && companyId === COMPANY ? [ref] : [],
+        findRefsByIds: vi.fn(async (companyId: string, ids: string[]) =>
+            companyId === COMPANY
+                ? [ref, feeRef].filter(
+                      (item): item is AccountRef => !!item && ids.includes(item.id),
+                  )
+                : [],
         ),
     } as unknown as IBillingAccountRepository;
     const config = {
@@ -169,6 +188,37 @@ describe('AsaasIntegrationService', () => {
         await expect(service.update(OTHER, { chargeByDefault: true })).rejects.toMatchObject({
             code: 'ASAAS_NOT_CONNECTED',
         });
+    });
+
+    it('update grava a conta de tarifas de despesa e a remove com null', async () => {
+        const { service, rows } = setup();
+        const connected = await service.connect(COMPANY, 'dono@example.test', input);
+        expect(connected.feeAccountId).toBeNull();
+        const view = await service.update(COMPANY, { feeAccountId: FEE });
+        expect(view.feeAccountId).toBe(FEE);
+        expect(rows.get(COMPANY)!.feeAccountId).toBe(FEE);
+        expect((await service.update(COMPANY, { feeAccountId: null })).feeAccountId).toBeNull();
+    });
+
+    it.each([
+        ['conta inativa', { isActive: false }],
+        ['conta sintética', { accountType: 'SYNTHETIC' as const }],
+        ['conta que não é de despesa', { nature: 'ASSET' as const }],
+    ])('recusa %s como conta de tarifas', async (_name, fee) => {
+        const { service, rows } = setup({ fee });
+        await service.connect(COMPANY, 'dono@example.test', input);
+        await expect(service.update(COMPANY, { feeAccountId: FEE })).rejects.toMatchObject({
+            code: 'ASAAS_ACCOUNT_INVALID',
+        });
+        expect(rows.get(COMPANY)!.feeAccountId).toBeNull();
+    });
+
+    it('recusa conta de tarifas de outra empresa ou inexistente', async () => {
+        const { service } = setup();
+        await service.connect(COMPANY, 'dono@example.test', input);
+        await expect(
+            service.update(COMPANY, { feeAccountId: '33333333-3333-4333-8333-333333333333' }),
+        ).rejects.toMatchObject({ code: 'ASAAS_ACCOUNT_INVALID' });
     });
 
     it('credentials decifra a chave só com o contexto da empresa', async () => {
