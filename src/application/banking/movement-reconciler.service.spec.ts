@@ -577,4 +577,55 @@ describe('MovementReconciler', () => {
             expect(only(movements)).toMatchObject({ pendingReason: 'UNSUPPORTED_KIND' });
         });
     });
+
+    describe('retry', () => {
+        const feeConnection = { ...connection, feeAccountId: 'fee1' };
+        const parkedFee = async (
+            reconciler: MovementReconciler,
+            movements: ReturnType<typeof memoryMovements>,
+        ) => {
+            await reconciler.reconcile(
+                connection,
+                movement({
+                    externalId: 'ftn_fee',
+                    kind: 'FEE',
+                    direction: 'OUT',
+                    amount: 199,
+                    method: null,
+                }),
+            );
+            return only(movements);
+        };
+
+        it('devolve a tarifa pendente a RECEIVED e a passa de novo pelo motor: JOURNALED', async () => {
+            const { reconciler, movements, feeJournaler } = setup();
+            const parked = await parkedFee(reconciler, movements);
+            expect(parked).toMatchObject({
+                status: 'PENDING',
+                pendingReason: 'FEE_ACCOUNT_MISSING',
+            });
+            const result = await reconciler.retry({ ...feeConnection }, { ...parked });
+            expect(result).toEqual({ status: 'JOURNALED', movementId: parked.id });
+            expect(feeJournaler.journal).toHaveBeenCalledTimes(1);
+            expect(only(movements)).toMatchObject({ status: 'JOURNALED', pendingReason: null });
+        });
+
+        it('se outra execução já pegou a movimentação devolve DUPLICATE sem lançar', async () => {
+            const { reconciler, movements, feeJournaler } = setup();
+            const parked = await parkedFee(reconciler, movements);
+            await reconciler.retry(feeConnection, { ...parked });
+            expect(await reconciler.retry(feeConnection, { ...parked })).toEqual({
+                status: 'DUPLICATE',
+            });
+            expect(feeJournaler.journal).toHaveBeenCalledTimes(1);
+        });
+
+        it('sem conta de tarifas continua PENDING/FEE_ACCOUNT_MISSING', async () => {
+            const { reconciler, movements } = setup();
+            const parked = await parkedFee(reconciler, movements);
+            const result = await reconciler.retry(connection, { ...parked });
+            expect(result).toMatchObject({ status: 'PENDING' });
+            expect(only(movements)).toMatchObject({ pendingReason: 'FEE_ACCOUNT_MISSING' });
+        });
+    });
 });

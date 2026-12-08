@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AsaasIntegrationService } from '@/application/asaas/asaas-integration.service.js';
+import { AsaasIntegrationHooks } from '@/application/asaas/asaas-integration-hooks.js';
 import { ChargeHooksService } from '@/application/asaas/charge-hooks.service.js';
 import { AsaasWebhookService } from '@/application/asaas/asaas-webhook.service.js';
 import { ChargeOptionsService } from '@/application/asaas/charge-options.service.js';
@@ -28,6 +29,7 @@ import { ChargesController } from './charges.controller.js';
     ],
     providers: [
         AsaasIntegrationService,
+        AsaasIntegrationHooks,
         ChargeService,
         ChargePreparer,
         AsaasPaymentIssuer,
@@ -38,6 +40,6 @@ import { ChargesController } from './charges.controller.js';
         AsaasWebhookService,
         { provide: CREDENTIAL_CIPHER, useClass: CredentialCipher },
     ],
-    exports: [AsaasIntegrationService, ChargeService, ChargeHooksService],
+    exports: [AsaasIntegrationService, AsaasIntegrationHooks, ChargeService, ChargeHooksService],
 })
 export class AsaasModule {}

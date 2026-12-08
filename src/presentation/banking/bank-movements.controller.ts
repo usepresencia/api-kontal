@@ -46,6 +46,14 @@ export class BankMovementsController {
         await this.movements.ignore(companyId, user.userId, id);
     }
 
+    @Post(':id/register-fee') @HttpCode(204) async registerFee(
+        @TenantId() companyId: string,
+        @CurrentUser() user: SessionUser,
+        @Param('id', new ParseUUIDPipe()) id: string,
+    ): Promise<void> {
+        await this.movements.registerFee(companyId, user.userId, id);
+    }
+
     @Post(':id/link-title') @HttpCode(200) async linkTitle(
         @TenantId() companyId: string,
         @CurrentUser() user: SessionUser,

@@ -14,6 +14,7 @@ import {
     type AsaasIntegrationRecord,
     type IAsaasIntegrationRepository,
 } from '@/domain/asaas/asaas-integration.repository.interface.js';
+import { AsaasIntegrationHooks } from './asaas-integration-hooks.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
 import type { IBillingAccountRepository } from '@/domain/repositories/billing-account.repository.interface.js';
@@ -60,6 +61,7 @@ export class AsaasIntegrationService {
         @Inject(CREDENTIAL_CIPHER) private readonly cipher: ICredentialCipher,
         @Inject(BILLING_ACCOUNT_REPOSITORY) private readonly accounts: IBillingAccountRepository,
         private readonly config: ConfigService<Env, true>,
+        private readonly hooks: AsaasIntegrationHooks,
     ) {}
 
     /**
@@ -123,17 +125,23 @@ export class AsaasIntegrationService {
         return row && row.status !== 'DISCONNECTED' ? row : null;
     }
 
-    /** @throws DomainError ASAAS_NOT_CONNECTED, ASAAS_ACCOUNT_INVALID */
+    /**
+     * Altera a conexão; ao configurar uma nova conta de tarifas, avisa quem reprocessa as tarifas.
+     * @throws DomainError ASAAS_NOT_CONNECTED, ASAAS_ACCOUNT_INVALID
+     */
     async update(
         companyId: string,
         patch: Partial<Pick<ConnectAsaasInput, 'methods' | 'chargeByDefault' | 'cashAccountId'>> & {
             feeAccountId?: string | null;
         },
     ): Promise<AsaasIntegrationView> {
-        await this.require(companyId);
+        const before = await this.require(companyId);
         if (patch.cashAccountId) await this.assertAccount(companyId, patch.cashAccountId, 'ASSET');
         if (patch.feeAccountId) await this.assertAccount(companyId, patch.feeAccountId, 'EXPENSE');
-        return this.view(await this.repository.update(companyId, patch));
+        const updated = await this.repository.update(companyId, patch);
+        if (patch.feeAccountId && patch.feeAccountId !== before.feeAccountId)
+            await this.hooks.feeAccountSet(companyId);
+        return this.view(updated);
     }
 
     /** Confere a chave no Asaas e grava o resultado no status da integração. */

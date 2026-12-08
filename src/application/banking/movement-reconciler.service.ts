@@ -53,12 +53,35 @@ export class MovementReconciler {
     ): Promise<ReconcileResult> {
         const record = await this.movements.record(connection, movement);
         if (!record) return { status: 'DUPLICATE' };
-        if (movement.kind === 'FEE' && movement.direction === 'OUT')
+        return this.route(connection, record);
+    }
+
+    /**
+     * Passa de novo pelo motor uma movimentação pendente (por exemplo, depois de configurar a conta
+     * de tarifas). Se outra execução a pegou antes, devolve `DUPLICATE`.
+     */
+    async retry(
+        connection: BankConnectionRef,
+        record: BankMovementRecord,
+    ): Promise<ReconcileResult> {
+        const reserved = await this.movements.resolve(record.id, 'PENDING', {
+            status: 'RECEIVED',
+            pendingReason: null,
+        });
+        if (!reserved) return { status: 'DUPLICATE' };
+        return this.route(connection, { ...record, status: 'RECEIVED', pendingReason: null });
+    }
+
+    private async route(
+        connection: BankConnectionRef,
+        record: BankMovementRecord,
+    ): Promise<ReconcileResult> {
+        if (record.kind === 'FEE' && record.direction === 'OUT')
             return this.journalFee(connection, record);
-        if (movement.kind !== 'PAYMENT')
+        if (record.kind !== 'PAYMENT')
             return this.parkWithoutSuggestions(record, 'UNSUPPORTED_KIND');
         const linked =
-            movement.direction === 'IN' ? await this.linkToCharge(connection, record) : null;
+            record.direction === 'IN' ? await this.linkToCharge(connection, record) : null;
         if (linked) return linked;
         return this.conciliateByPayer(connection, record);
     }

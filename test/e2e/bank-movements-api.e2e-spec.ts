@@ -260,3 +260,87 @@ describe('API das movimentações pendentes: saídas', () => {
             .expect(409);
     });
 });
+
+describe('API das movimentações pendentes: tarifas', () => {
+    const today = () => new Date().toISOString().slice(0, 10);
+    const integrationUrl = '/api/v1/company/integrations/asaas';
+    const setFeeAccount = async (feeAccountId: string | null) =>
+        api()
+            .patch(integrationUrl)
+            .set(await asAdmin())
+            .send({ feeAccountId })
+            .expect(200);
+    const journals = (movementId: string) =>
+        db().journalEntry.count({
+            where: { referenceType: 'BANK_MOVEMENT', referenceId: movementId },
+        });
+
+    /** Tarifa no extrato simulado, lida pela sincronização; filtra pelo id da linha. */
+    async function bankFee(value: number) {
+        const { lineId } = resolve(AsaasSimulatedGateway).simulateFee({ value, date: today() });
+        await resolve(BankSyncService).run(new Date());
+        return db().bankMovement.findFirstOrThrow({
+            where: { companyId: seed.company.id, externalId: lineId },
+        });
+    }
+
+    it('configurar a conta de tarifas lança as paradas uma vez e reconfigurar não duplica', async () => {
+        await pendingMovement('evt_in');
+        const first = await bankFee(1.99);
+        const second = await bankFee(2.5);
+        expect(first).toMatchObject({ status: 'PENDING', pendingReason: 'FEE_ACCOUNT_MISSING' });
+        await setFeeAccount(seed.accounts.expense);
+        for (const movement of [first, second]) {
+            const row = await db().bankMovement.findUniqueOrThrow({ where: { id: movement.id } });
+            expect(row).toMatchObject({ status: 'JOURNALED', pendingReason: null });
+            expect(await journals(movement.id)).toBe(1);
+        }
+        await setFeeAccount(null);
+        await setFeeAccount(seed.accounts.expense);
+        expect(await journals(first.id)).toBe(1);
+        expect(await journals(second.id)).toBe(1);
+    });
+
+    it('register-fee exige a conta, respeita o período fechado e lança uma vez depois de reabrir', async () => {
+        await pendingMovement('evt_in');
+        const { transferId } = resolve(AsaasSimulatedGateway).simulateTransfer({
+            value: 8,
+            date: today(),
+            recipient: { name: 'Banco', document: null },
+        });
+        await resolve(BankSyncService).run(new Date());
+        const movement = await db().bankMovement.findFirstOrThrow({
+            where: { companyId: seed.company.id, externalId: `ftn_${transferId}` },
+        });
+        const register = async () =>
+            api()
+                .post(url(`/${movement.id}/register-fee`))
+                .set(await asAdmin());
+        const noAccount = await register().then(res => res);
+        expect(noAccount.status).toBe(400);
+        expect(noAccount.body.code).toBe('ASAAS_ACCOUNT_INVALID');
+        await setFeeAccount(seed.accounts.expense);
+        await db().company.update({
+            where: { id: seed.company.id },
+            data: { closedThrough: new Date(`${today()}T00:00:00Z`) },
+        });
+        const closed = await register();
+        expect(closed.status).toBe(409);
+        expect(closed.body.code).toBe('PERIOD_CLOSED');
+        expect(await journals(movement.id)).toBe(0);
+        expect(
+            (await db().bankMovement.findUniqueOrThrow({ where: { id: movement.id } })).status,
+        ).toBe('PENDING');
+        await db().company.update({
+            where: { id: seed.company.id },
+            data: { closedThrough: null },
+        });
+        expect((await register()).status).toBe(204);
+        const row = await db().bankMovement.findUniqueOrThrow({ where: { id: movement.id } });
+        expect(row.status).toBe('JOURNALED');
+        expect(row.resolvedById).not.toBeNull();
+        expect(await journals(movement.id)).toBe(1);
+        expect((await register()).status).toBe(409);
+        expect(await journals(movement.id)).toBe(1);
+    });
+});

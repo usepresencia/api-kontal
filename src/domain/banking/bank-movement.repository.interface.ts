@@ -2,6 +2,7 @@ import type { MovementSuggestions } from './movement-suggestions.js';
 import type {
     BankConnectionRef,
     BankMovementRecord,
+    MovementKind,
     MovementStatus,
     NormalizedMovement,
     PendingReason,
@@ -35,6 +36,8 @@ export interface IBankMovementRepository {
     findById(companyId: string, id: string): Promise<BankMovementRecord | null>;
     /** Movimentações da empresa no status, as mais recentes primeiro. */
     listByStatus(companyId: string, status: MovementStatus): Promise<BankMovementRecord[]>;
+    /** Movimentações `PENDING` da conexão do tipo, as mais antigas primeiro. */
+    listPendingByKind(connectionId: string, kind: MovementKind): Promise<BankMovementRecord[]>;
     /** Pendências de empresas ativas nunca avisadas ou avisadas antes do limite. */
     listDueForReminder(before: Date): Promise<BankMovementRecord[]>;
     markNotified(id: string, at: Date): Promise<void>;

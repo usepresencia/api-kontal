@@ -9,6 +9,7 @@ import type {
 } from '@/domain/asaas/asaas-integration.repository.interface.js';
 import type { ICredentialCipher } from '@/domain/whatsapp/credential-cipher.port.js';
 import { AsaasSimulatedGateway } from '@/infrastructure/asaas/asaas-simulated.gateway.js';
+import { AsaasIntegrationHooks } from './asaas-integration-hooks.js';
 import { AsaasIntegrationService } from './asaas-integration.service.js';
 
 const COMPANY = 'company-1';
@@ -98,8 +99,16 @@ function setup(
                 ASAAS_SIMULATED: true,
             })[key],
     } as unknown as ConfigService<Env, true>;
-    const service = new AsaasIntegrationService(repository, gateway, cipher, accounts, config);
-    return { service, rows, gateway, registerWebhook, removeWebhook, repository };
+    const hooks = new AsaasIntegrationHooks();
+    const service = new AsaasIntegrationService(
+        repository,
+        gateway,
+        cipher,
+        accounts,
+        config,
+        hooks,
+    );
+    return { service, hooks, rows, gateway, registerWebhook, removeWebhook, repository };
 }
 
 describe('AsaasIntegrationService', () => {
@@ -219,6 +228,29 @@ describe('AsaasIntegrationService', () => {
         await expect(
             service.update(COMPANY, { feeAccountId: '33333333-3333-4333-8333-333333333333' }),
         ).rejects.toMatchObject({ code: 'ASAAS_ACCOUNT_INVALID' });
+    });
+
+    it('configurar uma nova conta de tarifas avisa o ouvinte uma vez; a mesma conta ou null não', async () => {
+        const { service, hooks } = setup();
+        const listener = vi.fn(() => Promise.resolve());
+        hooks.onFeeAccountSet(listener);
+        await service.connect(COMPANY, 'dono@example.test', input);
+        await service.update(COMPANY, { chargeByDefault: false });
+        expect(listener).not.toHaveBeenCalled();
+        await service.update(COMPANY, { feeAccountId: FEE });
+        expect(listener).toHaveBeenCalledTimes(1);
+        expect(listener).toHaveBeenCalledWith(COMPANY);
+        await service.update(COMPANY, { feeAccountId: FEE });
+        await service.update(COMPANY, { feeAccountId: null });
+        expect(listener).toHaveBeenCalledTimes(1);
+    });
+
+    it('falha do ouvinte não derruba a configuração', async () => {
+        const { service, hooks, rows } = setup();
+        hooks.onFeeAccountSet(() => Promise.reject(new Error('fora')));
+        await service.connect(COMPANY, 'dono@example.test', input);
+        await expect(service.update(COMPANY, { feeAccountId: FEE })).resolves.toBeDefined();
+        expect(rows.get(COMPANY)!.feeAccountId).toBe(FEE);
     });
 
     it('credentials decifra a chave só com o contexto da empresa', async () => {
