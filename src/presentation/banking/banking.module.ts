@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { BankMovementsService } from '@/application/banking/bank-movements.service.js';
 import { BankFeeBacklog } from '@/application/banking/bank-fee-backlog.service.js';
+import { BankTransferJournaler } from '@/application/banking/bank-transfer-journaler.service.js';
 import { BankFeeJournaler } from '@/application/banking/bank-fee-journaler.service.js';
 import { BankSyncService } from '@/application/banking/bank-sync.service.js';
 import { BankTitleCreator } from '@/application/banking/bank-title-creator.service.js';
@@ -29,6 +30,7 @@ import { LedgerModule } from '@/presentation/ledger/ledger.module.js';
         MovementPendingNotifier,
         BankTitleCreator,
         BankFeeJournaler,
+        BankTransferJournaler,
         BankFeeBacklog,
         MovementReconciler,
         BankSyncService,

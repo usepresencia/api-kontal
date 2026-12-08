@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { BankFeeJournaler } from '@/application/banking/bank-fee-journaler.service.js';
+import { BankTransferJournaler } from '@/application/banking/bank-transfer-journaler.service.js';
 import { BankTitleCreator } from '@/application/banking/bank-title-creator.service.js';
 import { CreateEntryService } from '@/application/ledger/entries/create-entry.service.js';
 import {
@@ -15,6 +16,7 @@ import {
 import {
     BANK_MOVEMENT_REPOSITORY,
     type IBankMovementRepository,
+    type MovementResolution,
 } from '@/domain/banking/bank-movement.repository.interface.js';
 import type { PaymentMethod } from '@/domain/entities/entry.entity.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
@@ -55,6 +57,7 @@ export class BankMovementsService {
         private readonly createEntry: CreateEntryService,
         private readonly titleCreator: BankTitleCreator,
         private readonly feeJournaler: BankFeeJournaler,
+        private readonly transferJournaler: BankTransferJournaler,
     ) {}
 
     /** Movimentações pendentes da empresa, as mais recentes primeiro, com as sugestões. */
@@ -190,6 +193,48 @@ export class BankMovementsService {
         );
     }
 
+    /**
+     * Registra a pendência como transferência entre o caixa da conexão e a conta de ativo escolhida:
+     * saída lança D conta escolhida / C caixa; entrada, D caixa / C conta escolhida.
+     * @throws DomainError BANK_MOVEMENT_NOT_FOUND, BANK_MOVEMENT_NOT_PENDING,
+     *   ASAAS_ACCOUNT_INVALID para a conta do próprio caixa ou que não é de ativo e os bloqueios
+     *   do lançamento
+     */
+    async registerTransfer(
+        companyId: string,
+        userId: string,
+        id: string,
+        accountId: string,
+    ): Promise<void> {
+        const record = await this.pendingOf(companyId, id);
+        const connection = await this.connectionOf(record);
+        if (accountId === connection.cashAccountId)
+            throw new DomainError(
+                ErrorCode.ASAAS_ACCOUNT_INVALID,
+                'Escolha uma conta diferente do caixa do banco.',
+            );
+        const outgoing = record.direction === 'OUT';
+        await this.reserve(record, 'JOURNALED', userId, { transferAccountId: accountId });
+        const journalId = await this.undoOnFailure(
+            record,
+            'JOURNALED',
+            async () =>
+                (
+                    await this.transferJournaler.journal({
+                        companyId,
+                        referenceId: record.id,
+                        date: record.occurredAt,
+                        amount: record.amount,
+                        description: record.description.trim() || 'Transferência do banco',
+                        debitAccountId: outgoing ? accountId : connection.cashAccountId,
+                        creditAccountId: outgoing ? connection.cashAccountId : accountId,
+                    })
+                ).journalId,
+            { transferAccountId: null },
+        );
+        await this.movements.resolve(record.id, 'JOURNALED', { status: 'JOURNALED', journalId });
+    }
+
     private async pendingOf(companyId: string, id: string): Promise<BankMovementRecord> {
         const record = await this.movements.findById(companyId, id);
         if (!record)
@@ -205,7 +250,7 @@ export class BankMovementsService {
         record: BankMovementRecord,
         status: 'CONCILIATED' | 'CREATED' | 'JOURNALED',
         userId: string,
-        patch: { titleId?: string; entryId?: string },
+        patch: Pick<MovementResolution, 'titleId' | 'entryId' | 'transferAccountId'>,
     ): Promise<void> {
         const reserved = await this.movements.resolve(record.id, 'PENDING', {
             status,
@@ -216,19 +261,21 @@ export class BankMovementsService {
     }
 
     /** Executa a baixa já reservada; se falhar, devolve a movimentação à pendência e relança. */
-    private async undoOnFailure(
+    private async undoOnFailure<T>(
         record: BankMovementRecord,
         reserved: 'CONCILIATED' | 'CREATED' | 'JOURNALED',
-        action: () => Promise<unknown>,
-    ): Promise<void> {
+        action: () => Promise<T>,
+        clear: Partial<MovementResolution> = {},
+    ): Promise<T> {
         try {
-            await action();
+            return await action();
         } catch (error) {
             await this.movements.resolve(record.id, reserved, {
                 status: 'PENDING',
                 titleId: null,
                 entryId: null,
                 pendingReason: record.pendingReason,
+                ...clear,
                 resolvedById: null,
             });
             throw error;

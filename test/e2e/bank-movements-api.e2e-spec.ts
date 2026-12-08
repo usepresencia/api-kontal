@@ -344,3 +344,118 @@ describe('API das movimentações pendentes: tarifas', () => {
         expect(await journals(movement.id)).toBe(1);
     });
 });
+
+describe('API de pendências: registrar como transferência', () => {
+    const today = () => new Date().toISOString().slice(0, 10);
+    const journals = (movementId: string) =>
+        db().journalEntry.count({
+            where: { referenceType: 'BANK_MOVEMENT', referenceId: movementId },
+        });
+
+    /** Saída para o CNPJ da própria empresa, pendente como transferência; liga a conexão antes. */
+    async function pendingTransfer() {
+        await pendingMovement('evt_in');
+        const { transferId } = resolve(AsaasSimulatedGateway).simulateTransfer({
+            value: 300,
+            date: today(),
+            recipient: { name: 'Empresa', document: seed.company.cnpj },
+        });
+        await resolve(BankSyncService).run(new Date());
+        return db().bankMovement.findFirstOrThrow({
+            where: { companyId: seed.company.id, externalId: `ftn_${transferId}` },
+        });
+    }
+
+    const register = async (movementId: string, accountId: string) =>
+        api()
+            .post(url(`/${movementId}/register-transfer`))
+            .set(await asAdmin())
+            .send({ accountId });
+
+    it('lança D conta escolhida / C caixa uma vez e a repetição responde 409', async () => {
+        const savings = await db().billingAccount.create({
+            data: {
+                billingPlanId: seed.plan.id,
+                code: '1.3',
+                sortKey: '1.3',
+                level: 2,
+                name: 'Aplicação financeira',
+                accountType: 'ANALYTIC',
+                nature: 'ASSET',
+            },
+        });
+        const movement = await pendingTransfer();
+        expect(movement.pendingReason).toBe('TRANSFER_ACCOUNT_NEEDED');
+        expect((await register(movement.id, savings.id)).status).toBe(204);
+        const row = await db().bankMovement.findUniqueOrThrow({ where: { id: movement.id } });
+        expect(row).toMatchObject({
+            status: 'JOURNALED',
+            transferAccountId: savings.id,
+            pendingReason: null,
+        });
+        expect(row.resolvedById).not.toBeNull();
+        expect(row.journalId).not.toBeNull();
+        const lines = await db().journalLine.findMany({
+            where: { journalEntryId: row.journalId! },
+        });
+        expect(
+            lines.map(line => [line.accountId, Number(line.debit), Number(line.credit)]),
+        ).toEqual(
+            expect.arrayContaining([
+                [savings.id, 300, 0],
+                [seed.accounts.bank, 0, 300],
+            ]),
+        );
+        expect((await register(movement.id, savings.id)).status).toBe(409);
+        expect(await journals(movement.id)).toBe(1);
+    });
+
+    it('conta do caixa, de despesa e de controle são recusadas e a pendência continua', async () => {
+        const movement = await pendingTransfer();
+        const expense = await register(movement.id, seed.accounts.expense);
+        expect(expense.status).toBe(400);
+        expect(expense.body.code).toBe('ASAAS_ACCOUNT_INVALID');
+        const cash = await register(movement.id, seed.accounts.bank);
+        expect(cash.status).toBe(400);
+        expect(cash.body.code).toBe('ASAAS_ACCOUNT_INVALID');
+        expect((await register(movement.id, seed.accounts.receivable)).status).toBe(400);
+        expect(await journals(movement.id)).toBe(0);
+        const row = await db().bankMovement.findUniqueOrThrow({ where: { id: movement.id } });
+        expect(row).toMatchObject({ status: 'PENDING', transferAccountId: null });
+    });
+
+    it('período fechado responde 409 e mantém a pendência', async () => {
+        const savings = await db().billingAccount.create({
+            data: {
+                billingPlanId: seed.plan.id,
+                code: '1.3',
+                sortKey: '1.3',
+                level: 2,
+                name: 'Aplicação financeira',
+                accountType: 'ANALYTIC',
+                nature: 'ASSET',
+            },
+        });
+        const movement = await pendingTransfer();
+        await db().company.update({
+            where: { id: seed.company.id },
+            data: { closedThrough: new Date(`${today()}T00:00:00Z`) },
+        });
+        const closed = await register(movement.id, savings.id);
+        expect(closed.status).toBe(409);
+        expect(closed.body.code).toBe('PERIOD_CLOSED');
+        expect(await journals(movement.id)).toBe(0);
+        expect(
+            await db().bankMovement.findUniqueOrThrow({ where: { id: movement.id } }),
+        ).toMatchObject({ status: 'PENDING', transferAccountId: null });
+    });
+
+    it('corpo sem accountId válido responde 400', async () => {
+        const movement = await pendingTransfer();
+        const res = await api()
+            .post(url(`/${movement.id}/register-transfer`))
+            .set(await asAdmin())
+            .send({ accountId: 'nao-e-uuid' });
+        expect(res.status).toBe(400);
+    });
+});

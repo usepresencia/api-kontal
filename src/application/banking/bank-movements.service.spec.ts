@@ -15,6 +15,7 @@ const record = (patch: Partial<BankMovementRecord> = {}): BankMovementRecord =>
         method: 'PIX',
         occurredAt: new Date('2026-12-01T00:00:00Z'),
         suggestions: null,
+        description: '',
         ...patch,
     }) as BankMovementRecord;
 
@@ -31,6 +32,7 @@ function setup(
         create?: () => Promise<{ titleId: string }>;
         journalFee?: () => Promise<{ journalId: string }>;
         feeAccountId?: string | null;
+        journalTransfer?: () => Promise<{ journalId: string }>;
     } = {},
 ) {
     const movements = {
@@ -62,6 +64,9 @@ function setup(
     const feeJournaler = {
         journal: vi.fn(options.journalFee ?? (() => Promise.resolve({ journalId: 'j1' }))),
     };
+    const transferJournaler = {
+        journal: vi.fn(options.journalTransfer ?? (() => Promise.resolve({ journalId: 'jt' }))),
+    };
     const service = new BankMovementsService(
         movements as never,
         integrations as never,
@@ -69,8 +74,9 @@ function setup(
         createEntry as never,
         titleCreator as never,
         feeJournaler as never,
+        transferJournaler as never,
     );
-    return { service, movements, createEntry, titleCreator, feeJournaler };
+    return { service, movements, createEntry, titleCreator, feeJournaler, transferJournaler };
 }
 
 const rejects = (promise: Promise<unknown>, code: string) =>
@@ -300,6 +306,80 @@ describe('BankMovementsService', () => {
                 titleId: null,
                 entryId: null,
                 pendingReason: 'NO_MATCH',
+                resolvedById: null,
+            });
+        });
+    });
+
+    describe('registerTransfer', () => {
+        it('saída: D conta escolhida / C caixa; grava conta, lançamento e quem decidiu', async () => {
+            const { service, movements, transferJournaler } = setup({
+                found: record({ direction: 'OUT', description: 'PIX enviado' }),
+            });
+            await service.registerTransfer('c1', 'u1', 'm1', 'dest');
+            expect(transferJournaler.journal).toHaveBeenCalledWith({
+                companyId: 'c1',
+                referenceId: 'm1',
+                date: new Date('2026-12-01T00:00:00Z'),
+                amount: 10000,
+                description: 'PIX enviado',
+                debitAccountId: 'dest',
+                creditAccountId: 'cash1',
+            });
+            expect(movements.resolve).toHaveBeenNthCalledWith(1, 'm1', 'PENDING', {
+                status: 'JOURNALED',
+                transferAccountId: 'dest',
+                resolvedById: 'u1',
+            });
+            expect(movements.resolve).toHaveBeenNthCalledWith(2, 'm1', 'JOURNALED', {
+                status: 'JOURNALED',
+                journalId: 'jt',
+            });
+        });
+
+        it('entrada inverte: D caixa / C conta escolhida', async () => {
+            const { service, transferJournaler } = setup();
+            await service.registerTransfer('c1', 'u1', 'm1', 'dest');
+            expect(transferJournaler.journal).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    description: 'Transferência do banco',
+                    debitAccountId: 'cash1',
+                    creditAccountId: 'dest',
+                }),
+            );
+        });
+
+        it('a conta do próprio caixa é recusada sem reservar', async () => {
+            const { service, movements, transferJournaler } = setup();
+            await rejects(
+                service.registerTransfer('c1', 'u1', 'm1', 'cash1'),
+                ErrorCode.ASAAS_ACCOUNT_INVALID,
+            );
+            expect(movements.resolve).not.toHaveBeenCalled();
+            expect(transferJournaler.journal).not.toHaveBeenCalled();
+        });
+
+        it('fora de PENDING falha com BANK_MOVEMENT_NOT_PENDING sem lançar', async () => {
+            const { service, transferJournaler } = setup({
+                found: record({ status: 'JOURNALED' }),
+            });
+            await rejects(
+                service.registerTransfer('c1', 'u1', 'm1', 'dest'),
+                ErrorCode.BANK_MOVEMENT_NOT_PENDING,
+            );
+            expect(transferJournaler.journal).not.toHaveBeenCalled();
+        });
+
+        it('falha do razão devolve a PENDING, apaga a conta escolhida e relança', async () => {
+            const error = new DomainError(ErrorCode.PERIOD_CLOSED, 'Período fechado');
+            const { service, movements } = setup({ journalTransfer: () => Promise.reject(error) });
+            await expect(service.registerTransfer('c1', 'u1', 'm1', 'dest')).rejects.toBe(error);
+            expect(movements.resolve).toHaveBeenLastCalledWith('m1', 'JOURNALED', {
+                status: 'PENDING',
+                titleId: null,
+                entryId: null,
+                pendingReason: 'NO_MATCH',
+                transferAccountId: null,
                 resolvedById: null,
             });
         });
