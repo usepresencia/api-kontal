@@ -19,7 +19,7 @@ let seed: Awaited<ReturnType<typeof seedLedger>>;
 let integration: { id: string; token: string };
 const asAdmin = async () => ({ ...(await bearer('admin')), 'X-Tenant-Id': seed.company.id });
 
-async function connect() {
+async function connect(chargeByDefault = false) {
     const register = vi.spyOn(resolve(AsaasSimulatedGateway), 'registerWebhook');
     const { body } = await api()
         .post('/api/v1/company/integrations/asaas')
@@ -28,7 +28,7 @@ async function connect() {
             apiKey: credentials.apiKey,
             environment: 'SANDBOX',
             methods: ['PIX'],
-            chargeByDefault: false,
+            chargeByDefault,
             cashAccountId: seed.accounts.bank,
         })
         .expect(200);
@@ -169,5 +169,39 @@ describe('conciliação bancária: pagamentos que só existem no Asaas', () => {
             where: { id: integration.id },
         });
         expect(row.statementSyncedAt).not.toBeNull();
+    });
+});
+
+describe('conciliação bancária: cobrança criada pelo Kontal', () => {
+    async function chargedTitle() {
+        integration = await connect(true);
+        const titleId = await openTitle();
+        const charge = await db().titleCharge.findUniqueOrThrow({ where: { titleId } });
+        resolve(AsaasSimulatedGateway).simulatePayment(charge.asaasPaymentId, {
+            billingType: 'PIX',
+        });
+        return { titleId, paymentId: charge.asaasPaymentId };
+    }
+
+    it('o extrato depois da baixa liga-se ao lançamento, sem segundo lançamento', async () => {
+        const { titleId, paymentId } = await chargedTitle();
+        await receiveWebhook(paymentId, 'evt_1');
+        await resolve(BankSyncService).run(new Date());
+        expect(await entries(titleId)).toBe(1);
+        const [movement] = await movementsOf(paymentId);
+        const entry = await db().entry.findFirstOrThrow({ where: { titleId } });
+        expect(movement).toMatchObject({ status: 'CONCILIATED', titleId, entryId: entry.id });
+    });
+
+    it('o extrato antes da baixa espera e a baixa por cobrança o liga ao lançamento', async () => {
+        const { titleId, paymentId } = await chargedTitle();
+        await resolve(BankSyncService).run(new Date());
+        expect((await movementsOf(paymentId))[0].status).toBe('RECEIVED');
+        await receiveWebhook(paymentId, 'evt_1');
+        expect(await entries(titleId)).toBe(1);
+        const [movement] = await movementsOf(paymentId);
+        const entry = await db().entry.findFirstOrThrow({ where: { titleId } });
+        expect(movement).toMatchObject({ status: 'CONCILIATED', titleId, entryId: entry.id });
+        expect(await movementsOf(paymentId)).toHaveLength(1);
     });
 });
