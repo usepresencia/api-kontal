@@ -6,7 +6,9 @@ import type {
 } from '@/domain/banking/bank-movement.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
+import { MovementParker } from './movement-parker.service.js';
 import { MovementReconciler } from './movement-reconciler.service.js';
+import { TransferRouter } from './transfer-router.service.js';
 
 const connection: BankConnectionRef = {
     id: 'i1',
@@ -139,16 +141,17 @@ function setup(
     const transferMatcher = {
         match: vi.fn(options.transferMatch ?? (() => Promise.resolve({ status: 'NONE' }))),
     };
+    const parker = new MovementParker(movements as never, suggester as never, notifier as never);
+    const transfers = new TransferRouter(match as never, transferMatcher as never, parker);
     const reconciler = new MovementReconciler(
         movements as never,
         charges as never,
         match as never,
         createEntry as never,
         titleCreator as never,
-        suggester as never,
-        notifier as never,
         feeJournaler as never,
-        transferMatcher as never,
+        parker,
+        transfers,
     );
     return {
         reconciler,

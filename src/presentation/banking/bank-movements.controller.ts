@@ -9,6 +9,7 @@ import {
     UseGuards,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { BankMovementRegistrar } from '@/application/banking/bank-movement-registrar.service.js';
 import { BankMovementsService } from '@/application/banking/bank-movements.service.js';
 import type { SessionUser } from '@/domain/auth/session-user.js';
 import { PaymentMethod } from '@/domain/entities/entry.entity.js';
@@ -33,7 +34,10 @@ const createSchema = z.strictObject({
 @UseGuards(TenantIsolationGuard, RolesGuard)
 @Roles('OWNER')
 export class BankMovementsController {
-    constructor(private readonly movements: BankMovementsService) {}
+    constructor(
+        private readonly movements: BankMovementsService,
+        private readonly registrar: BankMovementRegistrar,
+    ) {}
 
     @Get() list(@TenantId() companyId: string) {
         return this.movements.list(companyId);
@@ -52,7 +56,7 @@ export class BankMovementsController {
         @CurrentUser() user: SessionUser,
         @Param('id', new ParseUUIDPipe()) id: string,
     ): Promise<void> {
-        await this.movements.registerFee(companyId, user.userId, id);
+        await this.registrar.registerFee(companyId, user.userId, id);
     }
 
     @Post(':id/register-transfer') @HttpCode(204) async registerTransfer(
@@ -61,7 +65,7 @@ export class BankMovementsController {
         @Param('id', new ParseUUIDPipe()) id: string,
         @Body(new ZodValidationPipe(transferSchema)) body: z.infer<typeof transferSchema>,
     ): Promise<void> {
-        await this.movements.registerTransfer(companyId, user.userId, id, body.accountId);
+        await this.registrar.registerTransfer(companyId, user.userId, id, body.accountId);
     }
 
     @Post(':id/link-title') @HttpCode(200) async linkTitle(
