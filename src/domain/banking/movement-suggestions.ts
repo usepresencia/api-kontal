@@ -17,8 +17,17 @@ export interface PresetSuggestion {
     usedByPayer: boolean;
 }
 
+/** Conta de ativo que o dono pode escolher como outro lado de uma transferência. */
+export interface AccountSuggestion {
+    id: string;
+    name: string;
+    code: string;
+}
+
 /** O que o motor sugere ao dono quando não consegue resolver a movimentação sozinho. */
 export interface MovementSuggestions {
     titles: TitleSuggestion[];
     presets: PresetSuggestion[];
+    /** Contas de ativo para transferência; vazio fora de transferências. */
+    accounts: AccountSuggestion[];
 }

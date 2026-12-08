@@ -11,6 +11,30 @@ const toCents = (value: unknown) => Math.round(Number(value) * 100);
 export class MovementMatchPrismaRepository implements IMovementMatchRepository {
     constructor(private readonly db: PrismaService) {}
 
+    async companyDocument(companyId: string) {
+        const company = await this.db.company.findUnique({
+            where: { id: companyId },
+            select: { cnpj: true },
+        });
+        return company ? company.cnpj.replace(/\D/g, '') : null;
+    }
+
+    async transferAccounts(companyId: string, excludeAccountId: string) {
+        const accounts = await this.db.billingAccount.findMany({
+            where: {
+                id: { not: excludeAccountId },
+                isActive: true,
+                accountType: 'ANALYTIC',
+                nature: 'ASSET',
+                billingPlan: { companyId, accounts: { some: { id: excludeAccountId } } },
+                titlesAsControl: { none: {} },
+                presetAccounts: { none: { role: { in: ['receivable', 'payable'] } } },
+            },
+            select: { id: true, name: true, code: true },
+        });
+        return accounts;
+    }
+
     findParty(companyId: string, document: string, type: 'INCOME' | 'EXPENSE') {
         return this.db.party.findFirst({
             where: {

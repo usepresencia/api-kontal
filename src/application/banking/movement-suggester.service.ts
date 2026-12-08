@@ -7,11 +7,14 @@ import {
     MOVEMENT_MATCH_REPOSITORY,
     type IMovementMatchRepository,
 } from '@/domain/banking/movement-match.repository.interface.js';
-import type { BankTitleType } from '@/domain/banking/bank-movement.js';
+import type { BankConnectionRef, BankTitleType } from '@/domain/banking/bank-movement.js';
 import type { Cents } from '@/domain/money.js';
 
 /** Quantas sugestões de cada tipo o dono vê. */
 const LIMIT = 5;
+
+/** Palavras que marcam uma conta como de banco ou de caixa, para sugeri-la primeiro. */
+const BANK_WORDS = /banco|caixa|conta|aplica[cç][aã]o|investimento|carteira/i;
 
 /** Monta as sugestões que acompanham uma movimentação pendente: títulos do pagador e históricos. */
 @Injectable()
@@ -29,7 +32,14 @@ export class MovementSuggester {
         document: string | null,
         amount: Cents,
         type: BankTitleType,
+        options: { transferFor?: BankConnectionRef } = {},
     ): Promise<MovementSuggestions> {
+        if (options.transferFor)
+            return {
+                titles: [],
+                presets: [],
+                accounts: await this.suggestAccounts(companyId, options.transferFor),
+            };
         const party = document ? await this.match.findParty(companyId, document, type) : null;
         const open =
             party && document
@@ -57,6 +67,18 @@ export class MovementSuggester {
                 .filter(preset => !usedIds.has(preset.id))
                 .map(preset => ({ ...preset, usedByPayer: false })),
         ].slice(0, LIMIT);
-        return { titles, presets };
+        return { titles, presets, accounts: [] };
+    }
+
+    /** Contas de ativo para o outro lado da transferência: as de banco ou caixa primeiro, depois por código. */
+    private async suggestAccounts(companyId: string, connection: BankConnectionRef) {
+        const accounts = await this.match.transferAccounts(companyId, connection.cashAccountId);
+        return [...accounts]
+            .sort(
+                (a, b) =>
+                    Number(BANK_WORDS.test(b.name)) - Number(BANK_WORDS.test(a.name)) ||
+                    a.code.localeCompare(b.code, 'pt-BR', { numeric: true }),
+            )
+            .slice(0, LIMIT);
     }
 }

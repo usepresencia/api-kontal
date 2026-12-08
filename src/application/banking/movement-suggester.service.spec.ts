@@ -13,6 +13,7 @@ function setup(
         titles?: ReturnType<typeof title>[];
         used?: Array<{ id: string; name: string }>;
         company?: Array<{ id: string; name: string }>;
+        accounts?: Array<{ id: string; name: string; code: string }>;
     } = {},
 ) {
     const match = {
@@ -24,6 +25,7 @@ function setup(
         openTitlesByDocument: vi.fn().mockResolvedValue(options.titles ?? []),
         presetsUsedBy: vi.fn().mockResolvedValue(options.used ?? []),
         activePresets: vi.fn().mockResolvedValue(options.company ?? []),
+        transferAccounts: vi.fn().mockResolvedValue(options.accounts ?? []),
     };
     return { match, suggester: new MovementSuggester(match as never) };
 }
@@ -100,5 +102,43 @@ describe('MovementSuggester', () => {
         expect(match.openTitlesByDocument).toHaveBeenCalledWith('c1', '11222333000181', 'EXPENSE');
         expect(match.presetsUsedBy).toHaveBeenCalledWith('c1', 'p1', 'EXPENSE');
         expect(match.activePresets).toHaveBeenCalledWith('c1', 'EXPENSE');
+    });
+
+    describe('transferência', () => {
+        const connection = {
+            id: 'i1',
+            companyId: 'c1',
+            provider: 'ASAAS' as const,
+            cashAccountId: 'cash1',
+            feeAccountId: null,
+        };
+        const account = (id: string, name: string, code: string) => ({ id, name, code });
+
+        it('sugere contas de banco ou caixa primeiro, depois por código, até 5, sem consultar títulos', async () => {
+            const { suggester, match } = setup({
+                accounts: [
+                    account('a1', 'Estoque', '1.1.3'),
+                    account('a2', 'Banco Itaú', '1.1.2'),
+                    account('a3', 'Imobilizado', '1.2.1'),
+                    account('a4', 'Caixa pequeno', '1.1.1'),
+                    account('a5', 'Adiantamentos', '1.1.4'),
+                    account('a6', 'Veículos', '1.2.2'),
+                ],
+            });
+            const result = await suggester.suggest('c1', null, 100, 'EXPENSE', {
+                transferFor: connection,
+            });
+            expect(match.transferAccounts).toHaveBeenCalledWith('c1', 'cash1');
+            expect(result.accounts.map(item => item.id)).toEqual(['a4', 'a2', 'a1', 'a5', 'a3']);
+            expect(result.titles).toEqual([]);
+            expect(match.findParty).not.toHaveBeenCalled();
+        });
+
+        it('fora de transferência não sugere contas', async () => {
+            const { suggester, match } = setup();
+            const result = await suggester.suggest('c1', null, 100, 'INCOME');
+            expect(result.accounts).toEqual([]);
+            expect(match.transferAccounts).not.toHaveBeenCalled();
+        });
     });
 });

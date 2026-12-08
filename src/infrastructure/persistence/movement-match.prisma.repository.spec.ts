@@ -4,9 +4,17 @@ import type { PrismaService } from '@/infrastructure/persistence/prisma.service.
 
 function makeRepo() {
     const title = { findMany: vi.fn() };
+    const company = { findUnique: vi.fn() };
+    const billingAccount = { findMany: vi.fn() };
     return {
         title,
-        repo: new MovementMatchPrismaRepository({ title } as unknown as PrismaService),
+        company,
+        billingAccount,
+        repo: new MovementMatchPrismaRepository({
+            title,
+            company,
+            billingAccount,
+        } as unknown as PrismaService),
     };
 }
 
@@ -95,5 +103,30 @@ describe('MovementMatchPrismaRepository: contraparte e históricos', () => {
             titles: { some: { companyId: 'c1', type: 'INCOME' } },
         });
         expect(args.orderBy[0]).toEqual({ titles: { _count: 'desc' } });
+    });
+
+    it('companyDocument devolve o CNPJ só com dígitos', async () => {
+        const { repo, company } = makeRepo();
+        company.findUnique.mockResolvedValue({ cnpj: '11.222.333/0001-81' });
+        expect(await repo.companyDocument('c1')).toBe('11222333000181');
+        company.findUnique.mockResolvedValue(null);
+        expect(await repo.companyDocument('c1')).toBeNull();
+    });
+
+    it('transferAccounts pede só contas analíticas, ativas, de ativo, do plano do caixa e fora do controle', async () => {
+        const { repo, billingAccount } = makeRepo();
+        billingAccount.findMany.mockResolvedValue([{ id: 'a1', name: 'Banco', code: '1.1.2' }]);
+        expect(await repo.transferAccounts('c1', 'cash1')).toEqual([
+            { id: 'a1', name: 'Banco', code: '1.1.2' },
+        ]);
+        expect(billingAccount.findMany.mock.calls[0][0].where).toEqual({
+            id: { not: 'cash1' },
+            isActive: true,
+            accountType: 'ANALYTIC',
+            nature: 'ASSET',
+            billingPlan: { companyId: 'c1', accounts: { some: { id: 'cash1' } } },
+            titlesAsControl: { none: {} },
+            presetAccounts: { none: { role: { in: ['receivable', 'payable'] } } },
+        });
     });
 });

@@ -21,6 +21,8 @@ const REASON_TEXT: Record<PendingReason, string> = {
     SETTLEMENT_BLOCKED: 'a baixa foi recusada',
     NO_DEFAULT_PRESET: 'o pagador não tem histórico padrão',
     FEE_ACCOUNT_MISSING: 'a conta de tarifas não está configurada',
+    TRANSFER_ACCOUNT_NEEDED: 'transferência: escolha a conta do outro lado',
+    REFUND: 'estorno ou devolução: decida o que fazer',
 };
 
 /** Avisa o dono, pelos canais que ele configurou, de que uma movimentação do banco aguarda decisão. */

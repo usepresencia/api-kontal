@@ -72,6 +72,7 @@ export class BankMovementsService {
             pendingReason: row.pendingReason,
             suggestions: row.suggestions && {
                 presets: row.suggestions.presets,
+                accounts: row.suggestions.accounts ?? [],
                 titles: row.suggestions.titles.map(title => ({
                     ...title,
                     remaining: reais(title.remaining),
