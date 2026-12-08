@@ -100,6 +100,7 @@ export class AsaasIntegrationService {
             cashAccountId: input.cashAccountId,
             status: 'CONNECTED',
             connectedAt: new Date(),
+            statementSyncedAt: null,
         });
         return this.view(saved, webhook.webhookId ? undefined : webhook);
     }

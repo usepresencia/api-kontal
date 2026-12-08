@@ -10,11 +10,19 @@ import { MessageDeliveryService } from '@/application/notifications/message-deli
 import { ReminderSchedulerService } from '@/application/reminders/reminder-scheduler.service.js';
 import { ConsentModule } from '@/presentation/consent/consent.module.js';
 import { AsaasSettlementModule } from '@/presentation/asaas/asaas-settlement.module.js';
+import { BankingModule } from '@/presentation/banking/banking.module.js';
 import { BullMessageQueue } from './bull-message-queue.js';
 import { MessageJobHandler } from './message-job.handler.js';
 import { OutboxDispatcher } from './outbox-dispatcher.js';
 @Module({
-    imports: [EmailModule, InvitationsModule, WhatsAppModule, ConsentModule, AsaasSettlementModule],
+    imports: [
+        EmailModule,
+        InvitationsModule,
+        WhatsAppModule,
+        ConsentModule,
+        AsaasSettlementModule,
+        BankingModule,
+    ],
     providers: [
         MessageDeliveryService,
         InvitationMessageSender,

@@ -165,7 +165,7 @@ export class AsaasSimulatedGateway implements IAsaasGateway {
 
     private find(id: string): AsaasPayment {
         const payment = this.payments.get(id);
-        if (!payment) throw new Error('Cobrança não encontrada.');
+        if (!payment) throw Object.assign(new Error('Cobrança não encontrada.'), { status: 404 });
         return payment;
     }
 }

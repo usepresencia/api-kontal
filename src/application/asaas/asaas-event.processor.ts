@@ -14,6 +14,7 @@ import {
     type ITitleChargeRepository,
 } from '@/domain/asaas/title-charge.repository.interface.js';
 import { isPaid } from '@/domain/asaas/asaas-payment-state.js';
+import { BankSyncService } from '@/application/banking/bank-sync.service.js';
 import { AsaasIntegrationService } from './asaas-integration.service.js';
 import { AutoSettlementService } from './auto-settlement.service.js';
 
@@ -24,7 +25,10 @@ const STATUS: Partial<Record<AsaasPayment['status'], ChargeStatus>> = {
     OVERDUE: 'OVERDUE',
 };
 
-/** Processa um evento do Asaas já gravado: consulta o pagamento e, se pago, dá a baixa. */
+/**
+ * Processa um evento do Asaas já gravado: consulta o pagamento e, se pago, dá a baixa. Pagamento
+ * recebido que não é cobrança do Kontal segue para a conciliação bancária.
+ */
 @Injectable()
 export class AsaasEventProcessor {
     constructor(
@@ -34,6 +38,7 @@ export class AsaasEventProcessor {
         @Inject(TITLE_CHARGE_REPOSITORY) private readonly charges: ITitleChargeRepository,
         @Inject(ASAAS_GATEWAY) private readonly gateway: IAsaasGateway,
         private readonly settlement: AutoSettlementService,
+        private readonly bank: BankSyncService,
     ) {}
 
     /** Erros sobem para a fila tentar de novo; o evento só é encerrado quando o trabalho termina. */
@@ -47,6 +52,12 @@ export class AsaasEventProcessor {
                 ? await this.charges.findByPayment(integration.id, row.asaasPaymentId)
                 : null;
         if (!integration || !charge) {
+            if (
+                integration &&
+                integration.status !== 'DISCONNECTED' &&
+                row.type === 'PAYMENT_RECEIVED'
+            )
+                await this.bank.syncPayment(integration, row.asaasPaymentId);
             await this.events.markProcessed(row.id);
             return;
         }

@@ -44,8 +44,8 @@ export class AsaasBankFeed implements IBankFeed {
 
     async movementFromPayment(connection: BankConnectionRef, externalPaymentId: string) {
         const credentials = await this.integration.credentials(connection.companyId);
-        const payment = await this.gateway.getPayment(credentials, externalPaymentId);
-        if (payment.status !== 'RECEIVED' || !payment.paymentDate) return null;
+        const payment = await this.findPayment(credentials, externalPaymentId, true);
+        if (!payment || payment.status !== 'RECEIVED' || !payment.paymentDate) return null;
         const payer = await this.payerOf(credentials, payment.customerId, new Map());
         return mapStatementLine(
             {
@@ -75,13 +75,16 @@ export class AsaasBankFeed implements IBankFeed {
         return mapStatementLine(line, payer, METHODS[payment.billingType]);
     }
 
+    /** Pagamento no Asaas; null se não existe. Outras falhas viram null só quando `onlyMissing` é falso. */
     private async findPayment(
         credentials: AsaasCredentials,
         id: string,
+        onlyMissing = false,
     ): Promise<AsaasPayment | null> {
         try {
             return await this.gateway.getPayment(credentials, id);
-        } catch {
+        } catch (error) {
+            if (onlyMissing && (error as { status?: number }).status !== 404) throw error;
             return null;
         }
     }

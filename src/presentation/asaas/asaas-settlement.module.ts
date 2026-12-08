@@ -13,12 +13,13 @@ import { AsaasGatewayModule } from '@/infrastructure/asaas/asaas-gateway.module.
 import { AsaasDevController } from '@/presentation/asaas/asaas-dev.controller.js';
 import { PendingSettlementsController } from '@/presentation/asaas/pending-settlements.controller.js';
 import { AsaasModule } from '@/presentation/asaas/asaas.module.js';
+import { BankingModule } from '@/presentation/banking/banking.module.js';
 import { BillingModule } from '@/presentation/billing/billing.module.js';
 import { LedgerModule } from '@/presentation/ledger/ledger.module.js';
 
 /** Baixa automática dos pagamentos do Asaas. */
 @Module({
-    imports: [AsaasModule, AsaasGatewayModule, LedgerModule, BillingModule],
+    imports: [AsaasModule, AsaasGatewayModule, LedgerModule, BillingModule, BankingModule],
     controllers: [PendingSettlementsController, AsaasDevController],
     providers: [
         AutoSettlementService,

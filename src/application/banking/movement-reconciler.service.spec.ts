@@ -255,12 +255,17 @@ describe('MovementReconciler', () => {
         });
     });
 
-    it('erro inesperado devolve a movimentação para RECEIVED e propaga', async () => {
+    it('erro inesperado deixa a movimentação PENDING/SETTLEMENT_BLOCKED, visível, e propaga', async () => {
         const { reconciler, movements } = setup({
             titles: [title('t1')],
             createEntry: () => Promise.reject(new Error('banco fora')),
         });
         await expect(reconciler.reconcile(connection, movement())).rejects.toThrow('banco fora');
-        expect(only(movements)).toMatchObject({ status: 'RECEIVED', titleId: null, entryId: null });
+        expect(only(movements)).toMatchObject({
+            status: 'PENDING',
+            pendingReason: 'SETTLEMENT_BLOCKED',
+            titleId: null,
+            entryId: null,
+        });
     });
 });

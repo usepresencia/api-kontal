@@ -45,6 +45,7 @@ it.skipIf(!redisUrl)(
                 {} as never,
                 {} as never,
                 {} as never,
+                {} as never,
             ),
             new OutboxDispatcher(
                 db as unknown as PrismaService,
