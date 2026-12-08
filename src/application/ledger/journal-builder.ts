@@ -107,6 +107,30 @@ export function bankFeeJournal(params: {
     });
 }
 
+/** Transferência entre contas de ativo: D conta de destino / C conta de origem, referenciando a movimentação. */
+export function transferJournal(params: {
+    companyId: string;
+    referenceId: string;
+    date: Date;
+    amount: Cents;
+    description: string;
+    debitAccountId: string;
+    creditAccountId: string;
+}): JournalEntryEntity {
+    return JournalEntryEntity.create({
+        id: randomUUID(),
+        companyId: params.companyId,
+        date: params.date,
+        description: params.description,
+        referenceType: JournalRefType.BANK_MOVEMENT,
+        referenceId: params.referenceId,
+        lines: [
+            { accountId: params.debitAccountId, debit: params.amount, credit: 0, memo: '' },
+            { accountId: params.creditAccountId, debit: 0, credit: params.amount, memo: '' },
+        ],
+    });
+}
+
 /** Estorno de lançamento manual: linhas invertidas, na data mais tardia entre hoje e a do original. */
 export function manualReversalJournal(params: {
     original: JournalEntryEntity;

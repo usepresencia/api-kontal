@@ -22,6 +22,7 @@ import { ZodValidationPipe } from '@/presentation/pipes/zod-validation.pipe.js';
 const paymentMethod = z.enum(Object.values(PaymentMethod) as [string, ...string[]]).optional();
 
 const linkSchema = z.strictObject({ titleId: z.uuid(), paymentMethod });
+const transferSchema = z.strictObject({ accountId: z.uuid() });
 const createSchema = z.strictObject({
     partyId: z.uuid(),
     presetId: z.uuid(),
@@ -52,6 +53,15 @@ export class BankMovementsController {
         @Param('id', new ParseUUIDPipe()) id: string,
     ): Promise<void> {
         await this.movements.registerFee(companyId, user.userId, id);
+    }
+
+    @Post(':id/register-transfer') @HttpCode(204) async registerTransfer(
+        @TenantId() companyId: string,
+        @CurrentUser() user: SessionUser,
+        @Param('id', new ParseUUIDPipe()) id: string,
+        @Body(new ZodValidationPipe(transferSchema)) body: z.infer<typeof transferSchema>,
+    ): Promise<void> {
+        await this.movements.registerTransfer(companyId, user.userId, id, body.accountId);
     }
 
     @Post(':id/link-title') @HttpCode(200) async linkTitle(
