@@ -68,11 +68,26 @@ export class AsaasBankFeed implements IBankFeed {
         line: AsaasStatementLine,
         payers: Map<string, Promise<Payer>>,
     ) {
+        if (line.type === 'TRANSFER' && line.value < 0 && line.transferId)
+            return this.transferOut(credentials, line);
         if (line.type !== 'PAYMENT_RECEIVED' || !line.paymentId) return mapStatementLine(line);
         const payment = await this.findPayment(credentials, line.paymentId);
         if (!payment) return mapStatementLine(line);
         const payer = await this.payerOf(credentials, payment.customerId, payers);
         return mapStatementLine(line, payer, METHODS[payment.billingType]);
+    }
+
+    /** Saída por transferência: o favorecido e o meio vêm do detalhe; sem detalhe, fica sem contraparte. */
+    private async transferOut(credentials: AsaasCredentials, line: AsaasStatementLine) {
+        const recipient = await this.gateway
+            .getTransferRecipient(credentials, line.transferId ?? '')
+            .catch(() => null);
+        if (!recipient) return mapStatementLine(line);
+        return mapStatementLine(
+            line,
+            { name: recipient.name, document: recipient.document },
+            recipient.operationType === 'PIX' ? 'PIX' : null,
+        );
     }
 
     /** Pagamento no Asaas; null se não existe. Outras falhas viram null só quando `onlyMissing` é falso. */

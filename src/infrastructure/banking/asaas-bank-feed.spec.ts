@@ -158,4 +158,67 @@ describe('AsaasBankFeed', () => {
         });
         expect(await feed.movementFromPayment(connection, 'pay_1')).toBeNull();
     });
+
+    describe('saídas por transferência', () => {
+        const transfer: AsaasStatementLine = {
+            id: 'ftn_out',
+            value: -6,
+            type: 'TRANSFER',
+            date: '2026-11-17',
+            description: 'Transação via Pix',
+            paymentId: null,
+            transferId: 'tr_1',
+        };
+
+        it('traz o favorecido e o meio PIX do detalhe da transferência', async () => {
+            const getTransferRecipient = vi.fn().mockResolvedValue({
+                name: 'Empresa Exemplo Ltda',
+                document: '11222333000181',
+                operationType: 'PIX',
+            });
+            const feed = setup({
+                listStatement: vi.fn().mockResolvedValue([transfer]),
+                getTransferRecipient,
+            });
+            const [movement] = await feed.fetchMovements(connection, since, until);
+            expect(getTransferRecipient).toHaveBeenCalledWith(credentials, 'tr_1');
+            expect(movement).toMatchObject({
+                direction: 'OUT',
+                kind: 'PAYMENT',
+                method: 'PIX',
+                counterparty: { name: 'Empresa Exemplo Ltda', document: '11222333000181' },
+            });
+        });
+
+        it('documento mascarado fica sem documento e meio diferente de PIX fica sem meio', async () => {
+            const feed = setup({
+                listStatement: vi.fn().mockResolvedValue([transfer]),
+                getTransferRecipient: vi
+                    .fn()
+                    .mockResolvedValue({ name: 'Fulano', document: null, operationType: 'TED' }),
+            });
+            const [movement] = await feed.fetchMovements(connection, since, until);
+            expect(movement.counterparty).toEqual({ name: 'Fulano', document: null });
+            expect(movement.method).toBeNull();
+        });
+
+        it('falha ou ausência do detalhe não derruba a leitura: contraparte vazia', async () => {
+            const feed = setup({
+                listStatement: vi.fn().mockResolvedValue([transfer]),
+                getTransferRecipient: vi.fn().mockRejectedValue(new Error('fora')),
+            });
+            const [movement] = await feed.fetchMovements(connection, since, until);
+            expect(movement.counterparty).toEqual({ name: null, document: null });
+        });
+
+        it('não consulta o favorecido de tarifas nem de entradas', async () => {
+            const getTransferRecipient = vi.fn();
+            const feed = setup({
+                listStatement: vi.fn().mockResolvedValue([fee, { ...transfer, value: 6 }]),
+                getTransferRecipient,
+            });
+            await feed.fetchMovements(connection, since, until);
+            expect(getTransferRecipient).not.toHaveBeenCalled();
+        });
+    });
 });

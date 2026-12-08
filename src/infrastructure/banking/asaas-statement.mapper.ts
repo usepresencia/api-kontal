@@ -3,14 +3,15 @@ import type { MovementKind, NormalizedMovement } from '@/domain/banking/bank-mov
 import type { PaymentMethod } from '@/domain/entities/entry.entity.js';
 
 /*
- * Tipos observados na sandbox: PAYMENT_RECEIVED e PAYMENT_FEE. TRANSFER e os estornos seguem a
- * documentação do Asaas e ainda não foram vistos em uma conta real; qualquer outro tipo vira OTHER
- * e cai em pendência.
+ * Tipos vistos na sandbox: PAYMENT_RECEIVED, PAYMENT_FEE e TRANSFER (saída por PIX ou conta, com
+ * valor negativo). PIX_TRANSACTION_DEBIT, BILL_PAYMENT, tarifas de transferência e estornos seguem
+ * a documentação e ainda não foram vistos; qualquer outro tipo vira OTHER e cai em pendência.
  */
-function kindOf(type: string): MovementKind {
+function kindOf(type: string, outgoing: boolean): MovementKind {
     if (type === 'PAYMENT_RECEIVED') return 'PAYMENT';
-    if (type === 'PAYMENT_FEE') return 'FEE';
-    if (type === 'TRANSFER') return 'TRANSFER';
+    if (type.endsWith('_FEE')) return 'FEE';
+    if (type === 'PIX_TRANSACTION_DEBIT' || type === 'BILL_PAYMENT') return 'PAYMENT';
+    if (type === 'TRANSFER') return outgoing ? 'PAYMENT' : 'TRANSFER';
     if (type.includes('REFUND')) return 'REFUND';
     return 'OTHER';
 }
@@ -29,10 +30,11 @@ export function mapStatementLine(
     payer?: { name: string | null; document: string | null },
     method?: PaymentMethod | null,
 ): NormalizedMovement {
-    const kind = kindOf(line.type);
+    const outgoing = line.value < 0;
+    const kind = kindOf(line.type, outgoing);
     return {
         externalId: externalIdOf(line, kind),
-        direction: line.value < 0 ? 'OUT' : 'IN',
+        direction: outgoing ? 'OUT' : 'IN',
         kind,
         amount: Math.round(Math.abs(line.value) * 100),
         occurredAt: new Date(`${line.date}T00:00:00Z`),
