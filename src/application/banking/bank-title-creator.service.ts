@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { bankSettlementInput } from '@/application/banking/bank-settlement.js';
 import { CreateEntryService } from '@/application/ledger/entries/create-entry.service.js';
 import { CreateTitleService } from '@/application/ledger/titles/create-title.service.js';
 import { DeleteTitleService } from '@/application/ledger/titles/delete-title.service.js';
@@ -50,18 +51,11 @@ export class BankTitleCreator {
         });
         const titleId = view.title.id;
         try {
-            await this.createEntry.execute(record.companyId, titleId, {
-                billingAccountId: connection.cashAccountId,
-                principal: record.amount,
-                paidAt: record.occurredAt,
-                paymentMethod: method,
-                description:
-                    record.direction === 'IN'
-                        ? 'Recebimento conciliado pelo extrato'
-                        : 'Pagamento conciliado pelo extrato',
-                source: 'ASAAS',
-                entryId,
-            });
+            await this.createEntry.execute(
+                record.companyId,
+                titleId,
+                bankSettlementInput(connection, record, method, entryId, 'statement'),
+            );
         } catch (error) {
             await this.deleteTitle.execute(record.companyId, titleId).catch(() => {
                 this.logger.warn('Não foi possível excluir o título criado após a baixa recusada.');

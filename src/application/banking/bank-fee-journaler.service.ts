@@ -1,11 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { bankFeeJournal } from '@/application/ledger/journal-builder.js';
+import { journalBankMovementOnce } from '@/application/banking/bank-movement-journaling.js';
 import type { BankConnectionRef, BankMovementRecord } from '@/domain/banking/bank-movement.js';
 import { DomainError } from '@/domain/errors/domain-error.js';
 import { ErrorCode } from '@/domain/errors/error-codes.js';
-import { assertManualAccounts } from '@/domain/ledger/manual-entry.policy.js';
-import { assertPeriodOpen } from '@/domain/ledger/period-lock.policy.js';
-import { JournalRefType } from '@/domain/ledger/journal-ref-type.js';
 import type { ILedgerUnitOfWork } from '@/domain/repositories/ledger.unit-of-work.interface.js';
 import { LEDGER_UNIT_OF_WORK } from '@/infrastructure/persistence/persistence.tokens.js';
 
@@ -29,41 +26,14 @@ export class BankFeeJournaler {
                 ErrorCode.BANK_ACCOUNT_INVALID,
                 'A conta de tarifas não está configurada.',
             );
-        const feeAccountId = connection.feeAccountId;
-        try {
-            return await this.uow.run(async tx => {
-                const existing = await tx.journal.find(JournalRefType.BANK_MOVEMENT, record.id);
-                if (existing) return { journalId: existing.id };
-                assertPeriodOpen(await tx.journal.closedThrough(record.companyId), [
-                    record.occurredAt,
-                ]);
-                const ids = [feeAccountId, connection.cashAccountId];
-                const refs = await tx.accounts.findRefs(record.companyId, ids);
-                assertManualAccounts(
-                    ids,
-                    refs,
-                    await tx.accounts.controlAccountIds(record.companyId, ids),
-                );
-                const entry = bankFeeJournal({
-                    companyId: record.companyId,
-                    movementId: record.id,
-                    date: record.occurredAt,
-                    amount: record.amount,
-                    description: record.description.trim() || 'Tarifa do banco',
-                    feeAccountId,
-                    cashAccountId: connection.cashAccountId,
-                });
-                await tx.journal.writeAll([entry]);
-                return { journalId: entry.id };
-            });
-        } catch (error) {
-            if (error instanceof DomainError && error.code === ErrorCode.CONFLICT)
-                return this.uow.run(async tx => {
-                    const existing = await tx.journal.find(JournalRefType.BANK_MOVEMENT, record.id);
-                    if (!existing) throw error;
-                    return { journalId: existing.id };
-                });
-            throw error;
-        }
+        return journalBankMovementOnce(this.uow, {
+            companyId: record.companyId,
+            referenceId: record.id,
+            date: record.occurredAt,
+            amount: record.amount,
+            description: record.description.trim() || 'Tarifa do banco',
+            debitAccountId: connection.feeAccountId,
+            creditAccountId: connection.cashAccountId,
+        });
     }
 }

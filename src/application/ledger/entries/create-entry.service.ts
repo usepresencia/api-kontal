@@ -24,7 +24,7 @@ import {
 } from '@/infrastructure/persistence/persistence.tokens.js';
 import { CLOCK } from '@/infrastructure/time/time.tokens.js';
 
-interface CreateEntryInput {
+export interface CreateEntryInput {
     billingAccountId: string;
     principal: Cents;
     interest?: Cents;

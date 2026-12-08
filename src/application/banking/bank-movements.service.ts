@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { bankSettlementInput } from '@/application/banking/bank-settlement.js';
 import { BankTitleCreator } from '@/application/banking/bank-title-creator.service.js';
 import {
     MovementDecisionReserver,
@@ -113,18 +114,11 @@ export class BankMovementsService {
         const entryId = randomUUID();
         await this.reserver.reserve(record, 'CONCILIATED', userId, { titleId, entryId });
         await this.reserver.undoOnFailure(record, 'CONCILIATED', () =>
-            this.createEntry.execute(companyId, titleId, {
-                billingAccountId: connection.cashAccountId,
-                principal: record.amount,
-                paidAt: record.occurredAt,
-                paymentMethod: method,
-                description:
-                    record.direction === 'IN'
-                        ? 'Recebimento conciliado manualmente'
-                        : 'Pagamento conciliado manualmente',
-                source: 'ASAAS',
-                entryId,
-            }),
+            this.createEntry.execute(
+                companyId,
+                titleId,
+                bankSettlementInput(connection, record, method, entryId, 'manual'),
+            ),
         );
     }
 

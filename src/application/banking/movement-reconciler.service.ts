@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { BankFeeJournaler } from '@/application/banking/bank-fee-journaler.service.js';
 import { BankTitleCreator } from '@/application/banking/bank-title-creator.service.js';
+import { bankSettlementInput } from '@/application/banking/bank-settlement.js';
 import { MovementParker } from '@/application/banking/movement-parker.service.js';
 import { TransferRouter } from '@/application/banking/transfer-router.service.js';
 import { blockerReason, type ReconcileResult } from '@/application/banking/reconcile-result.js';
@@ -189,18 +190,11 @@ export class MovementReconciler {
         });
         if (!reserved) return { status: 'DUPLICATE' };
         try {
-            await this.createEntry.execute(record.companyId, titleId, {
-                billingAccountId: connection.cashAccountId,
-                principal: record.amount,
-                paidAt: record.occurredAt,
-                paymentMethod: method,
-                description:
-                    record.direction === 'IN'
-                        ? 'Recebimento conciliado pelo extrato'
-                        : 'Pagamento conciliado pelo extrato',
-                source: 'ASAAS',
-                entryId,
-            });
+            await this.createEntry.execute(
+                record.companyId,
+                titleId,
+                bankSettlementInput(connection, record, method, entryId, 'statement'),
+            );
         } catch (error) {
             if (error instanceof DomainError)
                 return this.parker.release(record, 'CONCILIATED', blockerReason(error));

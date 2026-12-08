@@ -1,5 +1,5 @@
 import {
-    bankFeeJournal,
+    bankMovementJournal,
     closingJournal,
     closingReversalJournal,
     creationJournal,
@@ -7,7 +7,6 @@ import {
     manualReversalJournal,
     reversalJournal,
     settlementJournal,
-    transferJournal,
 } from '@/application/ledger/journal-builder.js';
 import { creationLines } from '@/domain/ledger/posting.policy.js';
 import { journalFixture, titleFixture } from '@test/support/ledger-fakes.js';
@@ -200,16 +199,16 @@ describe('closingJournal e closingReversalJournal', () => {
     });
 });
 
-describe('bankFeeJournal', () => {
-    it('D conta de tarifas / C caixa, balanceado, referenciando a movimentação', () => {
-        const entry = bankFeeJournal({
+describe('bankMovementJournal', () => {
+    it('D débito / C crédito, balanceado, referenciando a movimentação', () => {
+        const entry = bankMovementJournal({
             companyId: 'c1',
-            movementId: 'm1',
+            referenceId: 'm1',
             date: new Date('2026-11-17T00:00:00Z'),
             amount: 199,
             description: 'Taxa do Pix',
-            feeAccountId: 'fee1',
-            cashAccountId: 'cash1',
+            debitAccountId: 'fee1',
+            creditAccountId: 'cash1',
         });
         expect(entry).toMatchObject({
             referenceType: 'BANK_MOVEMENT',
@@ -220,30 +219,6 @@ describe('bankFeeJournal', () => {
         expect(entry.lines.map(line => [line.accountId, line.debit, line.credit])).toEqual([
             ['fee1', 199, 0],
             ['cash1', 0, 199],
-        ]);
-    });
-});
-
-describe('transferJournal', () => {
-    it('D destino / C origem, balanceado, referenciando a movimentação', () => {
-        const entry = transferJournal({
-            companyId: 'c1',
-            referenceId: 'm1',
-            date: new Date('2026-11-17T00:00:00Z'),
-            amount: 50000,
-            description: 'Transferência',
-            debitAccountId: 'dest',
-            creditAccountId: 'cash1',
-        });
-        expect(entry).toMatchObject({
-            referenceType: 'BANK_MOVEMENT',
-            referenceId: 'm1',
-            totalDebits: 50000,
-            totalCredits: 50000,
-        });
-        expect(entry.lines.map(line => [line.accountId, line.debit, line.credit])).toEqual([
-            ['dest', 50000, 0],
-            ['cash1', 0, 50000],
         ]);
     });
 });
