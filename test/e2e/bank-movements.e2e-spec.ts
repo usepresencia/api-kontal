@@ -1,5 +1,10 @@
 import { AsaasEventProcessor } from '@/application/asaas/asaas-event.processor.js';
+import { MovementPendingNotifier } from '@/application/banking/movement-pending-notifier.service.js';
 import { BankSyncService } from '@/application/banking/bank-sync.service.js';
+import {
+    BANK_MOVEMENT_REPOSITORY,
+    type IBankMovementRepository,
+} from '@/domain/banking/bank-movement.repository.interface.js';
 import { AsaasSimulatedGateway } from '@/infrastructure/asaas/asaas-simulated.gateway.js';
 import { bearer, useTestApp } from '@test/e2e/support/app.js';
 import { createPartyFixture, seedLedger, titleBody } from '@test/e2e/support/ledger-fixtures.js';
@@ -187,6 +192,33 @@ describe('conciliação bancária: pagamentos que só existem no Asaas', () => {
         expect(movement).toMatchObject({ status: 'PENDING', pendingReason: 'NO_DEFAULT_PRESET' });
         expect(movement.suggestions).toMatchObject({ titles: [], presets: expect.any(Array) });
         expect(await db().title.count({ where: { companyId: seed.company.id } })).toBe(0);
+    });
+
+    it('pendência avisa o dono uma vez por dia, sem título, e reavisa depois de 24 horas', async () => {
+        const owner = await db().user.create({
+            data: { firebaseUid: 'owner-uid', email: 'dono@example.test', name: 'Carlos Dono' },
+        });
+        await db().membership.create({
+            data: { companyId: seed.company.id, userId: owner.id, role: 'OWNER' },
+        });
+        const paymentId = await bankOnlyPayment('11144477735');
+        await receiveWebhook(paymentId, 'evt_1');
+        const notices = () =>
+            db().notification.findMany({ where: { userId: owner.id, type: 'MOVEMENT_PENDING' } });
+        const [first] = await notices();
+        expect(first.titleId).toBeNull();
+        expect(await notices()).toHaveLength(1);
+        const [row] = await movementsOf(paymentId);
+        const movement = (await resolve<IBankMovementRepository>(BANK_MOVEMENT_REPOSITORY).findById(
+            seed.company.id,
+            row.id,
+        ))!;
+        const reminders = resolve(MovementPendingNotifier);
+        await reminders.notify(movement);
+        expect(await notices()).toHaveLength(1);
+        await expect(reminders.remind(new Date())).resolves.toBe(0);
+        await expect(reminders.remind(new Date(Date.now() + 25 * 3_600_000))).resolves.toBe(1);
+        expect(await notices()).toHaveLength(2);
     });
 
     it('a sincronização grava o cursor do extrato', async () => {

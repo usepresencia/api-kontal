@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { BankSyncService } from '@/application/banking/bank-sync.service.js';
 import { BankTitleCreator } from '@/application/banking/bank-title-creator.service.js';
+import { MovementPendingNotifier } from '@/application/banking/movement-pending-notifier.service.js';
 import { MovementSuggester } from '@/application/banking/movement-suggester.service.js';
 import { MovementReconciler } from '@/application/banking/movement-reconciler.service.js';
 import { BANK_FEEDS } from '@/domain/banking/bank-feed.port.js';
@@ -20,10 +21,11 @@ import { LedgerModule } from '@/presentation/ledger/ledger.module.js';
             useFactory: (asaas: AsaasBankFeed) => [asaas],
         },
         MovementSuggester,
+        MovementPendingNotifier,
         BankTitleCreator,
         MovementReconciler,
         BankSyncService,
     ],
-    exports: [BankSyncService, MovementReconciler],
+    exports: [BankSyncService, MovementReconciler, MovementPendingNotifier],
 })
 export class BankingModule {}
