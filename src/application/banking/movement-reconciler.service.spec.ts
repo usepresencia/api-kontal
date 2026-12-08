@@ -212,7 +212,7 @@ describe('MovementReconciler', () => {
                 status: 'PENDING',
                 pendingReason: 'TRANSFER_ACCOUNT_NEEDED',
             });
-            expect(suggester.suggest.mock.calls[0][4]).toEqual({ transferFor: connection });
+            expect(suggester.suggest.mock.calls[0][0]).toMatchObject({ transferFor: connection });
             expect(notifier.notify).toHaveBeenCalledTimes(1);
             expect(createEntry.execute).not.toHaveBeenCalled();
             expect(titleCreator.createAndSettle).not.toHaveBeenCalled();
@@ -245,7 +245,7 @@ describe('MovementReconciler', () => {
                 status: 'PENDING',
                 pendingReason: 'AMBIGUOUS',
             });
-            expect(suggester.suggest.mock.calls[0][4]).toEqual({ transferFor: connection });
+            expect(suggester.suggest.mock.calls[0][0]).toMatchObject({ transferFor: connection });
         });
 
         it('outra execução ter pego a ponta devolve DUPLICATE sem pendência', async () => {
@@ -445,7 +445,12 @@ describe('MovementReconciler', () => {
     it('NO_MATCH guarda as sugestões do pagador', async () => {
         const { reconciler, movements, suggester } = setup({ titles: [title('t1', 5000)] });
         await reconciler.reconcile(connection, movement());
-        expect(suggester.suggest).toHaveBeenCalledWith('c1', '52998224725', 10000, 'INCOME');
+        expect(suggester.suggest).toHaveBeenCalledWith({
+            companyId: 'c1',
+            document: '52998224725',
+            amount: 10000,
+            type: 'INCOME',
+        });
         expect(only(movements).suggestions).toEqual(suggestions);
     });
 
@@ -620,12 +625,12 @@ describe('MovementReconciler', () => {
             await reconciler.reconcile(connection, out());
             expect(only(movements)).toMatchObject({ pendingReason: 'AMBIGUOUS' });
             expect(createEntry.execute).not.toHaveBeenCalled();
-            expect(suggester.suggest).toHaveBeenCalledWith(
-                'c1',
-                '11222333000181',
-                10000,
-                'EXPENSE',
-            );
+            expect(suggester.suggest).toHaveBeenCalledWith({
+                companyId: 'c1',
+                document: '11222333000181',
+                amount: 10000,
+                type: 'EXPENSE',
+            });
         });
     });
 

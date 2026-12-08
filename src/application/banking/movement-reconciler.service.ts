@@ -3,7 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { BankFeeJournaler } from '@/application/banking/bank-fee-journaler.service.js';
 import { BankTitleCreator } from '@/application/banking/bank-title-creator.service.js';
 import { MovementPendingNotifier } from '@/application/banking/movement-pending-notifier.service.js';
-import { TransferMatcher } from '@/application/banking/transfer-matcher.service.js';
+import {
+    TransferMatcher,
+    type TransferMatch,
+} from '@/application/banking/transfer-matcher.service.js';
 import { MovementSuggester } from '@/application/banking/movement-suggester.service.js';
 import { CreateEntryService } from '@/application/ledger/entries/create-entry.service.js';
 import {
@@ -107,7 +110,7 @@ export class MovementReconciler {
         connection: BankConnectionRef,
         record: BankMovementRecord,
     ): Promise<ReconcileResult> {
-        let match;
+        let match: TransferMatch;
         try {
             match = await this.transferMatcher.match(connection, record);
         } catch (error) {
@@ -132,13 +135,13 @@ export class MovementReconciler {
         record: BankMovementRecord,
         pendingReason: PendingReason,
     ): Promise<ReconcileResult> {
-        const suggestions = await this.suggester.suggest(
-            record.companyId,
-            record.counterparty.document,
-            record.amount,
-            titleTypeOf(record.direction),
-            { transferFor: connection },
-        );
+        const suggestions = await this.suggester.suggest({
+            companyId: record.companyId,
+            document: record.counterparty.document,
+            amount: record.amount,
+            type: titleTypeOf(record.direction),
+            transferFor: connection,
+        });
         await this.movements.resolve(record.id, 'RECEIVED', {
             status: 'PENDING',
             pendingReason,
@@ -322,12 +325,12 @@ export class MovementReconciler {
     }
 
     private suggestionsFor(record: BankMovementRecord): Promise<MovementSuggestions> {
-        return this.suggester.suggest(
-            record.companyId,
-            record.counterparty.document,
-            record.amount,
-            titleTypeOf(record.direction),
-        );
+        return this.suggester.suggest({
+            companyId: record.companyId,
+            document: record.counterparty.document,
+            amount: record.amount,
+            type: titleTypeOf(record.direction),
+        });
     }
 }
 

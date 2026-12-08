@@ -1,10 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { MovementSuggestions } from '@/domain/banking/movement-suggestions.js';
-import type { BankMovementRecord } from '@/domain/banking/bank-movement.js';
+import type {
+    BankConnectionRef,
+    BankMovementRecord,
+    NormalizedMovement,
+} from '@/domain/banking/bank-movement.js';
 import type {
     IBankMovementRepository,
     MovementResolution,
+    ResolvedTransferCandidateQuery,
+    TransferCandidateQuery,
 } from '@/domain/banking/bank-movement.repository.interface.js';
 import { toCents, toDecimal } from './money.mapper.js';
 import { PrismaService } from './prisma.service.js';
@@ -41,10 +47,7 @@ const toRecord = (row: Row): BankMovementRecord => ({
 export class BankMovementPrismaRepository implements IBankMovementRepository {
     constructor(private readonly db: PrismaService) {}
 
-    async record(
-        connection: Parameters<IBankMovementRepository['record']>[0],
-        movement: Parameters<IBankMovementRepository['record']>[1],
-    ) {
+    async record(connection: BankConnectionRef, movement: NormalizedMovement) {
         try {
             const row = await this.db.bankMovement.create({
                 data: {
@@ -102,7 +105,7 @@ export class BankMovementPrismaRepository implements IBankMovementRepository {
     async listOpenTransferCandidates(
         companyId: string,
         excludeConnectionId: string,
-        query: Parameters<IBankMovementRepository['listOpenTransferCandidates']>[2],
+        query: TransferCandidateQuery,
     ) {
         const rows = await this.db.bankMovement.findMany({
             where: {
@@ -122,7 +125,7 @@ export class BankMovementPrismaRepository implements IBankMovementRepository {
     async listResolvedTransferCandidates(
         companyId: string,
         excludeConnectionId: string,
-        query: Parameters<IBankMovementRepository['listResolvedTransferCandidates']>[2],
+        query: ResolvedTransferCandidateQuery,
     ) {
         const rows = await this.db.bankMovement.findMany({
             where: {

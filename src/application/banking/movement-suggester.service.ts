@@ -16,6 +16,15 @@ const LIMIT = 5;
 /** Palavras que marcam uma conta como de banco ou de caixa, para sugeri-la primeiro. */
 const BANK_WORDS = /banco|caixa|conta|aplica[cç][aã]o|investimento|carteira/i;
 
+/** O que a sugestão precisa saber: a empresa, a contraparte, o valor e o tipo; `transferFor` pede contas de transferência. */
+export interface SuggestionQuery {
+    companyId: string;
+    document: string | null;
+    amount: Cents;
+    type: BankTitleType;
+    transferFor?: BankConnectionRef;
+}
+
 /** Monta as sugestões que acompanham uma movimentação pendente: títulos do pagador e históricos. */
 @Injectable()
 export class MovementSuggester {
@@ -27,18 +36,13 @@ export class MovementSuggester {
      * Sugere os títulos abertos do pagador, os de saldo mais próximo do valor primeiro, e os
      * históricos: os que a contraparte já usa e depois os mais usados do tipo na empresa.
      */
-    async suggest(
-        companyId: string,
-        document: string | null,
-        amount: Cents,
-        type: BankTitleType,
-        options: { transferFor?: BankConnectionRef } = {},
-    ): Promise<MovementSuggestions> {
-        if (options.transferFor)
+    async suggest(query: SuggestionQuery): Promise<MovementSuggestions> {
+        const { companyId, document, amount, type, transferFor } = query;
+        if (transferFor)
             return {
                 titles: [],
                 presets: [],
-                accounts: await this.suggestAccounts(companyId, options.transferFor),
+                accounts: await this.suggestAccounts(companyId, transferFor),
             };
         const party = document ? await this.match.findParty(companyId, document, type) : null;
         const open =

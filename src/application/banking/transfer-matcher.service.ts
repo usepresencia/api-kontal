@@ -8,6 +8,7 @@ import type { BankConnectionRef, BankMovementRecord } from '@/domain/banking/ban
 import {
     BANK_MOVEMENT_REPOSITORY,
     type IBankMovementRepository,
+    type TransferCandidateQuery,
 } from '@/domain/banking/bank-movement.repository.interface.js';
 
 /** Diferença máxima, em dias, entre as datas das duas pontas da mesma transferência. */
@@ -73,10 +74,7 @@ export class TransferMatcher {
     private async linkToResolved(
         connection: BankConnectionRef,
         record: BankMovementRecord,
-        query: Omit<
-            Parameters<IBankMovementRepository['listResolvedTransferCandidates']>[2],
-            'transferAccountId'
-        >,
+        query: TransferCandidateQuery,
     ): Promise<TransferMatch | null> {
         const candidates = await this.movements.listResolvedTransferCandidates(
             record.companyId,
