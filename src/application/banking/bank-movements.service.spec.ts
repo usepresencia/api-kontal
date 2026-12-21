@@ -9,6 +9,7 @@ const record = (patch: Partial<BankMovementRecord> = {}): BankMovementRecord =>
         id: 'm1',
         companyId: 'c1',
         connectionId: 'i1',
+        provider: 'ASAAS',
         direction: 'IN',
         status: 'PENDING',
         pendingReason: 'NO_MATCH',
@@ -78,7 +79,12 @@ describe('BankMovementsService', () => {
         const { service, movements } = setup();
         const [item] = await service.list('c1');
         expect(movements.listByStatus).toHaveBeenCalledWith('c1', 'PENDING');
-        expect(item).toMatchObject({ id: 'm1', amount: '100.00', pendingReason: 'NO_MATCH' });
+        expect(item).toMatchObject({
+            id: 'm1',
+            provider: 'ASAAS',
+            amount: '100.00',
+            pendingReason: 'NO_MATCH',
+        });
     });
 
     it('ignore troca PENDING por IGNORED registrando quem decidiu', async () => {
