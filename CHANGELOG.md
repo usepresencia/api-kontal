@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.27](https://github.com/usepresencia/api-kontal/compare/v0.0.26...v0.0.27) (2026-12-21)
+
+### Features
+
+- **banking:** informar o banco de cada movimentação pendente ([ccfa353](https://github.com/usepresencia/api-kontal/commit/ccfa353502cb6ccfb5f99522234badcf54f35d43))
+- **banking:** lançar o desconto de tarifa do Asaas como crédito na conta de tarifas ([ee5f2e1](https://github.com/usepresencia/api-kontal/commit/ee5f2e17d8512f4f9389a58fc3fb11d340bcfaf7))
+
 ### [0.0.26](https://github.com/usepresencia/api-kontal/compare/v0.0.25...v0.0.26) (2026-12-08)
 
 ### Features
