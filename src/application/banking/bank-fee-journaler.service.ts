@@ -6,7 +6,10 @@ import { ErrorCode } from '@/domain/errors/error-codes.js';
 import type { ILedgerUnitOfWork } from '@/domain/repositories/ledger.unit-of-work.interface.js';
 import { LEDGER_UNIT_OF_WORK } from '@/infrastructure/persistence/persistence.tokens.js';
 
-/** Lança a tarifa do banco: débito na conta de tarifas e crédito no caixa, uma vez por movimentação. */
+/**
+ * Lança a tarifa do banco, uma vez por movimentação: a saída debita a conta de tarifas e credita o
+ * caixa; o desconto de tarifa (entrada) faz o inverso.
+ */
 @Injectable()
 export class BankFeeJournaler {
     constructor(@Inject(LEDGER_UNIT_OF_WORK) private readonly uow: ILedgerUnitOfWork) {}
@@ -26,14 +29,17 @@ export class BankFeeJournaler {
                 ErrorCode.BANK_ACCOUNT_INVALID,
                 'A conta de tarifas não está configurada.',
             );
+        const discount = record.direction === 'IN';
         return journalBankMovementOnce(this.uow, {
             companyId: record.companyId,
             referenceId: record.id,
             date: record.occurredAt,
             amount: record.amount,
-            description: record.description.trim() || 'Tarifa do banco',
-            debitAccountId: connection.feeAccountId,
-            creditAccountId: connection.cashAccountId,
+            description:
+                record.description.trim() ||
+                (discount ? 'Desconto de tarifa do banco' : 'Tarifa do banco'),
+            debitAccountId: discount ? connection.cashAccountId : connection.feeAccountId,
+            creditAccountId: discount ? connection.feeAccountId : connection.cashAccountId,
         });
     }
 }
