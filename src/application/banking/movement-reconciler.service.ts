@@ -71,8 +71,7 @@ export class MovementReconciler {
         connection: BankConnectionRef,
         record: BankMovementRecord,
     ): Promise<ReconcileResult> {
-        if (record.kind === 'FEE' && record.direction === 'OUT')
-            return this.journalFee(connection, record);
+        if (record.kind === 'FEE') return this.journalFee(connection, record);
         if (record.kind === 'REFUND') return this.parker.parkWithoutSuggestions(record, 'REFUND');
         if (await this.transfers.isTransfer(record))
             return this.transfers.route(connection, record);
@@ -84,7 +83,10 @@ export class MovementReconciler {
         return this.conciliateByPayer(connection, record);
     }
 
-    /** Tarifa: lança D tarifas / C caixa e marca JOURNALED; sem conta de tarifas, fica pendente. */
+    /**
+     * Tarifa: lança D tarifas / C caixa (o desconto, ao contrário) e marca JOURNALED; sem conta de
+     * tarifas, fica pendente.
+     */
     private async journalFee(
         connection: BankConnectionRef,
         record: BankMovementRecord,

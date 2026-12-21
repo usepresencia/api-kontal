@@ -72,6 +72,18 @@ describe('mapStatementLine', () => {
         });
     });
 
+    it('as tarifas da conta real e o desconto delas viram FEE', () => {
+        for (const type of [
+            'INVOICE_FEE',
+            'PAYMENT_MESSAGING_NOTIFICATION_FEE',
+            'INSTANT_TEXT_MESSAGE_FEE',
+        ])
+            expect(mapStatementLine(line({ type, value: -0.5 })).kind).toBe('FEE');
+        expect(
+            mapStatementLine(line({ type: 'PROMOTIONAL_CODE_CREDIT', value: 1.99 })),
+        ).toMatchObject({ direction: 'IN', kind: 'FEE', amount: 199 });
+    });
+
     it('tarifa de transferência vira FEE e débito PIX e boleto viram pagamento', () => {
         expect(mapStatementLine(line({ type: 'TRANSFER_FEE', value: -3.5 })).kind).toBe('FEE');
         expect(mapStatementLine(line({ type: 'PIX_TRANSACTION_DEBIT', value: -9 })).kind).toBe(
